@@ -144,15 +144,20 @@ class SetupControllerTest {
     }
 
     @Test
-    void mediumGameStartsAtMediumOrReportsTheBoardIsNotAvailableYet() {
+    void mediumIsNotAvailableYetSoNoGameIsCreated() {
         var input = SetupController.parseAndValidateSetup(List.of("Razi", "Roman"), List.of("Blue", "Red"),
                 Difficulty.MEDIUM);
         assertTrue(input.errors().isEmpty());
-        Game game = SetupController.createGame(input.players(), Difficulty.MEDIUM);
-        if (game != null) {
-            assertEquals(Difficulty.MEDIUM, game.difficulty());
-        }
+        assertFalse(Game.isSupported(Difficulty.MEDIUM));
+        assertNull(SetupController.createGame(input.players(), Difficulty.MEDIUM));
         assertEquals("The Medium board is not available yet",
                 SetupController.boardNotAvailableMessage(Difficulty.MEDIUM));
+    }
+
+    @Test
+    void otherFailuresToCreateAGameAreNotHiddenAsAnUnavailableBoard() {
+        // One player passes no setup validation here, so the game itself rejects it
+        List<PlayerSetup> onePlayer = List.of(new PlayerSetup("Razi", PlayerColor.BLUE));
+        assertThrows(IllegalArgumentException.class, () -> SetupController.createGame(onePlayer, Difficulty.EASY));
     }
 }

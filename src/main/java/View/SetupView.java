@@ -31,6 +31,8 @@ public class SetupView {
     private static final String[] COLOUR_NAMES = {"Red", "Green", "Yellow", "Blue"};
     private static final String[] DIFFICULTY_NAMES = {"Easy", "Medium"};
     private static final String EASY_DESCRIPTION = "Classic board, one standard die.";
+    private static final String MEDIUM_DESCRIPTION =
+            "Bigger board with an outer path, Standard + Boost dice, questions, surprises.";
     private static final int MIN_PLAYERS = 2;
     private static final int MAX_PLAYERS = 4;
     private static final int DEFAULT_PLAYER_COUNT = 2;
@@ -271,9 +273,8 @@ public class SetupView {
         keepOneSelected(difficultyGroup);
         Label description = new Label(EASY_DESCRIPTION);
         description.getStyleClass().add("ludo-hint");
-        description.managedProperty().bind(description.visibleProperty());
         difficultyGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
-            description.setVisible("Easy".equals(getDifficulty()));
+            description.setText("Medium".equals(getDifficulty()) ? MEDIUM_DESCRIPTION : EASY_DESCRIPTION);
             refreshSummary();
         });
         return new VBox(4, row, description);

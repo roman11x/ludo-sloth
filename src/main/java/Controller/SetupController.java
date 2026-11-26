@@ -80,17 +80,14 @@ public class SetupController {
     }
 
     /**
-     * Creates a game for validated players, or returns {@code null} if Model has no board for this
-     * difficulty yet; Model rejects such a difficulty before creating anything.
+     * Creates a game for validated players, or returns {@code null} if the game does not support
+     * this difficulty yet. Any other failure to create the game is not caught.
      */
     static Game createGame(List<PlayerSetup> players, Difficulty difficulty) {
-        List<Player> participants = players.stream().map(Player::new).toList();
-        try {
-            return new Game(participants, difficulty);
-        } catch (IllegalArgumentException unsupported) {
-            if (difficulty == Difficulty.EASY) throw unsupported;
+        if (!Game.isSupported(difficulty)) {
             return null;
         }
+        return new Game(players.stream().map(Player::new).toList(), difficulty);
     }
 
     static String boardNotAvailableMessage(Difficulty difficulty) {
