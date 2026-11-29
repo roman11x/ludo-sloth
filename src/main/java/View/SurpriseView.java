@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.ObjIntConsumer;
+import java.util.function.IntConsumer;
 
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
@@ -126,7 +127,7 @@ public class SurpriseView {
                                      Runnable onContinue) {
         String piece = pieceName(pieceColour, pieceNumber);
         announce(gameScreen, playerName, "Straight to Finish",
-                pieceLine(pieceColour, playerName + "'s " + piece + " goes straight to Finish."), onContinue);
+                pieceLine(pieceColour, "The " + piece + " goes straight to Finish."), onContinue);
     }
 
     /**
@@ -138,7 +139,7 @@ public class SurpriseView {
                                  Runnable onContinue) {
         String piece = pieceName(pieceColour, pieceNumber);
         announce(gameScreen, playerName, "Back to Castle",
-                pieceLine(pieceColour, playerName + "'s " + piece + " goes back to the Castle."), onContinue);
+                pieceLine(pieceColour, "The " + piece + " goes back to its Castle."), onContinue);
     }
 
     /**
@@ -157,12 +158,12 @@ public class SurpriseView {
         }
         String sentence;
         if (squaresBack == BACK_THREE) {
-            sentence = playerName + "'s " + piece + " moves back 3 squares.";
+            sentence = "The " + piece + " moves back 3 squares.";
         } else if (squaresBack == 0) {
-            sentence = playerName + "'s " + piece + " is on its own Start Square, so it does not move back.";
+            sentence = "The " + piece + " cannot move back under the current movement rules.";
         } else {
-            sentence = playerName + "'s " + piece + " moves back " + squares(squaresBack)
-                    + ": a piece never moves back past its own Start Square.";
+            sentence = "The " + piece + " moves back " + squares(squaresBack)
+                    + ", stopping at its Start Square or before a blocking square.";
         }
         announce(gameScreen, playerName, "Back 3 squares", pieceLine(pieceColour, sentence), onContinue);
     }
@@ -258,6 +259,73 @@ public class SurpriseView {
 
         new OpponentChoice(playerName, List.copyOf(opponentNames), List.copyOf(opponentColours),
                 List.copyOf(opponentEligible), pieces, roll, onPieceChosen, onCancelled).start(gameScreen);
+    }
+
+    /** Live S03 stage: selection happens before the first draw; a positive roll is reused on retargeting. */
+    public void showOpponentSelection(Parent gameScreen, String playerName, List<String> names,
+                                      List<String> colours, int roll, IntConsumer onChoose) {
+        if (names == null || names.isEmpty() || names.size() > MAX_OPPONENTS
+                || colours == null || names.size() != colours.size() || roll < 0 || roll > 6) {
+            throw new IllegalArgumentException("Invalid opponent choices");
+        }
+        VBox options = new VBox(8);
+        Map<Integer, Button> keys = new HashMap<>();
+        List<Button> buttons = new ArrayList<>();
+        for (int i = 0; i < names.size(); i++) {
+            int index = i;
+            requireText(names.get(i), "opponent name");
+            requireColour(colours.get(i));
+            Button button = optionButton(i + 1, colours.get(i), names.get(i) + " (" + colours.get(i) + ")");
+            button.setOnAction(event -> {
+                buttons.forEach(b -> b.setDisable(true));
+                onChoose.accept(index);
+            });
+            buttons.add(button);
+            keys.put(i + 1, button);
+            options.getChildren().add(button);
+        }
+        String message = roll == 0 ? "Choose an opponent. The Standard die is rolled only after your choice."
+                : "Standard die: " + roll + ". That opponent has no legal piece. Choose another opponent using the same roll.";
+        open(gameScreen, playerName, "Opponent moves back", new VBox(10, text(message), options));
+        setNumberedOptions(keys);
+    }
+
+    /** Live S03 stage: paths/distances are provided by the Model; Continue submits exactly one piece. */
+    public void showOpponentPieces(Parent gameScreen, String playerName, String opponentName, String colour,
+                                   int roll, Map<Integer, Integer> moves, IntConsumer onChoose) {
+        requireText(opponentName, "opponent name");
+        requireColour(colour);
+        if (roll < 1 || roll > 6 || moves == null || moves.isEmpty()) {
+            throw new IllegalArgumentException("Need a roll and at least one legal piece");
+        }
+        VBox options = new VBox(8);
+        Map<Integer, Button> keys = new HashMap<>();
+        List<Button> buttons = new ArrayList<>();
+        for (var entry : new TreeMap<>(moves).entrySet()) {
+            int number = entry.getKey(), back = entry.getValue();
+            if (number < 1 || number > MAX_PIECE || back < 1 || back > 3) {
+                throw new IllegalArgumentException("Invalid backward piece choice");
+            }
+            Button button = optionButton(0, colour, pieceName(colour, number) + " · moves back " + squares(back));
+            button.setOnAction(event -> {
+                buttons.forEach(b -> b.setDisable(true));
+                setNumberedOptions(Map.of());
+                showStatus("Move " + opponentName + "'s " + pieceName(colour, number) + " back " + squares(back) + ".");
+                offerContinue(() -> onChoose.accept(number));
+            });
+            buttons.add(button);
+            keys.put(number, button);
+            options.getChildren().add(button);
+        }
+        open(gameScreen, playerName, "Opponent moves back", new VBox(10,
+                text("Standard die: " + roll + ". Choose one of " + opponentName + "'s legal pieces:"), options));
+        setNumberedOptions(keys);
+    }
+
+    public void showOpponentCancellation(Parent gameScreen, String playerName, int roll, Runnable onContinue) {
+        if (roll < 1 || roll > 6) throw new IllegalArgumentException("Invalid Standard die result");
+        announce(gameScreen, playerName, "Opponent moves back",
+                text("Standard die: " + roll + ". No opponent has a piece that can move back. This event is cancelled."), onContinue);
     }
 
     /** Whether the screen is open. */
@@ -422,7 +490,7 @@ public class SurpriseView {
             throw new IllegalStateException("The game screen must be showing");
         }
         requireText(playerName, "player name");
-        playerLine.setText(playerName + " landed on a surprise square");
+        playerLine.setText(playerName + ", resolve this surprise");
         title.setText(eventTitle);
         body.getChildren().setAll(eventBody);
         status.setText("");

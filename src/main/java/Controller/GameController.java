@@ -42,6 +42,9 @@ public class GameController implements GameListener {
     private final BoardSquares boardSquares;
     private final DiceView diceView;
     private final Timeline clock;
+    private final SquareEffectController effects;
+    private boolean effectResolving;
+    private int diceMode = -1;
     // How long the board shows its final message before the game end is reported
     private final PauseTransition resultsDelay = new PauseTransition(Duration.seconds(3));
     private Consumer<Game> onGameOver;
@@ -107,6 +110,9 @@ public class GameController implements GameListener {
             clock.play();
             game.addListener(this);
         }
+        configureDiceMode(game.turnManager().isUltraBoostTurn(), game.difficulty() != Difficulty.EASY);
+        effects = new SquareEffectController(game, new SquareEffectDialogs(boardView.getRoot()),
+                this::lockForEffect, this::unlockAfterEffect);
     }
 
     /**
@@ -116,6 +122,7 @@ public class GameController implements GameListener {
         if (stopped) return;
         stopped = true;
         game.removeListener(this);
+        effects.stop();
         clock.stop();
         resultsDelay.stop();
         diceView.stopAnimation();
@@ -178,7 +185,7 @@ public class GameController implements GameListener {
      * animation; the outcome is shown once the animation has finished.
      */
     private void roll() {
-        if (stopped || game.isFinished() || game.turnManager().phase() != TurnPhase.WAITING_FOR_ROLL) {
+        if (stopped || effectResolving || game.isFinished() || game.turnManager().phase() != TurnPhase.WAITING_FOR_ROLL) {
             return;
         }
         boardView.setMainMenuEnabled(false);
@@ -195,13 +202,16 @@ public class GameController implements GameListener {
         turnText.setLength(0);
         turnText.append(player.name()).append(" rolled ").append(roll.value()).append('.');
         diceRolling = true;
-        diceView.showResult(roll.value(), this::afterRoll);
+        configureDiceMode(roll.ultraBoost(), roll.dice().hasSpecialDie());
+        if (roll.dice().hasSpecialDie()) {
+            diceView.showMediumResult(roll.value(), roll.dice().specialRoll(), roll.dice().distance(), this::afterRoll);
+        } else diceView.showResult(roll.value(), this::afterRoll);
     }
 
     private void afterRoll() {
         diceRolling = false;
         if (stopped) return;
-        boardView.setMainMenuEnabled(!game.isFinished());
+        boardView.setMainMenuEnabled(!game.isFinished() && !effectResolving);
         if (roll.cancelled()) {
             turnText.append(" That is a third 6 in a row, so it is cancelled.");
             showNextTurn(nextAfterRoll);
@@ -221,7 +231,7 @@ public class GameController implements GameListener {
     }
 
     private void pieceChosen(String colour, int number) {
-        if (stopped || choosingPlayer == null || !colourName(choosingPlayer.color()).equalsIgnoreCase(colour)) {
+        if (stopped || effectResolving || choosingPlayer == null || !colourName(choosingPlayer.color()).equalsIgnoreCase(colour)) {
             return;
         }
         MoveCandidate chosen = choosingMoves.stream()
@@ -280,12 +290,42 @@ public class GameController implements GameListener {
      * update the turn display and make Roll available again.
      */
     private void showNextTurn(Player next) {
-        String nextText = next == roller && roll.value() == 6
+        configureDiceMode(game.turnManager().isUltraBoostTurn(), game.difficulty() != Difficulty.EASY);
+        String nextText = game.turnManager().isUltraBoostTurn()
+                ? " " + next.name() + " gets a temporary Standard + UltraBoost turn."
+                : next == roller && roll != null && roll.value() == 6
                 ? " Rolled a 6: " + roller.name() + " rolls again."
                 : " Now it's " + next.name() + "'s turn.";
         boardView.showTurn(next.name(), colourName(next.color()));
         boardView.showMessage(turnText + nextText);
         diceView.setRollEnabled(true);
+    }
+
+    private void configureDiceMode(boolean ultra, boolean twoDice) {
+        int mode = ultra ? 2 : twoDice ? 1 : 0;
+        if (mode == diceMode) return;
+        if (mode == 2) diceView.setUltraBoostTurn();
+        else if (mode == 1) diceView.setMediumMode();
+        else diceView.setEasyMode();
+        diceMode = mode;
+    }
+
+    private void lockForEffect() {
+        effectResolving = true;
+        choosingPlayer = null;
+        choosingMoves = List.of();
+        boardView.clearSelectablePieces();
+        boardView.setMainMenuEnabled(false);
+        diceView.setEffectResolving(true);
+        diceView.setRollEnabled(false);
+    }
+
+    private void unlockAfterEffect() {
+        effectResolving = false;
+        if (stopped) return;
+        diceView.setEffectResolving(false);
+        boardView.setMainMenuEnabled(!game.isFinished());
+        diceView.setRollEnabled(!game.isFinished() && game.turnManager().phase() == TurnPhase.WAITING_FOR_ROLL);
     }
 
     private void showGameOver(String text) {

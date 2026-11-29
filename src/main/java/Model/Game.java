@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Random;
 import java.util.function.Consumer;
 
@@ -39,6 +40,9 @@ public final class Game {
     private final List<GameListener> listeners = new ArrayList<>();
     private PendingSquareEffect pendingSquareEffect;
     private Question pendingQuestion;
+    private PendingSurpriseEffect pendingSurpriseEffect;
+    private Integer pendingOpponentCancellation;
+    private final SurpriseEventSelector surpriseEventSelector;
     private PendingOpponentMove pendingOpponentMove;
     private long nextEffectId;
     private final Deque<NotificationBatch> notificationQueue = new ArrayDeque<>();
@@ -123,6 +127,15 @@ public final class Game {
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
          Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
          DiceStrategy ultraBoostStrategy, QuestionPicker questionPicker) {
+        this(players, difficulty, standardDie, boostDie, firstPlayerRandom, board, routes, clock, nanoTime,
+                ultraBoostStrategy, questionPicker, new SurpriseEventSelector());
+    }
+
+    /** Controlled event selection for complete Model/Controller integration tests. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
+         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
+         DiceStrategy ultraBoostStrategy, QuestionPicker questionPicker, SurpriseEventSelector surpriseEventSelector) {
+        this.surpriseEventSelector = Objects.requireNonNull(surpriseEventSelector, "surpriseEventSelector");
         this.difficulty = Objects.requireNonNull(difficulty, "difficulty");
         Objects.requireNonNull(clock, "clock");
         this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
@@ -306,6 +319,65 @@ public final class Game {
         }
     }
 
+    /** Select once on presentation; retries/reopening the same pending landing return the same event. */
+    public PendingSurpriseEffect prepareSurpriseEffect(long requestId) {
+        PendingSquareEffect request = requirePendingEffect(requestId);
+        requirePendingLanding(request);
+        if (request.square().type() != SquareType.SURPRISE) {
+            throw new IllegalArgumentException("The pending square is not a Surprise");
+        }
+        if (pendingSurpriseEffect == null) {
+            SurpriseEvent event = surpriseEventSelector.select();
+            int steps = event == SurpriseEvent.MOVE_BACK_THREE
+                    ? moveGenerator.generateBackward(board, request.piece(), 3)
+                        .flatMap(move -> moveRules.legalEventMove(board, move)).map(move -> move.path().size()).orElse(0)
+                    : 0;
+            pendingSurpriseEffect = new PendingSurpriseEffect(request, event, steps);
+        }
+        return pendingSurpriseEffect;
+    }
+
+    /** Continue confirms the cached event, never a new UI-supplied event or destination. */
+    public Optional<MoveCandidate> confirmSurpriseEffect(long requestId) {
+        PendingSurpriseEffect selected = requireSelectedSurprise(requestId);
+        if (pendingOpponentCancellation != null) {
+            return finishResolvedEffect(selected.effect().piece(), Optional.empty(), new ArrayList<>());
+        }
+        return resolveSurpriseEffect(requestId, selected.event());
+    }
+
+    /** Staged UI variant: an impossible opponent event remains paused until Continue acknowledges it. */
+    public Optional<PendingOpponentMove> chooseSurpriseOpponent(long requestId, PlayerColor color) {
+        requireSelectedOpponentEvent(requestId);
+        return chooseOpponent(requestId, color, true);
+    }
+
+    public MoveCandidate playSurpriseOpponentPiece(long requestId, Piece piece) {
+        requireSelectedOpponentEvent(requestId);
+        return playOpponentPiece(requestId, piece);
+    }
+
+    private PendingSurpriseEffect requireSelectedSurprise(long requestId) {
+        requirePendingLanding(requirePendingEffect(requestId));
+        if (pendingSurpriseEffect == null || pendingSurpriseEffect.effect().id() != requestId) {
+            throw new IllegalStateException("No selected Surprise for this request");
+        }
+        return pendingSurpriseEffect;
+    }
+
+    private void requireSelectedOpponentEvent(long requestId) {
+        if (requireSelectedSurprise(requestId).event() != SurpriseEvent.MOVE_OPPONENT_BACKWARD) {
+            throw new IllegalStateException("The selected event is not opponent movement");
+        }
+    }
+
+    public Optional<Question> pendingQuestion() { return Optional.ofNullable(pendingQuestion); }
+
+    public OptionalInt opponentCancellationRoll() {
+        return pendingOpponentCancellation == null ? OptionalInt.empty()
+                : OptionalInt.of(pendingOpponentCancellation);
+    }
+
     /**
      * Handles an already-selected Surprise: S02 transfers/movement, S03 opponent selection,
      * or S04 one-time turn effects. Selection belongs to SurpriseEventSelector.
@@ -317,6 +389,9 @@ public final class Game {
         PendingSquareEffect request = requirePendingEffect(requestId);
         requireNoOpponentSelection();
         Objects.requireNonNull(event, "event");
+        if (pendingSurpriseEffect != null && event != pendingSurpriseEffect.event()) {
+            throw new IllegalArgumentException("Event differs from the cached selection");
+        }
         if (request.square().type() != SquareType.SURPRISE) {
             throw new IllegalArgumentException("A Surprise event requires a pending Surprise square");
         }
@@ -341,6 +416,9 @@ public final class Game {
     public PendingOpponentMove beginOpponentBackward(long requestId) {
         PendingSquareEffect request = requirePendingEffect(requestId);
         requireNoOpponentSelection();
+        if (pendingSurpriseEffect != null && pendingSurpriseEffect.event() != SurpriseEvent.MOVE_OPPONENT_BACKWARD) {
+            throw new IllegalStateException("The selected event is not opponent movement");
+        }
         if (request.square().type() != SquareType.SURPRISE) {
             throw new IllegalArgumentException("Opponent movement requires a pending Surprise");
         }
@@ -364,6 +442,10 @@ public final class Game {
      * cancel and resume the original turn; an empty return signals that cancellation.
      */
     public Optional<PendingOpponentMove> chooseOpponent(long requestId, PlayerColor color) {
+        return chooseOpponent(requestId, color, false);
+    }
+
+    private Optional<PendingOpponentMove> chooseOpponent(long requestId, PlayerColor color, boolean waitForContinue) {
         PendingOpponentMove choice = requireOpponentSelection(requestId);
         Objects.requireNonNull(color, "color");
         Player opponent = choice.opponents().stream().filter(player -> player.color() == color)
@@ -385,7 +467,13 @@ public final class Game {
             int result = roll;
             List<Consumer<GameListener>> events = new ArrayList<>();
             events.add(listener -> listener.opponentMoveCancelled(request, result));
-            finishResolvedEffect(request.piece(), Optional.empty(), events);
+            if (waitForContinue) {
+                pendingOpponentMove = new PendingOpponentMove(requestId, choice.opponents(), opponent, roll, options);
+                pendingOpponentCancellation = roll;
+                notifyListeners(events);
+            } else {
+                finishResolvedEffect(request.piece(), Optional.empty(), events);
+            }
             return Optional.empty();
         }
         pendingOpponentMove = new PendingOpponentMove(requestId, choice.opponents(), opponent, roll, options);
@@ -423,7 +511,8 @@ public final class Game {
 
     private PendingOpponentMove requireOpponentSelection(long requestId) {
         PendingSquareEffect request = requirePendingEffect(requestId);
-        if (pendingOpponentMove == null || pendingOpponentMove.effectId() != requestId) {
+        if (pendingOpponentMove == null || pendingOpponentMove.effectId() != requestId
+                || pendingOpponentCancellation != null) {
             throw new IllegalStateException("No matching opponent selection");
         }
         requirePendingLanding(request);
@@ -508,7 +597,8 @@ public final class Game {
      * @throws IllegalArgumentException if {@code answerIndex} is outside the available
      *                                  answer range
      */
-    public boolean answerQuestion(long id, int answerIndex) {
+    /** Check feedback without advancing the chain; Continue still owns the actual resolution. */
+    public boolean checkQuestionAnswer(long id, int answerIndex) {
         requirePendingEffect(id);
         if (pendingQuestion == null) {
             throw new IllegalStateException("No pending question");
@@ -517,7 +607,11 @@ public final class Game {
             throw new IllegalArgumentException("Got: " + answerIndex + ", valid indexes are between 0 and "
                     + (pendingQuestion.answers().size() - 1));
         }
-        boolean correct = answerIndex == pendingQuestion.correctIndex();
+        return answerIndex == pendingQuestion.correctIndex();
+    }
+
+    public boolean answerQuestion(long id, int answerIndex) {
+        boolean correct = checkQuestionAnswer(id, answerIndex);
         var steps = pendingQuestion.difficulty().steps();
         var squares = correct ? steps : -steps;
         resolveSquareEffect(id, squares);
@@ -529,6 +623,8 @@ public final class Game {
         pendingSquareEffect = null;
         pendingOpponentMove = null;
         pendingQuestion = null;
+        pendingSurpriseEffect = null;
+        pendingOpponentCancellation = null;
         turnManager.resumeAfterEffect();
         recordPlayerCompletion(pieceOwner(affectedPiece), events);
         if (move.isPresent()) continueAfterLanding(affectedPiece, events);
