@@ -61,7 +61,7 @@ class SurpriseEffectsTest {
         AtomicInteger calls = new AtomicInteger();
         AtomicLong nanos = new AtomicLong();
         Game game = new Game(players, Difficulty.MEDIUM, () -> { calls.incrementAndGet(); return roll; },
-                new Random() { @Override public int nextInt(int bound) { return colorsInOrder().indexOf(active); }
+                () -> 2, new Random() { @Override public int nextInt(int bound) { return colorsInOrder().indexOf(active); }
                     private List<PlayerColor> colorsInOrder() { return players.stream().map(Player::color).toList(); }
                 }, board, routes, Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC), nanos::get);
         return new Fixture(game, new Piece(active, 1), calls, nanos);
@@ -281,9 +281,6 @@ class SurpriseEffectsTest {
         long id = f.pending().id();
         var snapshot = f.game().board().occupancy();
         assertThrows(NullPointerException.class, () -> f.game().resolveSurpriseEffect(id, null));
-        for (SurpriseEvent event : List.of(SurpriseEvent.SKIP_NEXT_TURN, SurpriseEvent.EXTRA_ULTRA_TURN)) {
-            assertThrows(IllegalArgumentException.class, () -> f.game().resolveSurpriseEffect(id, event));
-        }
         assertThrows(IllegalStateException.class,
                 () -> f.game().resolveSurpriseEffect(id + 1, SurpriseEvent.MOVE_TO_FINISH));
         assertEquals(snapshot, f.game().board().occupancy());

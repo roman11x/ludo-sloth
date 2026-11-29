@@ -83,6 +83,29 @@ public final class Game {
     /** Injected layout for effect tests and later integration; normal setup still supports Easy only. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random firstPlayerRandom,
          Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime) {
+        this(players, difficulty, standardDie, firstPlayerRandom, board, routes, clock, nanoTime,
+                new UltraBoostStrategy(standardDie, new UltraBoostDie()));
+    }
+
+    /** Reproducible special turns, with default Boost for ordinary Medium turns. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Random firstPlayerRandom,
+         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
+         DiceStrategy ultraBoostStrategy) {
+        this(players, difficulty, standardDie, new BoostDie(), firstPlayerRandom,
+                board, routes, clock, nanoTime, ultraBoostStrategy);
+    }
+
+    /** Controlled Boost for ordinary turns; special turns still use Standard and UltraBoost. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
+         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime) {
+        this(players, difficulty, standardDie, boostDie, firstPlayerRandom, board, routes, clock, nanoTime,
+                new UltraBoostStrategy(standardDie, new UltraBoostDie()));
+    }
+
+    /** Game selects the ordinary strategy by difficulty; the special strategy never replaces it. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
+         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
+         DiceStrategy ultraBoostStrategy) {
         this.difficulty = Objects.requireNonNull(difficulty, "difficulty");
         Objects.requireNonNull(clock, "clock");
         this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
@@ -100,12 +123,21 @@ public final class Game {
         if (board.hasPieces()) throw new IllegalArgumentException("A new game requires an empty board");
         this.routes = Map.copyOf(routes);
         this.moveGenerator = new MoveGenerator(this.routes);
-        this.turnManager = new TurnManager(participants, standardDie, firstPlayerRandom);
+        DiceStrategy ordinaryStrategy = ordinaryDiceFor(difficulty, standardDie, boostDie);
+        this.turnManager = new TurnManager(participants, ordinaryStrategy, firstPlayerRandom, ultraBoostStrategy);
         this.players = turnManager.players();
         placeInitialPieces();
         // Start only when setup, piece placement and first-player selection are complete.
         this.startTime = LocalDateTime.now(clock);
         this.startedAtNanos = this.nanoTime.getAsLong();
+    }
+
+    private static DiceStrategy ordinaryDiceFor(Difficulty difficulty, Die standardDie, Die boostDie) {
+        return switch (difficulty) {
+            case EASY -> new EasyStrategy(standardDie);
+            case MEDIUM -> new MediumStrategy(standardDie, boostDie);
+            case HARD -> throw new IllegalArgumentException("Unsupported game difficulty: " + difficulty);
+        };
     }
 
     private static Board initialBoard(Difficulty difficulty, Random random) {
@@ -161,7 +193,7 @@ public final class Game {
         TurnRoll result = turnManager.roll(player);
         legalMoves = List.of();
         if (!result.cancelled()) {
-            List<MoveCandidate> candidates = moveGenerator.generate(board, player, result.value());
+            List<MoveCandidate> candidates = moveGenerator.generate(board, player, result.dice());
             legalMoves = moveRules.legalMoves(board, candidates);
             if (legalMoves.isEmpty()) {
                 turnManager.completeTurn(player);
@@ -251,8 +283,8 @@ public final class Game {
     }
 
     /**
-     * Handles an already-selected Surprise: S02 transfers/movement, or S03 opponent selection.
-     * Selection belongs to SurpriseEventSelector; skip/UltraBoost have separate handlers.
+     * Handles an already-selected Surprise: S02 transfers/movement, S03 opponent selection,
+     * or S04 one-time turn effects. Selection belongs to SurpriseEventSelector.
      * Starting S03 returns empty while waiting for input, not a completed/no-op effect.
      * Direct transfers have a destination-only path (not the intervening route), while back-three
      * uses the existing reverse-route rules, captures and chained-effect continuation.
@@ -272,8 +304,12 @@ public final class Game {
                 beginOpponentBackward(requestId);
                 yield Optional.empty();
             }
-            case SKIP_NEXT_TURN, EXTRA_ULTRA_TURN ->
-                    throw new IllegalArgumentException("This event requires its own handler: " + event);
+            case SKIP_NEXT_TURN, EXTRA_ULTRA_TURN -> {
+                requirePendingLanding(request);
+                if (event == SurpriseEvent.SKIP_NEXT_TURN) turnManager.skipNextTurn(request.player().color());
+                else turnManager.grantUltraBoostTurn(request.player().color());
+                yield finishResolvedEffect(request.piece(), Optional.empty(), new ArrayList<>());
+            }
         };
     }
 
@@ -499,7 +535,7 @@ public final class Game {
             // An effect may move a source, remove a block or occupy a destination.
             // Refresh choices for the SAME roll, without resolving or passing the turn.
             legalMoves = moveRules.legalMoves(board, moveGenerator.generate(board,
-                    turnManager.currentPlayer().color(), turnManager.pendingRollValue()));
+                    turnManager.currentPlayer().color(), turnManager.pendingDiceRoll()));
         }
         notifyListeners(events);
         return move;

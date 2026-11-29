@@ -58,7 +58,7 @@ class OpponentBackwardSurpriseTest {
                     int index = draws.getAndIncrement();
                     assertTrue(index < rolls.length, "Unexpected additional die draw");
                     return rolls[index];
-                }, new Random() { @Override public int nextInt(int bound) { return 0; } },
+                }, () -> 2, new Random() { @Override public int nextInt(int bound) { return 0; } },
                 board, routes, Clock.systemUTC(), () -> 0L);
         return new Fixture(game, draws, rolls[0]);
     }
