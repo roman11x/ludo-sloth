@@ -1,5 +1,6 @@
 package View;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -15,11 +16,15 @@ import Controller.MainMenuController;
 import Controller.ResultsController;
 import Controller.SetupController;
 import Controller.WindowCloseGuard;
+import Model.BankFile;
+import Model.EncryptedQuestionBank;
+import Model.QuestionBank;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -32,7 +37,8 @@ import javafx.stage.Stage;
 public class LudoApp extends Application {
 
     @Override
-    public void start(Stage stage) {
+    public void start(Stage stage) throws IOException {
+        var bank = new EncryptedQuestionBank(BankFile.bankPath()); // the encrypted question bank
         // Set the window title
         stage.setTitle("Ludo – Team Sloth");
         // Create an 800x600 scene; its root is replaced by whichever screen is shown
@@ -42,8 +48,8 @@ public class LudoApp extends Application {
         // Screens switch by replacing the scene's root, so the window keeps its size and maximised state
         Consumer<Parent> showScreen = scene::setRoot;
         // Show the first screen: a screen picked for development, or the Main Menu
-        MainMenuController mainMenu = new MainMenuController(showScreen);
-        if (!showDevScreen(getParameters().getRaw(), showScreen, mainMenu)) {
+        MainMenuController mainMenu = new MainMenuController(showScreen, bank);
+        if (!showDevScreen(getParameters().getRaw(), showScreen, mainMenu, bank)) {
             mainMenu.show();
         }
         // Attach the scene to the window
@@ -56,6 +62,12 @@ public class LudoApp extends Application {
         stage.setMinHeight(480);
         // Show the window
         stage.show();
+        if (bank.wasRestored()) {
+        // Show an alert message if the bank was tampered with
+        // And notify the user that the factory bank was restored
+        new Alert(Alert.AlertType.INFORMATION, "The question bank was tampered with," +
+                " as a result, the factory bank was restored").showAndWait();
+        }
     }
 
     /**
@@ -66,10 +78,10 @@ public class LudoApp extends Application {
      * Returns {@code false} for a normal launch.
      */
     private static boolean showDevScreen(List<String> launchArgs, Consumer<Parent> showScreen,
-                                         MainMenuController mainMenu) {
+                                         MainMenuController mainMenu, QuestionBank bank) {
         List<String> sampleNames = List.of("Maya", "Daniel", "Noa", "Omer");
         List<String> sampleColours = List.of("Red", "Green", "Yellow", "Blue");
-        Runnable newGame = () -> new SetupController(showScreen, mainMenu::show).show();
+        Runnable newGame = () -> new SetupController(showScreen, mainMenu::show, bank).show();
         if (launchArgs.contains("--dev-history-error")) {
             HistoryView history = new HistoryView();
             history.showLoadError("Line 4 of the history file cannot be read: "

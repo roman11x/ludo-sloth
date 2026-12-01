@@ -11,6 +11,7 @@ import Model.Game;
 import Model.Player;
 import Model.PlayerColor;
 import Model.PlayerSetup;
+import Model.QuestionBank;
 import Model.SetupValidator;
 import View.BoardView;
 import View.SetupView;
@@ -22,14 +23,17 @@ public class SetupController {
     private final Runnable onBack;
     private final SetupView view = new SetupView();
     private boolean gameStarted;
+    private final QuestionBank bank;
 
     /**
      * @param showScreen puts a screen's root node into the application window
      * @param onBack what "Back to Main Menu" does
+     * @param bank the question bank, loaded once at startup, that each new game asks from
      */
-    public SetupController(Consumer<Parent> showScreen, Runnable onBack) {
+    public SetupController(Consumer<Parent> showScreen, Runnable onBack, QuestionBank bank) {
         this.showScreen = Objects.requireNonNull(showScreen, "showScreen");
         this.onBack = Objects.requireNonNull(onBack, "onBack");
+        this.bank = bank;
         view.setOnBack(onBack);
         view.setOnStartGame(this::startGame);
     }
@@ -47,7 +51,7 @@ public class SetupController {
             return;
         }
         view.clearValidationMessages();
-        Game game = new Game(input.players().stream().map(Player::new).toList(), difficulty);
+        Game game = new Game(input.players().stream().map(Player::new).toList(), difficulty, bank);
         BoardView board = new BoardView();
         GameController controller = new GameController(board, game);
         Runnable mainMenu = () -> {
@@ -56,7 +60,7 @@ public class SetupController {
         };
         Runnable newGame = () -> {
             controller.stop();
-            new SetupController(showScreen, onBack).show();
+            new SetupController(showScreen, onBack, bank).show();
         };
         controller.setOnMainMenu(mainMenu);
         ResultsController results = new ResultsController(showScreen, mainMenu, newGame);

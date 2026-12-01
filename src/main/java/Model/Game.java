@@ -44,6 +44,8 @@ public final class Game {
     private final Deque<NotificationBatch> notificationQueue = new ArrayDeque<>();
     private boolean notifying;
     private final QuestionPicker questionPicker;
+    /** Bank for games created without one (Easy games, tests, previews): no questions, nothing readable in the JAR. */
+    private static final QuestionBank NO_QUESTIONS = () -> List.of();
 
     private record NotificationBatch(List<Consumer<GameListener>> events, List<GameListener> recipients) { }
 
@@ -55,6 +57,12 @@ public final class Game {
     /** Creates a game at the requested difficulty; currently only Easy is supported. */
     public Game(List<Player> players, Difficulty difficulty) {
         this(players, difficulty, new StandardDie(), new Random(), new Random());
+    }
+
+    /** Creates a game whose question squares ask questions from {@code questionBank}; each game gets its own picker. */
+    public Game(List<Player> players, Difficulty difficulty, QuestionBank questionBank) {
+        this(players, difficulty, new StandardDie(), new Random(), new Random(),
+                Clock.systemDefaultZone(), System::nanoTime, questionBank);
     }
 
     /** Separate random sources allow reproducible layouts and first-player tests. */
@@ -78,15 +86,22 @@ public final class Game {
 
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
          Random firstPlayerRandom, Clock clock, LongSupplier nanoTime) {
+        this(players, difficulty, standardDie, boardRandom, firstPlayerRandom, clock, nanoTime, NO_QUESTIONS);
+    }
+
+    /** Builds the board for the difficulty; questions come from {@code questionBank}. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
+         Random firstPlayerRandom, Clock clock, LongSupplier nanoTime, QuestionBank questionBank) {
         this(players, difficulty, standardDie, firstPlayerRandom,
-                initialBoard(difficulty, boardRandom), PlayerRouteFactory.createEasy(), clock, nanoTime);
+                initialBoard(difficulty, boardRandom), PlayerRouteFactory.createEasy(), clock, nanoTime,
+                new QuestionPicker(questionBank));
     }
 
     /** Injected layout for effect tests and later integration; normal setup still supports Easy only. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random firstPlayerRandom,
          Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime) {
         this(players, difficulty, standardDie, firstPlayerRandom, board, routes, clock, nanoTime,
-                new QuestionPicker(new StubQuestionBank()));
+                new QuestionPicker(NO_QUESTIONS));
     }
 
     /** Injected layout plus question picker, for question tests; sets up the game. */
