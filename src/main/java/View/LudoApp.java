@@ -37,8 +37,20 @@ import javafx.stage.Stage;
 public class LudoApp extends Application {
 
     @Override
-    public void start(Stage stage) throws IOException {
-        var bank = new EncryptedQuestionBank(BankFile.bankPath()); // the encrypted question bank
+    public void start(Stage stage) {
+        EncryptedQuestionBank bank;
+        try {
+            bank = new EncryptedQuestionBank(BankFile.bankPath());
+        } catch (IOException e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Error");
+            alert.setHeaderText("Failed to load question bank");
+            alert.setContentText("Check that the folder containing " + BankFile.bankPath() + "can be read" +
+                    " and can be written to." );
+            alert.showAndWait();
+            Platform.exit();
+            return;
+        }
         // Set the window title
         stage.setTitle("Ludo – Team Sloth");
         // Create an 800x600 scene; its root is replaced by whichever screen is shown
