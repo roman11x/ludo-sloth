@@ -18,11 +18,11 @@ public class MainMenuController {
 
     /**
      * @param showScreen puts a screen's root node into the application window
-     * @param bank the question bank, loaded once at startup, passed on to Game Setup
+     * @param bankController the startup bank loading; its question bank is passed on to Game Setup
      */
-    public MainMenuController(Consumer<Parent> showScreen, QuestionBank bank) {
+    public MainMenuController(Consumer<Parent> showScreen, BankController bankController) {
         this.showScreen = Objects.requireNonNull(showScreen, "showScreen");
-        this.bank = bank;
+        this.bank = Objects.requireNonNull(bankController, "bankController").getBank();
         view.setOnStartNewGame(this::openSetup);
         view.setOnGameHistory(this::openHistory);
     }
@@ -34,7 +34,10 @@ public class MainMenuController {
         showScreen.accept(view.getRoot());
     }
 
-    private void openSetup() {
+    /**
+     * Opens Game Setup for a new game with the startup question bank.
+     */
+    public void openSetup() {
         new SetupController(showScreen, this::show, bank).show();
     }
 

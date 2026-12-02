@@ -1,9 +1,10 @@
-package Model;
+package Controller;
 
 import java.nio.file.Path;
 
 /**
- * Defines the default location of the player's encrypted question bank in the Ludo Sloth data directory.
+ * The one location of the player's encrypted question bank, next to the game history
+ * ({@link HistoryFile}).
  */
 public final class BankFile {
     private BankFile() {
@@ -12,8 +13,8 @@ public final class BankFile {
 
     /**
      * Resolves the bank path from the {@code user.home} system property.
-     * Pass this path to {@link EncryptedQuestionBank#EncryptedQuestionBank(Path)} to load the
-     * local bank or install the bundled factory bank when the local file is missing.
+     * {@link BankController} loads the bank from this path at startup; the file and folder are
+     * created from the factory copy in the JAR when they are missing.
      *
      * @return the path to {@code Ludo Sloth/questions.enc} under the player's home directory
      */
