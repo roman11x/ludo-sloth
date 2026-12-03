@@ -155,6 +155,22 @@ class SetupControllerTest {
     }
 
     @Test
+    void changingTheDifficultyRemovesOnlyTheAvailabilityWarning() {
+        String warning = SetupController.boardNotAvailableMessage(Difficulty.MEDIUM);
+        List<String> shown = List.of("Player 1: Please enter a name", warning, "Please use unique player colors");
+        assertEquals(List.of("Player 1: Please enter a name", "Please use unique player colors"),
+                SetupController.withoutWarning(shown, warning));
+    }
+
+    @Test
+    void aPanelWithOnlyTheAvailabilityWarningIsEmptyAfterTheDifficultyChanges() {
+        String warning = SetupController.boardNotAvailableMessage(Difficulty.MEDIUM);
+        List<String> remaining = SetupController.withoutWarning(List.of(warning), warning);
+        assertTrue(remaining.isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> remaining.add("x"));
+    }
+
+    @Test
     void otherFailuresToCreateAGameAreNotHiddenAsAnUnavailableBoard() {
         // One player passes no setup validation here, so the game itself rejects it
         List<PlayerSetup> onePlayer = List.of(new PlayerSetup("Razi", PlayerColor.BLUE));

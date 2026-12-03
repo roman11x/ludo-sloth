@@ -51,6 +51,7 @@ public class SetupView {
     private final BorderPane page = new BorderPane();
     private final VBox bottom;
     private int playerCount = MAX_PLAYERS;
+    private Runnable onDifficultyChanged;
 
     // Normal spacing, and the tighter spacing used while validation messages are shown so that up
     // to three messages still fit at 800x600 with four players, without scrolling
@@ -186,6 +187,13 @@ public class SetupView {
     }
 
     /**
+     * Sets what happens after the player picks another difficulty. {@code null} means nothing happens.
+     */
+    public void setOnDifficultyChanged(Runnable action) {
+        onDifficultyChanged = action;
+    }
+
+    /**
      * Returns the selected number of players (2, 3 or 4).
      */
     public int getPlayerCount() {
@@ -276,6 +284,9 @@ public class SetupView {
         difficultyGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
             description.setText("Medium".equals(getDifficulty()) ? MEDIUM_DESCRIPTION : EASY_DESCRIPTION);
             refreshSummary();
+            if (newToggle != null && onDifficultyChanged != null) {
+                onDifficultyChanged.run();
+            }
         });
         return new VBox(4, row, description);
     }

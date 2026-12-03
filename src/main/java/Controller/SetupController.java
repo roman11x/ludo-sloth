@@ -22,6 +22,9 @@ public class SetupController {
     private final Runnable onBack;
     private final SetupView view = new SetupView();
     private boolean gameStarted;
+    // The messages currently in the "Please fix" panel, and the board-availability warning among them
+    private List<String> shownMessages = List.of();
+    private String availabilityWarning;
 
     /**
      * @param showScreen puts a screen's root node into the application window
@@ -32,6 +35,7 @@ public class SetupController {
         this.onBack = Objects.requireNonNull(onBack, "onBack");
         view.setOnBack(onBack);
         view.setOnStartGame(this::startGame);
+        view.setOnDifficultyChanged(this::difficultyChanged);
     }
 
     public void show() {
@@ -43,15 +47,16 @@ public class SetupController {
         Difficulty difficulty = parseDifficulty(view.getDifficulty());
         Validation input = parseAndValidateSetup(view.getPlayerNames(), view.getPlayerColours(), difficulty);
         if (!input.errors().isEmpty()) {
-            view.showValidationMessages(input.errors());
+            showMessages(input.errors(), null);
             return;
         }
         Game game = createGame(input.players(), difficulty);
         if (game == null) {
-            view.showValidationMessages(List.of(boardNotAvailableMessage(difficulty)));
+            String warning = boardNotAvailableMessage(difficulty);
+            showMessages(List.of(warning), warning);
             return;
         }
-        view.clearValidationMessages();
+        showMessages(List.of(), null);
         BoardView board = new BoardView();
         GameController controller = new GameController(board, game);
         Runnable mainMenu = () -> {
@@ -67,6 +72,27 @@ public class SetupController {
         results.showWhenOver(controller);
         gameStarted = true;
         showScreen.accept(board.getRoot());
+    }
+
+    private void showMessages(List<String> messages, String warning) {
+        shownMessages = List.copyOf(messages);
+        availabilityWarning = warning;
+        if (messages.isEmpty()) {
+            view.clearValidationMessages();
+        } else {
+            view.showValidationMessages(messages);
+        }
+    }
+
+    /** A board-availability warning belongs to the difficulty it was shown for; other messages stay. */
+    private void difficultyChanged() {
+        if (availabilityWarning == null) return;
+        showMessages(withoutWarning(shownMessages, availabilityWarning), null);
+    }
+
+    /** The shown messages without the board-availability warning, in their order. */
+    static List<String> withoutWarning(List<String> shown, String warning) {
+        return shown.stream().filter(message -> !message.equals(warning)).toList();
     }
 
     /** "Easy" or "Medium" (any case) as the screen shows it; {@code null} for anything else. */
