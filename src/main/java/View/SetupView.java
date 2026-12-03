@@ -1,7 +1,5 @@
 package View;
 
-import Model.Difficulty;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,6 +29,10 @@ import javafx.scene.shape.Circle;
 public class SetupView {
 
     private static final String[] COLOUR_NAMES = {"Red", "Green", "Yellow", "Blue"};
+    private static final String[] DIFFICULTY_NAMES = {"Easy", "Medium"};
+    private static final String EASY_DESCRIPTION = "Classic board, one standard die.";
+    private static final String MEDIUM_DESCRIPTION =
+            "Bigger board with an outer path, Standard + Boost dice, questions, surprises.";
     private static final int MIN_PLAYERS = 2;
     private static final int MAX_PLAYERS = 4;
     private static final int DEFAULT_PLAYER_COUNT = 2;
@@ -49,6 +51,7 @@ public class SetupView {
     private final BorderPane page = new BorderPane();
     private final VBox bottom;
     private int playerCount = MAX_PLAYERS;
+    private Runnable onDifficultyChanged;
 
     // Normal spacing, and the tighter spacing used while validation messages are shown so that up
     // to three messages still fit at 800x600 with four players, without scrolling
@@ -184,6 +187,13 @@ public class SetupView {
     }
 
     /**
+     * Sets what happens after the player picks another difficulty. {@code null} means nothing happens.
+     */
+    public void setOnDifficultyChanged(Runnable action) {
+        onDifficultyChanged = action;
+    }
+
+    /**
      * Returns the selected number of players (2, 3 or 4).
      */
     public int getPlayerCount() {
@@ -248,22 +258,36 @@ public class SetupView {
         return box;
     }
 
-    /** Selected game difficulty; currently the screen offers Easy only. */
-    public Difficulty getDifficulty() {
+    /**
+     * Returns the selected difficulty as "Easy" or "Medium" (Easy unless the player chose
+     * otherwise), or {@code null} if none is selected.
+     */
+    public String getDifficulty() {
         Toggle selected = difficultyGroup.getSelectedToggle();
-        return selected == null ? null : (Difficulty) selected.getUserData();
+        return selected == null ? null : (String) selected.getUserData();
     }
 
     private VBox buildDifficulty() {
-        RadioButton easy = new RadioButton("Easy");
-        easy.getStyleClass().add("ludo-radio");
-        easy.setUserData(Difficulty.EASY);
-        easy.setToggleGroup(difficultyGroup);
-        easy.setSelected(true);
-        HBox row = new HBox(16, sectionLabel("Difficulty:"), easy);
+        HBox row = new HBox(16, sectionLabel("Difficulty:"));
         row.setAlignment(Pos.CENTER_LEFT);
-        Label description = new Label("Classic board, one standard die.");
+        for (String name : DIFFICULTY_NAMES) {
+            RadioButton option = new RadioButton(name);
+            option.getStyleClass().add("ludo-radio");
+            option.setUserData(name);
+            option.setToggleGroup(difficultyGroup);
+            option.setSelected(name.equals(DIFFICULTY_NAMES[0]));
+            row.getChildren().add(option);
+        }
+        keepOneSelected(difficultyGroup);
+        Label description = new Label(EASY_DESCRIPTION);
         description.getStyleClass().add("ludo-hint");
+        difficultyGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
+            description.setText("Medium".equals(getDifficulty()) ? MEDIUM_DESCRIPTION : EASY_DESCRIPTION);
+            refreshSummary();
+            if (newToggle != null && onDifficultyChanged != null) {
+                onDifficultyChanged.run();
+            }
+        });
         return new VBox(4, row, description);
     }
 
@@ -328,7 +352,7 @@ public class SetupView {
 
     private void refreshSummary() {
         summaryLines.getChildren().setAll(
-                summaryText("Difficulty: Easy"),
+                summaryText("Difficulty: " + (getDifficulty() == null ? "(not chosen)" : getDifficulty())),
                 summaryText("Players: " + playerCount));
         for (PlayerRow row : rows) {
             if (!row.isShown()) {

@@ -1,14 +1,19 @@
 package Controller;
 
 import Model.Difficulty;
+import Model.Game;
 import Model.PlayerColor;
 import Model.PlayerSetup;
+import Model.QuestionBank;
+import Model.StubQuestionBank;
 import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SetupControllerTest {
+    private static final QuestionBank BANK = new StubQuestionBank();
+
     @Test
     void acceptsTwoThreeAndFourPlayersPreservingNameColorPairs() {
         List<String> names = List.of("Razi", "Roman", "Maor", "Fourth");
@@ -114,4 +119,65 @@ class SetupControllerTest {
         assertTrue(result.players().isEmpty());
     }
 
+    @Test
+    void convertsTheScreensDifficultyNamesAndRejectsAnythingElse() {
+        assertEquals(Difficulty.EASY, SetupController.parseDifficulty("Easy"));
+        assertEquals(Difficulty.MEDIUM, SetupController.parseDifficulty("Medium"));
+        assertEquals(Difficulty.MEDIUM, SetupController.parseDifficulty(" medium "));
+        for (String other : new String[]{null, "", "Hard", "Expert"}) {
+            assertNull(SetupController.parseDifficulty(other), String.valueOf(other));
+        }
+        var none = SetupController.parseAndValidateSetup(List.of("Razi", "Roman"), List.of("Green", "Red"),
+                SetupController.parseDifficulty(null));
+        assertEquals(List.of("Please select a difficulty"), none.errors());
+    }
+
+    @Test
+    void easyGameStartsWithTheChosenPlayersAndKeepsThemFixed() {
+        List<String> names = new ArrayList<>(List.of("Razi", "Roman"));
+        List<String> colours = new ArrayList<>(List.of("Blue", "Red"));
+        var input = SetupController.parseAndValidateSetup(names, colours, SetupController.parseDifficulty("Easy"));
+        Game game = SetupController.createGame(input.players(), Difficulty.EASY, BANK);
+        names.set(0, "Changed");
+        colours.set(0, "Green");
+        assertEquals(Difficulty.EASY, game.difficulty());
+        assertEquals(2, game.players().size());
+        assertTrue(game.players().stream().anyMatch(p -> p.name().equals("Razi") && p.color() == PlayerColor.BLUE));
+        assertTrue(game.players().stream().anyMatch(p -> p.name().equals("Roman") && p.color() == PlayerColor.RED));
+        assertThrows(UnsupportedOperationException.class, () -> game.players().clear());
+    }
+
+    @Test
+    void mediumIsNotAvailableYetSoNoGameIsCreated() {
+        var input = SetupController.parseAndValidateSetup(List.of("Razi", "Roman"), List.of("Blue", "Red"),
+                Difficulty.MEDIUM);
+        assertTrue(input.errors().isEmpty());
+        assertFalse(Game.isSupported(Difficulty.MEDIUM));
+        assertNull(SetupController.createGame(input.players(), Difficulty.MEDIUM, BANK));
+        assertEquals("The Medium board is not available yet",
+                SetupController.boardNotAvailableMessage(Difficulty.MEDIUM));
+    }
+
+    @Test
+    void changingTheDifficultyRemovesOnlyTheAvailabilityWarning() {
+        String warning = SetupController.boardNotAvailableMessage(Difficulty.MEDIUM);
+        List<String> shown = List.of("Player 1: Please enter a name", warning, "Please use unique player colors");
+        assertEquals(List.of("Player 1: Please enter a name", "Please use unique player colors"),
+                SetupController.withoutWarning(shown, warning));
+    }
+
+    @Test
+    void aPanelWithOnlyTheAvailabilityWarningIsEmptyAfterTheDifficultyChanges() {
+        String warning = SetupController.boardNotAvailableMessage(Difficulty.MEDIUM);
+        List<String> remaining = SetupController.withoutWarning(List.of(warning), warning);
+        assertTrue(remaining.isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> remaining.add("x"));
+    }
+
+    @Test
+    void otherFailuresToCreateAGameAreNotHiddenAsAnUnavailableBoard() {
+        // One player passes no setup validation here, so the game itself rejects it
+        List<PlayerSetup> onePlayer = List.of(new PlayerSetup("Razi", PlayerColor.BLUE));
+        assertThrows(IllegalArgumentException.class, () -> SetupController.createGame(onePlayer, Difficulty.EASY, BANK));
+    }
 }
