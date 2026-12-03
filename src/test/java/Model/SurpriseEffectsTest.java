@@ -63,7 +63,8 @@ class SurpriseEffectsTest {
         Game game = new Game(players, Difficulty.MEDIUM, () -> { calls.incrementAndGet(); return roll; },
                 new Random() { @Override public int nextInt(int bound) { return colorsInOrder().indexOf(active); }
                     private List<PlayerColor> colorsInOrder() { return players.stream().map(Player::color).toList(); }
-                }, board, routes, Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC), nanos::get);
+                }, board, routes, Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC), nanos::get,
+                new QuestionPicker(new StubQuestionBank()));
         return new Fixture(game, new Piece(active, 1), calls, nanos);
     }
 
