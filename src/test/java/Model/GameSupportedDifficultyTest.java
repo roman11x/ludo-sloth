@@ -8,9 +8,9 @@ class GameSupportedDifficultyTest {
     private final List<Player> players = List.of(new Player("Razi", PlayerColor.GREEN), new Player("Roman", PlayerColor.RED));
 
     @Test
-    void onlyEasyIsSupportedToday() {
+    void easyAndMediumAreSupportedHardIsNot() {
         assertTrue(Game.isSupported(Difficulty.EASY));
-        assertFalse(Game.isSupported(Difficulty.MEDIUM));
+        assertTrue(Game.isSupported(Difficulty.MEDIUM));
         assertFalse(Game.isSupported(Difficulty.HARD));
         assertThrows(NullPointerException.class, () -> Game.isSupported(null));
     }

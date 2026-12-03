@@ -161,11 +161,9 @@ class GameTest {
         List<Player> players = List.of(new Player("Green", PlayerColor.GREEN),
                 new Player("Red", PlayerColor.RED));
         assertThrows(NullPointerException.class, () -> new Game(players, (Difficulty) null));
-        for (Difficulty difficulty : List.of(Difficulty.MEDIUM, Difficulty.HARD)) {
-            IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                    () -> new Game(players, difficulty));
-            assertTrue(error.getMessage().contains(difficulty.name()));
-        }
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> new Game(players, Difficulty.HARD));
+        assertTrue(error.getMessage().contains(Difficulty.HARD.name()));
     }
 
 }

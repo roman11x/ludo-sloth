@@ -17,7 +17,7 @@ import java.util.Random;
 import java.util.function.Consumer;
 
 /**
- * An initialized Easy game: board occupancy, participants, fixed routes and turns.
+ * An initialized Easy or Medium game: board occupancy, participants, fixed routes and turns.
  * Uses the participants' existing pieces; it does not create another set of pieces.
  * Coordinates rolling, legal move selection, captures and turn transitions.
  * Connecting the UI is a separate implementation step.
@@ -58,13 +58,14 @@ public final class Game {
 
     /**
      * Whether a game can be created at this difficulty; the public constructors reject exactly the
-     * difficulties for which this is {@code false}. Currently only Easy is supported.
+     * difficulties for which this is {@code false}. Easy and Medium are supported; Hard is not yet.
      */
     public static boolean isSupported(Difficulty difficulty) {
-        return Objects.requireNonNull(difficulty, "difficulty") == Difficulty.EASY;
+        Objects.requireNonNull(difficulty, "difficulty");
+        return difficulty == Difficulty.EASY || difficulty == Difficulty.MEDIUM;
     }
 
-    /** Creates a game at the requested difficulty; currently only Easy is supported. */
+    /** Creates a game at the requested difficulty: Easy or Medium, on that difficulty's board and routes. */
     public Game(List<Player> players, Difficulty difficulty) {
         this(players, difficulty, new StandardDie(), new Random(), new Random());
     }
@@ -91,10 +92,10 @@ public final class Game {
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
          Random firstPlayerRandom, Clock clock, LongSupplier nanoTime) {
         this(players, difficulty, standardDie, firstPlayerRandom,
-                initialBoard(difficulty, boardRandom), PlayerRouteFactory.createEasy(), clock, nanoTime);
+                initialBoard(difficulty, boardRandom), initialRoutes(difficulty), clock, nanoTime);
     }
 
-    /** Injected layout for effect tests and later integration; normal setup still supports Easy only. */
+    /** Injected layout for effect tests; normal setup builds the difficulty's own board and routes. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random firstPlayerRandom,
          Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime) {
         this(players, difficulty, standardDie, firstPlayerRandom, board, routes, clock, nanoTime,
@@ -180,13 +181,21 @@ public final class Game {
     }
 
     private static Board initialBoard(Difficulty difficulty, Random random) {
-        Objects.requireNonNull(difficulty, "difficulty");
         Objects.requireNonNull(random, "boardRandom");
+        requireSupported(difficulty);
+        return difficulty == Difficulty.MEDIUM ? Board.createMedium(random) : Board.createEasy(random);
+    }
+
+    private static Map<PlayerColor, PlayerRoute> initialRoutes(Difficulty difficulty) {
+        requireSupported(difficulty);
+        return difficulty == Difficulty.MEDIUM ? PlayerRouteFactory.createMedium() : PlayerRouteFactory.createEasy();
+    }
+
+    private static void requireSupported(Difficulty difficulty) {
         if (!isSupported(difficulty)) {
             throw new IllegalArgumentException("Unsupported game difficulty: " + difficulty
-                    + "; currently only EASY is supported");
+                    + "; currently only EASY and MEDIUM are supported");
         }
-        return Board.createEasy(random);
     }
 
     private void placeInitialPieces() {
