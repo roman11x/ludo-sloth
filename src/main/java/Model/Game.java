@@ -52,6 +52,14 @@ public final class Game {
         this(players, Difficulty.EASY);
     }
 
+    /**
+     * Whether a game can be created at this difficulty; the public constructors reject exactly the
+     * difficulties for which this is {@code false}. Currently only Easy is supported.
+     */
+    public static boolean isSupported(Difficulty difficulty) {
+        return Objects.requireNonNull(difficulty, "difficulty") == Difficulty.EASY;
+    }
+
     /** Creates a game at the requested difficulty; currently only Easy is supported. */
     public Game(List<Player> players, Difficulty difficulty) {
         this(players, difficulty, new StandardDie(), new Random(), new Random());
@@ -122,7 +130,7 @@ public final class Game {
     private static Board initialBoard(Difficulty difficulty, Random random) {
         Objects.requireNonNull(difficulty, "difficulty");
         Objects.requireNonNull(random, "boardRandom");
-        if (difficulty != Difficulty.EASY) {
+        if (!isSupported(difficulty)) {
             throw new IllegalArgumentException("Unsupported game difficulty: " + difficulty
                     + "; currently only EASY is supported");
         }

@@ -16,12 +16,15 @@ import View.BoardView;
 import View.SetupView;
 import javafx.scene.Parent;
 
-/** Validates setup input and opens a new Easy game with its results flow. */
+/** Validates setup input and opens a new Easy or Medium game with its results flow. */
 public class SetupController {
     private final Consumer<Parent> showScreen;
     private final Runnable onBack;
     private final SetupView view = new SetupView();
     private boolean gameStarted;
+    // The messages currently in the "Please fix" panel, and the board-availability warning among them
+    private List<String> shownMessages = List.of();
+    private String availabilityWarning;
 
     /**
      * @param showScreen puts a screen's root node into the application window
@@ -32,6 +35,7 @@ public class SetupController {
         this.onBack = Objects.requireNonNull(onBack, "onBack");
         view.setOnBack(onBack);
         view.setOnStartGame(this::startGame);
+        view.setOnDifficultyChanged(this::difficultyChanged);
     }
 
     public void show() {
@@ -40,14 +44,19 @@ public class SetupController {
 
     private void startGame() {
         if (gameStarted) return;
-        Difficulty difficulty = view.getDifficulty();
+        Difficulty difficulty = parseDifficulty(view.getDifficulty());
         Validation input = parseAndValidateSetup(view.getPlayerNames(), view.getPlayerColours(), difficulty);
         if (!input.errors().isEmpty()) {
-            view.showValidationMessages(input.errors());
+            showMessages(input.errors(), null);
             return;
         }
-        view.clearValidationMessages();
-        Game game = new Game(input.players().stream().map(Player::new).toList(), difficulty);
+        Game game = createGame(input.players(), difficulty);
+        if (game == null) {
+            String warning = boardNotAvailableMessage(difficulty);
+            showMessages(List.of(warning), warning);
+            return;
+        }
+        showMessages(List.of(), null);
         BoardView board = new BoardView();
         GameController controller = new GameController(board, game);
         Runnable mainMenu = () -> {
@@ -63,6 +72,53 @@ public class SetupController {
         results.showWhenOver(controller);
         gameStarted = true;
         showScreen.accept(board.getRoot());
+    }
+
+    private void showMessages(List<String> messages, String warning) {
+        shownMessages = List.copyOf(messages);
+        availabilityWarning = warning;
+        if (messages.isEmpty()) {
+            view.clearValidationMessages();
+        } else {
+            view.showValidationMessages(messages);
+        }
+    }
+
+    /** A board-availability warning belongs to the difficulty it was shown for; other messages stay. */
+    private void difficultyChanged() {
+        if (availabilityWarning == null) return;
+        showMessages(withoutWarning(shownMessages, availabilityWarning), null);
+    }
+
+    /** The shown messages without the board-availability warning, in their order. */
+    static List<String> withoutWarning(List<String> shown, String warning) {
+        return shown.stream().filter(message -> !message.equals(warning)).toList();
+    }
+
+    /** "Easy" or "Medium" (any case) as the screen shows it; {@code null} for anything else. */
+    static Difficulty parseDifficulty(String name) {
+        if (name == null) return null;
+        return switch (name.strip().toUpperCase(Locale.ROOT)) {
+            case "EASY" -> Difficulty.EASY;
+            case "MEDIUM" -> Difficulty.MEDIUM;
+            default -> null;
+        };
+    }
+
+    /**
+     * Creates a game for validated players, or returns {@code null} if the game does not support
+     * this difficulty yet. Any other failure to create the game is not caught.
+     */
+    static Game createGame(List<PlayerSetup> players, Difficulty difficulty) {
+        if (!Game.isSupported(difficulty)) {
+            return null;
+        }
+        return new Game(players.stream().map(Player::new).toList(), difficulty);
+    }
+
+    static String boardNotAvailableMessage(Difficulty difficulty) {
+        String name = difficulty.name();
+        return "The " + name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT) + " board is not available yet";
     }
 
     /** Parse raw form values and delegate setup rules to SetupValidator without changing the input. */
