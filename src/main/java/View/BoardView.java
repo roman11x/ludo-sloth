@@ -20,6 +20,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
@@ -87,6 +88,7 @@ public class BoardView {
     private static final int CASTLE_CELLS = 6;
     private static final double CASTLE_INSET = 30;
     private static final double SIDE_WIDTH = 250;
+    private static final double MIN_MESSAGE_HEIGHT = 40;
 
     // Index order everywhere: Red, Green, Yellow, Blue.
     private static final String[] COLOURS = {"red", "green", "yellow", "blue"};
@@ -158,11 +160,30 @@ public class BoardView {
         // Dice area and the message line beside the board
         message.getStyleClass().add("ludo-message");
         message.setWrapText(true);
-        VBox messageBox = new VBox(6, text("Messages", "ludo-section-label"), message);
+        message.setMinHeight(Region.USE_PREF_SIZE);
+        // The whole message at its full wrapped height; if the side panel is ever too short for it,
+        // it scrolls instead of being cut off with "…"
+        ScrollPane messageScroll = new ScrollPane(message);
+        messageScroll.setFitToWidth(true);
+        messageScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        messageScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        messageScroll.setFocusTraversable(false);
+        // No frame of its own; the viewport is opaque white like the panel, so the text keeps the
+        // same (LCD) smoothing it has outside a scroll pane
+        messageScroll.setStyle("-fx-background-color: transparent; -fx-background: white; "
+                + "-fx-background-insets: 0; -fx-padding: 0;");
+        // As tall as the message really is once laid out, so it shows whole whenever there is room
+        messageScroll.prefViewportHeightProperty().bind(message.heightProperty());
+        messageScroll.setMinViewportHeight(MIN_MESSAGE_HEIGHT);
+        VBox messageBox = new VBox(6, text("Messages", "ludo-section-label"), messageScroll);
         messageBox.getStyleClass().add("ludo-panel");
         mainMenuButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary", "ludo-button-compact");
         mainMenuButton.setMaxWidth(Double.MAX_VALUE);
         mainMenuButton.setDisable(true);
+        // Only the messages may give up height when the side panel is short; the dice and the
+        // Main Menu button always keep theirs
+        mainMenuButton.setMinHeight(Region.USE_PREF_SIZE);
+        ((Region) diceView.getRoot()).setMinHeight(Region.USE_PREF_SIZE);
         VBox side = new VBox(16, diceView.getRoot(), messageBox, mainMenuButton);
         side.setMinWidth(SIDE_WIDTH);
         side.setPrefWidth(SIDE_WIDTH);
