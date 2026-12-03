@@ -45,25 +45,63 @@ public final class TurnManager {
     private int lastRoll;
     private int consecutiveSixes;
 
-    /** Ordinary dice are chosen by the supplied strategy, independently of special turns. */
+    /**
+     * Creates turn state with the supplied ordinary dice strategy and default UltraBoost dice.
+     * Players are copied into clockwise board order; random selects the first participant.
+     * @param players two to four participants with unique colors
+     * @param diceStrategy strategy for ordinary turns
+     * @param random source for first-player selection
+     * @throws IllegalArgumentException if the participant count or colors are invalid
+     * @throws NullPointerException if any argument is null
+     */
     public TurnManager(List<Player> players, DiceStrategy diceStrategy, Random random) {
         this(players, diceStrategy, random, new UltraBoostStrategy());
     }
 
+    /**
+     * Creates an Easy turn manager with default dice and random first-player selection.
+     * @param players two to four participants with unique colors
+     * @throws IllegalArgumentException if the participant count or colors are invalid
+     * @throws NullPointerException if players or a participant is null
+     */
     public TurnManager(List<Player> players) {
         this(players, new EasyStrategy(), new Random());
     }
 
-    /** Compatibility with Standard-only callers; both modes share this Standard die. */
+    /**
+     * Creates Easy turn state using the supplied Standard die for ordinary and UltraBoost turns.
+     * @param players two to four participants with unique colors
+     * @param standardDie Standard die shared by both turn modes
+     * @param random source for first-player selection
+     * @throws IllegalArgumentException if the participant count or colors are invalid
+     * @throws NullPointerException if any argument is null
+     */
     public TurnManager(List<Player> players, Die standardDie, Random random) {
         this(players, standardDie, random, new UltraBoostStrategy(standardDie, new UltraBoostDie()));
     }
 
+    /**
+     * Creates controlled Easy ordinary turns and a separately supplied temporary strategy.
+     * @param players two to four participants with unique colors
+     * @param standardDie Standard die used for ordinary turns
+     * @param random source for first-player selection
+     * @param ultraBoostStrategy strategy for temporary UltraBoost turns
+     * @throws IllegalArgumentException if the participant count or colors are invalid
+     * @throws NullPointerException if any argument is null
+     */
     TurnManager(List<Player> players, Die standardDie, Random random, DiceStrategy ultraBoostStrategy) {
         this(players, new EasyStrategy(standardDie), random, ultraBoostStrategy);
     }
 
-    /** Controlled ordinary and temporary strategies for integration and tests. */
+    /**
+     * Creates turn state with separately controlled ordinary and temporary dice strategies.
+     * @param players two to four participants with unique colors, copied into clockwise order
+     * @param diceStrategy strategy for ordinary turns
+     * @param random source for first-player selection
+     * @param ultraBoostStrategy strategy for temporary UltraBoost turns
+     * @throws IllegalArgumentException if the participant count or colors are invalid
+     * @throws NullPointerException if any argument is null
+     */
     TurnManager(List<Player> players, DiceStrategy diceStrategy, Random random, DiceStrategy ultraBoostStrategy) {
         this.diceStrategy = Objects.requireNonNull(diceStrategy, "diceStrategy");
         this.ultraBoostStrategy = Objects.requireNonNull(ultraBoostStrategy, "ultraBoostStrategy");

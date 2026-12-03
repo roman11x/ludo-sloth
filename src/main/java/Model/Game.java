@@ -59,20 +59,28 @@ public final class Game {
     }
 
     /**
-     * Whether a game can be created at this difficulty; the public constructors reject exactly the
-     * difficulties for which this is {@code false}. Easy and Medium are supported; Hard is not yet.
+     * Whether this difficulty is implemented. Easy and Medium are supported; Hard is not yet.
+     * Medium additionally requires a question bank containing every question difficulty.
      */
     public static boolean isSupported(Difficulty difficulty) {
         Objects.requireNonNull(difficulty, "difficulty");
         return difficulty == Difficulty.EASY || difficulty == Difficulty.MEDIUM;
     }
 
-    /** Creates a game at the requested difficulty: Easy or Medium, on that difficulty's board and routes. */
+    /**
+     * Creates an Easy game without a question bank.
+     * @throws IllegalArgumentException if Medium is requested without a bank, or Hard is requested
+     * @see #Game(List, Difficulty, QuestionBank)
+     */
     public Game(List<Player> players, Difficulty difficulty) {
         this(players, difficulty, new StandardDie(), new Random(), new Random());
     }
 
-    /** Creates a game whose question squares ask questions from {@code questionBank}; each game gets its own picker. */
+    /**
+     * Creates a game whose questions come from the supplied bank; each game gets its own picker.
+     * @throws NullPointerException if the bank is null
+     * @throws IllegalArgumentException if a Medium bank lacks any question difficulty
+     */
     public Game(List<Player> players, Difficulty difficulty, QuestionBank questionBank) {
         this(players, difficulty, new StandardDie(), new Random(), new Random(),
                 Clock.systemDefaultZone(), System::nanoTime, questionBank);
@@ -84,7 +92,10 @@ public final class Game {
         this(players, Difficulty.EASY, standardDie, boardRandom, firstPlayerRandom);
     }
 
-    /** Explicit difficulty with separate random sources for reproducible tests. */
+    /**
+     * Creates an Easy game with controlled Standard dice and random sources.
+     * @throws IllegalArgumentException if a difficulty requiring a bank is requested
+     */
     public Game(List<Player> players, Difficulty difficulty, Die standardDie,
                 Random boardRandom, Random firstPlayerRandom) {
         this(players, difficulty, standardDie, boardRandom, firstPlayerRandom,
@@ -99,15 +110,23 @@ public final class Game {
 
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
          Random firstPlayerRandom, Clock clock, LongSupplier nanoTime) {
-        this(players, difficulty, standardDie, boardRandom, firstPlayerRandom, clock, nanoTime, NO_QUESTIONS);
+        this(players, difficulty, standardDie, boardRandom, firstPlayerRandom, clock, nanoTime,
+                bankForQuestionlessGame(difficulty));
     }
 
     /** Builds the difficulty's own board and routes; questions come from {@code questionBank}. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
          Random firstPlayerRandom, Clock clock, LongSupplier nanoTime, QuestionBank questionBank) {
-        this(players, difficulty, standardDie, firstPlayerRandom,
+        this(players, difficulty, standardDie, new BoostDie(), boardRandom, firstPlayerRandom,
+                clock, nanoTime, questionBank);
+    }
+
+    /** Same bank/board construction as Setup, with controlled dice and randomness for tests. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random boardRandom,
+         Random firstPlayerRandom, Clock clock, LongSupplier nanoTime, QuestionBank questionBank) {
+        this(players, difficulty, standardDie, boostDie, firstPlayerRandom,
                 initialBoard(difficulty, boardRandom), initialRoutes(difficulty), clock, nanoTime,
-                new QuestionPicker(questionBank));
+                new UltraBoostStrategy(standardDie, new UltraBoostDie()), pickerForGame(difficulty, questionBank));
     }
 
     /** Injected layout for effect tests; normal setup builds the difficulty's own board and routes. */
@@ -185,6 +204,27 @@ public final class Game {
         this.startTime = LocalDateTime.now(clock);
         this.startedAtNanos = this.nanoTime.getAsLong();
         this.questionPicker = Objects.requireNonNull(questionPicker, "questionPicker");
+    }
+
+    private static QuestionBank bankForQuestionlessGame(Difficulty difficulty) {
+        requireSupported(difficulty);
+        if (difficulty == Difficulty.MEDIUM) {
+            throw new IllegalArgumentException("Medium games require a question bank");
+        }
+        return NO_QUESTIONS;
+    }
+
+    private static QuestionPicker pickerForGame(Difficulty difficulty, QuestionBank bank) {
+        // Snapshot once: validate exactly the questions that this game's picker will use.
+        List<Question> questions = List.copyOf(Objects.requireNonNull(bank, "questionBank").allQuestions());
+        if (difficulty == Difficulty.MEDIUM) {
+            for (QuestionDifficulty level : QuestionDifficulty.values()) {
+                if (questions.stream().noneMatch(question -> question.difficulty() == level)) {
+                    throw new IllegalArgumentException("Medium question bank has no questions for " + level);
+                }
+            }
+        }
+        return new QuestionPicker(() -> questions);
     }
 
     private static DiceStrategy ordinaryDiceFor(Difficulty difficulty, Die standardDie, Die boostDie) {
@@ -616,6 +656,27 @@ public final class Game {
     }
 
     /**
+     * Checks the selected answer without moving the piece or advancing the effect chain.
+     * The UI can display feedback before Continue calls {@link #answerQuestion(long, int)}.
+     * @param id the pending question effect identifier
+     * @param answerIndex the selected answer, indexed from zero
+     * @return whether the selected answer is correct
+     * @throws IllegalStateException if no matching question is pending
+     * @throws IllegalArgumentException if the answer index is out of range
+     */
+    public boolean checkQuestionAnswer(long id, int answerIndex) {
+        requirePendingEffect(id);
+        if (pendingQuestion == null) {
+            throw new IllegalStateException("No pending question");
+        }
+        if (answerIndex < 0 || answerIndex >= pendingQuestion.answers().size()) {
+            throw new IllegalArgumentException("Got: " + answerIndex + ", valid indexes are between 0 and "
+                    + (pendingQuestion.answers().size() - 1));
+        }
+        return answerIndex == pendingQuestion.correctIndex();
+    }
+
+    /**
      * Checks an answer to the pending question and resolves its square effect.
      * A correct answer moves the landing piece forward, while an incorrect answer
      * moves it backward. The number of squares moved is determined by the question
@@ -629,19 +690,6 @@ public final class Game {
      * @throws IllegalArgumentException if {@code answerIndex} is outside the available
      *                                  answer range
      */
-    /** Check feedback without advancing the chain; Continue still owns the actual resolution. */
-    public boolean checkQuestionAnswer(long id, int answerIndex) {
-        requirePendingEffect(id);
-        if (pendingQuestion == null) {
-            throw new IllegalStateException("No pending question");
-        }
-        if (answerIndex < 0 || answerIndex >= pendingQuestion.answers().size()) {
-            throw new IllegalArgumentException("Got: " + answerIndex + ", valid indexes are between 0 and "
-                    + (pendingQuestion.answers().size() - 1));
-        }
-        return answerIndex == pendingQuestion.correctIndex();
-    }
-
     public boolean answerQuestion(long id, int answerIndex) {
         boolean correct = checkQuestionAnswer(id, answerIndex);
         var steps = pendingQuestion.difficulty().steps();

@@ -35,7 +35,7 @@ class MediumGameTest {
 
     @Test
     void aMediumGameHasTheMediumBoardAndRoutes() {
-        Game game = new Game(players, Difficulty.MEDIUM);
+        Game game = new Game(players, Difficulty.MEDIUM, new StubQuestionBank());
         assertEquals(Difficulty.MEDIUM, game.difficulty());
         assertSameRoutes(PlayerRouteFactory.createMedium(), game.routes());
         Board board = game.board();
@@ -67,7 +67,8 @@ class MediumGameTest {
 
     @Test
     void aMediumGameRollsStandardAndBoostAndLeavesTheCastleOntoTheOuterStart() {
-        Game game = new Game(players, Difficulty.MEDIUM, () -> 6, new Random(3), firstPlayer());
+        Game game = new Game(players, Difficulty.MEDIUM, () -> 6, new Random(3), firstPlayer(),
+                java.time.Clock.systemUTC(), System::nanoTime, new StubQuestionBank());
         Player green = game.turnManager().currentPlayer();
         assertEquals(PlayerColor.GREEN, green.color());
         TurnRoll roll = game.roll();

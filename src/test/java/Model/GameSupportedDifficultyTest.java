@@ -16,12 +16,12 @@ class GameSupportedDifficultyTest {
     }
 
     @Test
-    void constructorRejectsExactlyTheUnsupportedDifficulties() {
+    void bankConstructorAcceptsSupportedDifficultiesAndRejectsUnsupportedOnes() {
         for (Difficulty difficulty : Difficulty.values()) {
             if (Game.isSupported(difficulty)) {
-                assertEquals(difficulty, new Game(players, difficulty).difficulty());
+                assertEquals(difficulty, new Game(players, difficulty, new StubQuestionBank()).difficulty());
             } else {
-                assertThrows(IllegalArgumentException.class, () -> new Game(players, difficulty), difficulty.name());
+                assertThrows(IllegalArgumentException.class, () -> new Game(players, difficulty, new StubQuestionBank()), difficulty.name());
             }
         }
     }
