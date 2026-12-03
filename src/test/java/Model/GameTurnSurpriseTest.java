@@ -63,7 +63,8 @@ class GameTurnSurpriseTest {
         Die ultra = sequence(ultraCalls, ultraFaces);
         Game game = new Game(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
                 difficulty, standard, () -> 2, new Random() { @Override public int nextInt(int bound) { return 0; } },
-                board, routes, Clock.systemUTC(), nanos::get, new UltraBoostStrategy(standard, ultra));
+                board, routes, Clock.systemUTC(), nanos::get, new UltraBoostStrategy(standard, ultra),
+                new QuestionPicker(new StubQuestionBank()));
         return new Fixture(game, standardCalls, ultraCalls, nanos);
     }
     private Fixture fixture(int[] standard, int... ultra) {

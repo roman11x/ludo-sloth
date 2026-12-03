@@ -60,10 +60,12 @@ class SurpriseEffectsTest {
         List<Player> players = COLORS.stream().filter(colors::contains).map(c -> new Player(c.name(), c)).toList();
         AtomicInteger calls = new AtomicInteger();
         AtomicLong nanos = new AtomicLong();
-        Game game = new Game(players, Difficulty.MEDIUM, () -> { calls.incrementAndGet(); return roll; },
+        Die standardDie = () -> { calls.incrementAndGet(); return roll; };
+        Game game = new Game(players, Difficulty.MEDIUM, standardDie,
                 () -> 2, new Random() { @Override public int nextInt(int bound) { return colorsInOrder().indexOf(active); }
                     private List<PlayerColor> colorsInOrder() { return players.stream().map(Player::color).toList(); }
-                }, board, routes, Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC), nanos::get);
+                }, board, routes, Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC), nanos::get,
+                new UltraBoostStrategy(standardDie, new UltraBoostDie()), new QuestionPicker(new StubQuestionBank()));
         return new Fixture(game, new Piece(active, 1), calls, nanos);
     }
 

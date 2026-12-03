@@ -4,12 +4,16 @@ import Model.Difficulty;
 import Model.Game;
 import Model.PlayerColor;
 import Model.PlayerSetup;
+import Model.QuestionBank;
+import Model.StubQuestionBank;
 import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SetupControllerTest {
+    private static final QuestionBank BANK = new StubQuestionBank();
+
     @Test
     void acceptsTwoThreeAndFourPlayersPreservingNameColorPairs() {
         List<String> names = List.of("Razi", "Roman", "Maor", "Fourth");
@@ -133,7 +137,7 @@ class SetupControllerTest {
         List<String> names = new ArrayList<>(List.of("Razi", "Roman"));
         List<String> colours = new ArrayList<>(List.of("Blue", "Red"));
         var input = SetupController.parseAndValidateSetup(names, colours, SetupController.parseDifficulty("Easy"));
-        Game game = SetupController.createGame(input.players(), Difficulty.EASY);
+        Game game = SetupController.createGame(input.players(), Difficulty.EASY, BANK);
         names.set(0, "Changed");
         colours.set(0, "Green");
         assertEquals(Difficulty.EASY, game.difficulty());
@@ -148,7 +152,7 @@ class SetupControllerTest {
         var input = SetupController.parseAndValidateSetup(List.of("Razi", "Roman"), List.of("Blue", "Red"),
                 Difficulty.MEDIUM);
         assertTrue(input.errors().isEmpty());
-        Game game = SetupController.createGame(input.players(), Difficulty.MEDIUM);
+        Game game = SetupController.createGame(input.players(), Difficulty.MEDIUM, BANK);
         assertEquals(Difficulty.MEDIUM, game.difficulty());
         assertEquals(2, game.players().size());
     }
@@ -157,7 +161,7 @@ class SetupControllerTest {
     void hardIsNotAvailableYetSoNoGameIsCreated() {
         var input = SetupController.parseAndValidateSetup(List.of("Razi", "Roman"), List.of("Blue", "Red"));
         assertFalse(Game.isSupported(Difficulty.HARD));
-        assertNull(SetupController.createGame(input.players(), Difficulty.HARD));
+        assertNull(SetupController.createGame(input.players(), Difficulty.HARD, BANK));
         assertEquals("The Hard board is not available yet", SetupController.boardNotAvailableMessage(Difficulty.HARD));
     }
 
@@ -181,6 +185,6 @@ class SetupControllerTest {
     void otherFailuresToCreateAGameAreNotHiddenAsAnUnavailableBoard() {
         // One player passes no setup validation here, so the game itself rejects it
         List<PlayerSetup> onePlayer = List.of(new PlayerSetup("Razi", PlayerColor.BLUE));
-        assertThrows(IllegalArgumentException.class, () -> SetupController.createGame(onePlayer, Difficulty.EASY));
+        assertThrows(IllegalArgumentException.class, () -> SetupController.createGame(onePlayer, Difficulty.EASY, BANK));
     }
 }

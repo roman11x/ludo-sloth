@@ -48,6 +48,8 @@ public final class Game {
     private final Deque<NotificationBatch> notificationQueue = new ArrayDeque<>();
     private boolean notifying;
     private final QuestionPicker questionPicker;
+    /** Bank for games created without one (Easy games, tests, previews): no questions, nothing readable in the JAR. */
+    private static final QuestionBank NO_QUESTIONS = () -> List.of();
 
     private record NotificationBatch(List<Consumer<GameListener>> events, List<GameListener> recipients) { }
 
@@ -68,6 +70,12 @@ public final class Game {
     /** Creates a game at the requested difficulty: Easy or Medium, on that difficulty's board and routes. */
     public Game(List<Player> players, Difficulty difficulty) {
         this(players, difficulty, new StandardDie(), new Random(), new Random());
+    }
+
+    /** Creates a game whose question squares ask questions from {@code questionBank}; each game gets its own picker. */
+    public Game(List<Player> players, Difficulty difficulty, QuestionBank questionBank) {
+        this(players, difficulty, new StandardDie(), new Random(), new Random(),
+                Clock.systemDefaultZone(), System::nanoTime, questionBank);
     }
 
     /** Separate random sources allow reproducible layouts and first-player tests. */
@@ -91,15 +99,22 @@ public final class Game {
 
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
          Random firstPlayerRandom, Clock clock, LongSupplier nanoTime) {
+        this(players, difficulty, standardDie, boardRandom, firstPlayerRandom, clock, nanoTime, NO_QUESTIONS);
+    }
+
+    /** Builds the difficulty's own board and routes; questions come from {@code questionBank}. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
+         Random firstPlayerRandom, Clock clock, LongSupplier nanoTime, QuestionBank questionBank) {
         this(players, difficulty, standardDie, firstPlayerRandom,
-                initialBoard(difficulty, boardRandom), initialRoutes(difficulty), clock, nanoTime);
+                initialBoard(difficulty, boardRandom), initialRoutes(difficulty), clock, nanoTime,
+                new QuestionPicker(questionBank));
     }
 
     /** Injected layout for effect tests; normal setup builds the difficulty's own board and routes. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random firstPlayerRandom,
          Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime) {
         this(players, difficulty, standardDie, firstPlayerRandom, board, routes, clock, nanoTime,
-                new UltraBoostStrategy(standardDie, new UltraBoostDie()));
+                new QuestionPicker(NO_QUESTIONS));
     }
 
     /** Reproducible special turns, with default Boost for ordinary Medium turns. */
@@ -122,7 +137,7 @@ public final class Game {
          Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
          DiceStrategy ultraBoostStrategy) {
         this(players, difficulty, standardDie, boostDie, firstPlayerRandom, board, routes, clock, nanoTime,
-                ultraBoostStrategy, new QuestionPicker(new StubQuestionBank()));
+                ultraBoostStrategy, new QuestionPicker(NO_QUESTIONS));
     }
 
     /** Keeps the question-logic branch's injectable picker constructor compatible. */

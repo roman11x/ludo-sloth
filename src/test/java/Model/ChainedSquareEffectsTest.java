@@ -38,7 +38,8 @@ class ChainedSquareEffectsTest {
         return new Game(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
                 Difficulty.EASY, () -> roll, new Random() {
                     @Override public int nextInt(int bound) { return 0; }
-                }, board, routes, Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC), nanos::get);
+                }, board, routes, Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC), nanos::get,
+                new QuestionPicker(new StubQuestionBank()));
     }
 
     private Position at(Game game, int index) { return game.routes().get(PlayerColor.GREEN).positions().get(index); }
