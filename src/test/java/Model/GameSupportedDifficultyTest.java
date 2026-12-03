@@ -8,20 +8,20 @@ class GameSupportedDifficultyTest {
     private final List<Player> players = List.of(new Player("Razi", PlayerColor.GREEN), new Player("Roman", PlayerColor.RED));
 
     @Test
-    void onlyEasyIsSupportedToday() {
+    void easyAndMediumAreSupportedHardIsNot() {
         assertTrue(Game.isSupported(Difficulty.EASY));
-        assertFalse(Game.isSupported(Difficulty.MEDIUM));
+        assertTrue(Game.isSupported(Difficulty.MEDIUM));
         assertFalse(Game.isSupported(Difficulty.HARD));
         assertThrows(NullPointerException.class, () -> Game.isSupported(null));
     }
 
     @Test
-    void constructorRejectsExactlyTheUnsupportedDifficulties() {
+    void bankConstructorAcceptsSupportedDifficultiesAndRejectsUnsupportedOnes() {
         for (Difficulty difficulty : Difficulty.values()) {
             if (Game.isSupported(difficulty)) {
-                assertEquals(difficulty, new Game(players, difficulty).difficulty());
+                assertEquals(difficulty, new Game(players, difficulty, new StubQuestionBank()).difficulty());
             } else {
-                assertThrows(IllegalArgumentException.class, () -> new Game(players, difficulty), difficulty.name());
+                assertThrows(IllegalArgumentException.class, () -> new Game(players, difficulty, new StubQuestionBank()), difficulty.name());
             }
         }
     }

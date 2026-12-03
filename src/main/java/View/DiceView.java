@@ -5,6 +5,7 @@ import java.util.Random;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.event.EventHandler;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -38,8 +39,17 @@ public class DiceView {
     private static final double MAX_TILT = 14;
     private static final int BOOST_FACES = 3;
     private static final int STANDARD_FACES = 6;
+    private static final double SPACING = 10;
+    // Medium layout, so two dice with their move and note fit the side panel at 800x600
+    private static final double COMPACT_SPACING = 4;
+    private static final String COMPACT_DIE_STYLE =
+            "-fx-min-width: 50; -fx-min-height: 50; -fx-max-width: 50; -fx-max-height: 50;";
+    private static final String COMPACT_VALUE_STYLE = "-fx-font-size: 30px;";
+    private static final String COMPACT_MOVE_STYLE = "-fx-font-size: 14px;";
+    private static final String COMPACT_ROLL_STYLE = "-fx-pref-height: 48; -fx-font-size: 20px;";
 
     private final Label available;
+    private final Label resultCaption;
     private final Label surpriseTag;
     private final Label standardName;
     private final Label resultLabel;
@@ -64,6 +74,7 @@ public class DiceView {
         available = new Label();
         available.getStyleClass().add("ludo-summary-text");
         available.setWrapText(true);
+        hideable(available);
 
         // Shown only during a surprise turn, so the UltraBoost die never relies on its look alone
         surpriseTag = new Label("SURPRISE TURN: UltraBoost");
@@ -71,8 +82,9 @@ public class DiceView {
         hideable(surpriseTag);
 
         // Result space, empty until the first roll
-        Label resultCaption = new Label("Result");
+        resultCaption = new Label("Result");
         resultCaption.getStyleClass().add("ludo-hint");
+        hideable(resultCaption);
         standardName = new Label("Standard");
         standardName.getStyleClass().add("dice-name");
         hideable(standardName);
@@ -114,7 +126,7 @@ public class DiceView {
         rollButton.getStyleClass().addAll("ludo-button", "ludo-button-primary", "ludo-button-compact");
         installSpaceShortcut();
 
-        root = new VBox(10, heading, available, surpriseTag, resultCaption, diceRow, moveLabel, noteLabel, rollButton);
+        root = new VBox(SPACING, heading, available, surpriseTag, resultCaption, diceRow, moveLabel, noteLabel, rollButton);
         root.setAlignment(Pos.TOP_CENTER);
         root.getStyleClass().add("ludo-panel");
         applyMode(Mode.EASY);
@@ -275,13 +287,27 @@ public class DiceView {
         mode = newMode;
         boolean medium = newMode != Mode.EASY;
         boolean ultraBoost = newMode == Mode.ULTRABOOST;
-        available.setText(medium
-                ? "Standard die 1–6, " + specialName() + " die 1–" + specialFaces()
-                : "Standard die, 1–6");
+        available.setText("Standard die, 1–6");
         surpriseTag.setVisible(ultraBoost);
         standardName.setVisible(medium);
         specialColumn.setVisible(medium);
-        specialName.setText(specialName());
+        // Two dice, the move and its note must fit the side panel at the usual window size, so in
+        // Medium each die's name carries its range (instead of the range line and the "Result"
+        // caption) and the dice, the move line, the Roll button and the spacing are smaller.
+        available.setVisible(!medium);
+        resultCaption.setVisible(!medium);
+        standardName.setText(medium ? "Standard 1–" + STANDARD_FACES : "Standard");
+        specialName.setText(specialName() + " 1–" + specialFaces());
+        root.setSpacing(medium ? COMPACT_SPACING : SPACING);
+        for (StackPane box : new StackPane[]{resultBox, specialBox}) {
+            box.setStyle(medium ? COMPACT_DIE_STYLE : "");
+        }
+        resultLabel.setStyle(medium ? COMPACT_VALUE_STYLE : "");
+        specialLabel.setStyle(medium ? COMPACT_VALUE_STYLE : "");
+        moveLabel.setStyle(medium ? COMPACT_MOVE_STYLE : "");
+        rollButton.setStyle(medium ? COMPACT_ROLL_STYLE : "");
+        // Roll's focus ring reaches 8 px outside the button; keep it clear of the note above
+        VBox.setMargin(rollButton, medium ? new Insets(SPACING - COMPACT_SPACING, 0, 0, 0) : null);
         if (ultraBoost) {
             if (!specialBox.getStyleClass().contains("dice-ultraboost")) {
                 specialBox.getStyleClass().add("dice-ultraboost");

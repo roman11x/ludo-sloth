@@ -12,11 +12,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Random;
 import java.util.function.Consumer;
 
 /**
- * An initialized Easy game: board occupancy, participants, fixed routes and turns.
+ * An initialized Easy or Medium game: board occupancy, participants, fixed routes and turns.
  * Uses the participants' existing pieces; it does not create another set of pieces.
  * Coordinates rolling, legal move selection, captures and turn transitions.
  * Connecting the UI is a separate implementation step.
@@ -39,6 +40,9 @@ public final class Game {
     private final List<GameListener> listeners = new ArrayList<>();
     private PendingSquareEffect pendingSquareEffect;
     private Question pendingQuestion;
+    private PendingSurpriseEffect pendingSurpriseEffect;
+    private Integer pendingOpponentCancellation;
+    private final SurpriseEventSelector surpriseEventSelector;
     private PendingOpponentMove pendingOpponentMove;
     private long nextEffectId;
     private final Deque<NotificationBatch> notificationQueue = new ArrayDeque<>();
@@ -55,19 +59,28 @@ public final class Game {
     }
 
     /**
-     * Whether a game can be created at this difficulty; the public constructors reject exactly the
-     * difficulties for which this is {@code false}. Currently only Easy is supported.
+     * Whether this difficulty is implemented. Easy and Medium are supported; Hard is not yet.
+     * Medium additionally requires a question bank containing every question difficulty.
      */
     public static boolean isSupported(Difficulty difficulty) {
-        return Objects.requireNonNull(difficulty, "difficulty") == Difficulty.EASY;
+        Objects.requireNonNull(difficulty, "difficulty");
+        return difficulty == Difficulty.EASY || difficulty == Difficulty.MEDIUM;
     }
 
-    /** Creates a game at the requested difficulty; currently only Easy is supported. */
+    /**
+     * Creates an Easy game without a question bank.
+     * @throws IllegalArgumentException if Medium is requested without a bank, or Hard is requested
+     * @see #Game(List, Difficulty, QuestionBank)
+     */
     public Game(List<Player> players, Difficulty difficulty) {
         this(players, difficulty, new StandardDie(), new Random(), new Random());
     }
 
-    /** Creates a game whose question squares ask questions from {@code questionBank}; each game gets its own picker. */
+    /**
+     * Creates a game whose questions come from the supplied bank; each game gets its own picker.
+     * @throws NullPointerException if the bank is null
+     * @throws IllegalArgumentException if a Medium bank lacks any question difficulty
+     */
     public Game(List<Player> players, Difficulty difficulty, QuestionBank questionBank) {
         this(players, difficulty, new StandardDie(), new Random(), new Random(),
                 Clock.systemDefaultZone(), System::nanoTime, questionBank);
@@ -79,7 +92,10 @@ public final class Game {
         this(players, Difficulty.EASY, standardDie, boardRandom, firstPlayerRandom);
     }
 
-    /** Explicit difficulty with separate random sources for reproducible tests. */
+    /**
+     * Creates an Easy game with controlled Standard dice and random sources.
+     * @throws IllegalArgumentException if a difficulty requiring a bank is requested
+     */
     public Game(List<Player> players, Difficulty difficulty, Die standardDie,
                 Random boardRandom, Random firstPlayerRandom) {
         this(players, difficulty, standardDie, boardRandom, firstPlayerRandom,
@@ -94,28 +110,75 @@ public final class Game {
 
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
          Random firstPlayerRandom, Clock clock, LongSupplier nanoTime) {
-        this(players, difficulty, standardDie, boardRandom, firstPlayerRandom, clock, nanoTime, NO_QUESTIONS);
+        this(players, difficulty, standardDie, boardRandom, firstPlayerRandom, clock, nanoTime,
+                bankForQuestionlessGame(difficulty));
     }
 
-    /** Builds the board for the difficulty; questions come from {@code questionBank}. */
+    /** Builds the difficulty's own board and routes; questions come from {@code questionBank}. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
          Random firstPlayerRandom, Clock clock, LongSupplier nanoTime, QuestionBank questionBank) {
-        this(players, difficulty, standardDie, firstPlayerRandom,
-                initialBoard(difficulty, boardRandom), PlayerRouteFactory.createEasy(), clock, nanoTime,
-                new QuestionPicker(questionBank));
+        this(players, difficulty, standardDie, new BoostDie(), boardRandom, firstPlayerRandom,
+                clock, nanoTime, questionBank);
     }
 
-    /** Injected layout for effect tests and later integration; normal setup still supports Easy only. */
+    /** Same bank/board construction as Setup, with controlled dice and randomness for tests. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random boardRandom,
+         Random firstPlayerRandom, Clock clock, LongSupplier nanoTime, QuestionBank questionBank) {
+        this(players, difficulty, standardDie, boostDie, firstPlayerRandom,
+                initialBoard(difficulty, boardRandom), initialRoutes(difficulty), clock, nanoTime,
+                new UltraBoostStrategy(standardDie, new UltraBoostDie()), pickerForGame(difficulty, questionBank));
+    }
+
+    /** Injected layout for effect tests; normal setup builds the difficulty's own board and routes. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random firstPlayerRandom,
          Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime) {
         this(players, difficulty, standardDie, firstPlayerRandom, board, routes, clock, nanoTime,
                 new QuestionPicker(NO_QUESTIONS));
     }
 
-    /** Injected layout plus question picker, for question tests; sets up the game. */
+    /** Reproducible special turns, with default Boost for ordinary Medium turns. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Random firstPlayerRandom,
+         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
+         DiceStrategy ultraBoostStrategy) {
+        this(players, difficulty, standardDie, new BoostDie(), firstPlayerRandom,
+                board, routes, clock, nanoTime, ultraBoostStrategy);
+    }
+
+    /** Controlled Boost for ordinary turns; special turns still use Standard and UltraBoost. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
+         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime) {
+        this(players, difficulty, standardDie, boostDie, firstPlayerRandom, board, routes, clock, nanoTime,
+                new UltraBoostStrategy(standardDie, new UltraBoostDie()));
+    }
+
+    /** Game selects the ordinary strategy by difficulty; the special strategy never replaces it. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
+         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
+         DiceStrategy ultraBoostStrategy) {
+        this(players, difficulty, standardDie, boostDie, firstPlayerRandom, board, routes, clock, nanoTime,
+                ultraBoostStrategy, new QuestionPicker(NO_QUESTIONS));
+    }
+
+    /** Keeps the question-logic branch's injectable picker constructor compatible. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random firstPlayerRandom,
          Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
          QuestionPicker questionPicker) {
+        this(players, difficulty, standardDie, new BoostDie(), firstPlayerRandom, board, routes, clock, nanoTime,
+                new UltraBoostStrategy(standardDie, new UltraBoostDie()), questionPicker);
+    }
+
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
+         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
+         DiceStrategy ultraBoostStrategy, QuestionPicker questionPicker) {
+        this(players, difficulty, standardDie, boostDie, firstPlayerRandom, board, routes, clock, nanoTime,
+                ultraBoostStrategy, questionPicker, new SurpriseEventSelector());
+    }
+
+    /** Controlled event selection for complete Model/Controller integration tests. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
+         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
+         DiceStrategy ultraBoostStrategy, QuestionPicker questionPicker, SurpriseEventSelector surpriseEventSelector) {
+        this.surpriseEventSelector = Objects.requireNonNull(surpriseEventSelector, "surpriseEventSelector");
         this.difficulty = Objects.requireNonNull(difficulty, "difficulty");
         Objects.requireNonNull(clock, "clock");
         this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
@@ -133,7 +196,8 @@ public final class Game {
         if (board.hasPieces()) throw new IllegalArgumentException("A new game requires an empty board");
         this.routes = Map.copyOf(routes);
         this.moveGenerator = new MoveGenerator(this.routes);
-        this.turnManager = new TurnManager(participants, standardDie, firstPlayerRandom);
+        DiceStrategy ordinaryStrategy = ordinaryDiceFor(difficulty, standardDie, boostDie);
+        this.turnManager = new TurnManager(participants, ordinaryStrategy, firstPlayerRandom, ultraBoostStrategy);
         this.players = turnManager.players();
         placeInitialPieces();
         // Start only when setup, piece placement and first-player selection are complete.
@@ -142,14 +206,51 @@ public final class Game {
         this.questionPicker = Objects.requireNonNull(questionPicker, "questionPicker");
     }
 
+    private static QuestionBank bankForQuestionlessGame(Difficulty difficulty) {
+        requireSupported(difficulty);
+        if (difficulty == Difficulty.MEDIUM) {
+            throw new IllegalArgumentException("Medium games require a question bank");
+        }
+        return NO_QUESTIONS;
+    }
+
+    private static QuestionPicker pickerForGame(Difficulty difficulty, QuestionBank bank) {
+        // Snapshot once: validate exactly the questions that this game's picker will use.
+        List<Question> questions = List.copyOf(Objects.requireNonNull(bank, "questionBank").allQuestions());
+        if (difficulty == Difficulty.MEDIUM) {
+            for (QuestionDifficulty level : QuestionDifficulty.values()) {
+                if (questions.stream().noneMatch(question -> question.difficulty() == level)) {
+                    throw new IllegalArgumentException("Medium question bank has no questions for " + level);
+                }
+            }
+        }
+        return new QuestionPicker(() -> questions);
+    }
+
+    private static DiceStrategy ordinaryDiceFor(Difficulty difficulty, Die standardDie, Die boostDie) {
+        return switch (difficulty) {
+            case EASY -> new EasyStrategy(standardDie);
+            case MEDIUM -> new MediumStrategy(standardDie, boostDie);
+            case HARD -> throw new IllegalArgumentException("Unsupported game difficulty: " + difficulty);
+        };
+    }
+
     private static Board initialBoard(Difficulty difficulty, Random random) {
-        Objects.requireNonNull(difficulty, "difficulty");
         Objects.requireNonNull(random, "boardRandom");
+        requireSupported(difficulty);
+        return difficulty == Difficulty.MEDIUM ? Board.createMedium(random) : Board.createEasy(random);
+    }
+
+    private static Map<PlayerColor, PlayerRoute> initialRoutes(Difficulty difficulty) {
+        requireSupported(difficulty);
+        return difficulty == Difficulty.MEDIUM ? PlayerRouteFactory.createMedium() : PlayerRouteFactory.createEasy();
+    }
+
+    private static void requireSupported(Difficulty difficulty) {
         if (!isSupported(difficulty)) {
             throw new IllegalArgumentException("Unsupported game difficulty: " + difficulty
-                    + "; currently only EASY is supported");
+                    + "; currently only EASY and MEDIUM are supported");
         }
-        return Board.createEasy(random);
     }
 
     private void placeInitialPieces() {
@@ -195,7 +296,7 @@ public final class Game {
         TurnRoll result = turnManager.roll(player);
         legalMoves = List.of();
         if (!result.cancelled()) {
-            List<MoveCandidate> candidates = moveGenerator.generate(board, player, result.value());
+            List<MoveCandidate> candidates = moveGenerator.generate(board, player, result.dice());
             legalMoves = moveRules.legalMoves(board, candidates);
             if (legalMoves.isEmpty()) {
                 turnManager.completeTurn(player);
@@ -290,9 +391,68 @@ public final class Game {
         }
     }
 
+    /** Select once on presentation; retries/reopening the same pending landing return the same event. */
+    public PendingSurpriseEffect prepareSurpriseEffect(long requestId) {
+        PendingSquareEffect request = requirePendingEffect(requestId);
+        requirePendingLanding(request);
+        if (request.square().type() != SquareType.SURPRISE) {
+            throw new IllegalArgumentException("The pending square is not a Surprise");
+        }
+        if (pendingSurpriseEffect == null) {
+            SurpriseEvent event = surpriseEventSelector.select();
+            int steps = event == SurpriseEvent.MOVE_BACK_THREE
+                    ? moveGenerator.generateBackward(board, request.piece(), 3)
+                        .flatMap(move -> moveRules.legalEventMove(board, move)).map(move -> move.path().size()).orElse(0)
+                    : 0;
+            pendingSurpriseEffect = new PendingSurpriseEffect(request, event, steps);
+        }
+        return pendingSurpriseEffect;
+    }
+
+    /** Continue confirms the cached event, never a new UI-supplied event or destination. */
+    public Optional<MoveCandidate> confirmSurpriseEffect(long requestId) {
+        PendingSurpriseEffect selected = requireSelectedSurprise(requestId);
+        if (pendingOpponentCancellation != null) {
+            return finishResolvedEffect(selected.effect().piece(), Optional.empty(), new ArrayList<>());
+        }
+        return resolveSurpriseEffect(requestId, selected.event());
+    }
+
+    /** Staged UI variant: an impossible opponent event remains paused until Continue acknowledges it. */
+    public Optional<PendingOpponentMove> chooseSurpriseOpponent(long requestId, PlayerColor color) {
+        requireSelectedOpponentEvent(requestId);
+        return chooseOpponent(requestId, color, true);
+    }
+
+    public MoveCandidate playSurpriseOpponentPiece(long requestId, Piece piece) {
+        requireSelectedOpponentEvent(requestId);
+        return playOpponentPiece(requestId, piece);
+    }
+
+    private PendingSurpriseEffect requireSelectedSurprise(long requestId) {
+        requirePendingLanding(requirePendingEffect(requestId));
+        if (pendingSurpriseEffect == null || pendingSurpriseEffect.effect().id() != requestId) {
+            throw new IllegalStateException("No selected Surprise for this request");
+        }
+        return pendingSurpriseEffect;
+    }
+
+    private void requireSelectedOpponentEvent(long requestId) {
+        if (requireSelectedSurprise(requestId).event() != SurpriseEvent.MOVE_OPPONENT_BACKWARD) {
+            throw new IllegalStateException("The selected event is not opponent movement");
+        }
+    }
+
+    public Optional<Question> pendingQuestion() { return Optional.ofNullable(pendingQuestion); }
+
+    public OptionalInt opponentCancellationRoll() {
+        return pendingOpponentCancellation == null ? OptionalInt.empty()
+                : OptionalInt.of(pendingOpponentCancellation);
+    }
+
     /**
-     * Handles an already-selected Surprise: S02 transfers/movement, or S03 opponent selection.
-     * Selection belongs to SurpriseEventSelector; skip/UltraBoost have separate handlers.
+     * Handles an already-selected Surprise: S02 transfers/movement, S03 opponent selection,
+     * or S04 one-time turn effects. Selection belongs to SurpriseEventSelector.
      * Starting S03 returns empty while waiting for input, not a completed/no-op effect.
      * Direct transfers have a destination-only path (not the intervening route), while back-three
      * uses the existing reverse-route rules, captures and chained-effect continuation.
@@ -301,6 +461,9 @@ public final class Game {
         PendingSquareEffect request = requirePendingEffect(requestId);
         requireNoOpponentSelection();
         Objects.requireNonNull(event, "event");
+        if (pendingSurpriseEffect != null && event != pendingSurpriseEffect.event()) {
+            throw new IllegalArgumentException("Event differs from the cached selection");
+        }
         if (request.square().type() != SquareType.SURPRISE) {
             throw new IllegalArgumentException("A Surprise event requires a pending Surprise square");
         }
@@ -312,8 +475,12 @@ public final class Game {
                 beginOpponentBackward(requestId);
                 yield Optional.empty();
             }
-            case SKIP_NEXT_TURN, EXTRA_ULTRA_TURN ->
-                    throw new IllegalArgumentException("This event requires its own handler: " + event);
+            case SKIP_NEXT_TURN, EXTRA_ULTRA_TURN -> {
+                requirePendingLanding(request);
+                if (event == SurpriseEvent.SKIP_NEXT_TURN) turnManager.skipNextTurn(request.player().color());
+                else turnManager.grantUltraBoostTurn(request.player().color());
+                yield finishResolvedEffect(request.piece(), Optional.empty(), new ArrayList<>());
+            }
         };
     }
 
@@ -321,6 +488,9 @@ public final class Game {
     public PendingOpponentMove beginOpponentBackward(long requestId) {
         PendingSquareEffect request = requirePendingEffect(requestId);
         requireNoOpponentSelection();
+        if (pendingSurpriseEffect != null && pendingSurpriseEffect.event() != SurpriseEvent.MOVE_OPPONENT_BACKWARD) {
+            throw new IllegalStateException("The selected event is not opponent movement");
+        }
         if (request.square().type() != SquareType.SURPRISE) {
             throw new IllegalArgumentException("Opponent movement requires a pending Surprise");
         }
@@ -344,6 +514,10 @@ public final class Game {
      * cancel and resume the original turn; an empty return signals that cancellation.
      */
     public Optional<PendingOpponentMove> chooseOpponent(long requestId, PlayerColor color) {
+        return chooseOpponent(requestId, color, false);
+    }
+
+    private Optional<PendingOpponentMove> chooseOpponent(long requestId, PlayerColor color, boolean waitForContinue) {
         PendingOpponentMove choice = requireOpponentSelection(requestId);
         Objects.requireNonNull(color, "color");
         Player opponent = choice.opponents().stream().filter(player -> player.color() == color)
@@ -365,7 +539,13 @@ public final class Game {
             int result = roll;
             List<Consumer<GameListener>> events = new ArrayList<>();
             events.add(listener -> listener.opponentMoveCancelled(request, result));
-            finishResolvedEffect(request.piece(), Optional.empty(), events);
+            if (waitForContinue) {
+                pendingOpponentMove = new PendingOpponentMove(requestId, choice.opponents(), opponent, roll, options);
+                pendingOpponentCancellation = roll;
+                notifyListeners(events);
+            } else {
+                finishResolvedEffect(request.piece(), Optional.empty(), events);
+            }
             return Optional.empty();
         }
         pendingOpponentMove = new PendingOpponentMove(requestId, choice.opponents(), opponent, roll, options);
@@ -403,7 +583,8 @@ public final class Game {
 
     private PendingOpponentMove requireOpponentSelection(long requestId) {
         PendingSquareEffect request = requirePendingEffect(requestId);
-        if (pendingOpponentMove == null || pendingOpponentMove.effectId() != requestId) {
+        if (pendingOpponentMove == null || pendingOpponentMove.effectId() != requestId
+                || pendingOpponentCancellation != null) {
             throw new IllegalStateException("No matching opponent selection");
         }
         requirePendingLanding(request);
@@ -475,6 +656,27 @@ public final class Game {
     }
 
     /**
+     * Checks the selected answer without moving the piece or advancing the effect chain.
+     * The UI can display feedback before Continue calls {@link #answerQuestion(long, int)}.
+     * @param id the pending question effect identifier
+     * @param answerIndex the selected answer, indexed from zero
+     * @return whether the selected answer is correct
+     * @throws IllegalStateException if no matching question is pending
+     * @throws IllegalArgumentException if the answer index is out of range
+     */
+    public boolean checkQuestionAnswer(long id, int answerIndex) {
+        requirePendingEffect(id);
+        if (pendingQuestion == null) {
+            throw new IllegalStateException("No pending question");
+        }
+        if (answerIndex < 0 || answerIndex >= pendingQuestion.answers().size()) {
+            throw new IllegalArgumentException("Got: " + answerIndex + ", valid indexes are between 0 and "
+                    + (pendingQuestion.answers().size() - 1));
+        }
+        return answerIndex == pendingQuestion.correctIndex();
+    }
+
+    /**
      * Checks an answer to the pending question and resolves its square effect.
      * A correct answer moves the landing piece forward, while an incorrect answer
      * moves it backward. The number of squares moved is determined by the question
@@ -489,15 +691,7 @@ public final class Game {
      *                                  answer range
      */
     public boolean answerQuestion(long id, int answerIndex) {
-        requirePendingEffect(id);
-        if (pendingQuestion == null) {
-            throw new IllegalStateException("No pending question");
-        }
-        if (answerIndex < 0 || answerIndex >= pendingQuestion.answers().size()) {
-            throw new IllegalArgumentException("Got: " + answerIndex + ", valid indexes are between 0 and "
-                    + (pendingQuestion.answers().size() - 1));
-        }
-        boolean correct = answerIndex == pendingQuestion.correctIndex();
+        boolean correct = checkQuestionAnswer(id, answerIndex);
         var steps = pendingQuestion.difficulty().steps();
         var squares = correct ? steps : -steps;
         resolveSquareEffect(id, squares);
@@ -509,6 +703,8 @@ public final class Game {
         pendingSquareEffect = null;
         pendingOpponentMove = null;
         pendingQuestion = null;
+        pendingSurpriseEffect = null;
+        pendingOpponentCancellation = null;
         turnManager.resumeAfterEffect();
         recordPlayerCompletion(pieceOwner(affectedPiece), events);
         if (move.isPresent()) continueAfterLanding(affectedPiece, events);
@@ -570,7 +766,7 @@ public final class Game {
             // An effect may move a source, remove a block or occupy a destination.
             // Refresh choices for the SAME roll, without resolving or passing the turn.
             legalMoves = moveRules.legalMoves(board, moveGenerator.generate(board,
-                    turnManager.currentPlayer().color(), turnManager.pendingRollValue()));
+                    turnManager.currentPlayer().color(), turnManager.pendingDiceRoll()));
         }
         notifyListeners(events);
         return move;

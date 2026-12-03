@@ -14,8 +14,14 @@ import java.util.Objects;
  * @param dice      the dice-roll outcome produced for the turn
  * @param cancelled {@code true} when the outcome is a cancelled third consecutive
  *                  Standard die roll of six; {@code false} otherwise
+ * @param ultraBoost whether this is a temporary special turn, excluded from the ordinary six counter
  */
-public record TurnRoll(DiceRoll dice, boolean cancelled) {
+public record TurnRoll(DiceRoll dice, boolean cancelled, boolean ultraBoost) {
+    /** Ordinary result, retaining Roman's complete DiceRoll API. */
+    public TurnRoll(DiceRoll dice, boolean cancelled) {
+        this(dice, cancelled, false);
+    }
+
     /**
      * Creates a turn-roll result and validates the cancellation invariant.
      *
@@ -28,7 +34,9 @@ public record TurnRoll(DiceRoll dice, boolean cancelled) {
      */
     public TurnRoll {
         Objects.requireNonNull(dice, "dice");
-        if (cancelled && dice.standardRoll() != 6) {
+        if ((cancelled && (dice.standardRoll() != 6 || ultraBoost))
+                || (ultraBoost && (!dice.hasSpecialDie()
+                || dice.distance() != dice.standardRoll() * (dice.specialRoll() - 1)))) {
             throw new IllegalArgumentException("Invalid Standard-die turn result");
         }
     }

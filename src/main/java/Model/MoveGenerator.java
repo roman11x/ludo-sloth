@@ -11,7 +11,7 @@ import java.util.Optional;
  * Generates forward roll candidates and backward effect candidates from fixed routes and occupancy.
  * Does not move pieces or filter captures, opposing blocks or protected squares.
  * Castle exit is one move to Start on a Standard 6; overshoots and completed
- * pieces have no candidate. Forward rolls still accept only a Standard result of 1-6.
+ * pieces have no candidate. DiceRoll separates the Standard face from the shared-path distance.
  */
 public final class MoveGenerator {
     private final Map<PlayerColor, PlayerRoute> routes;
@@ -31,11 +31,14 @@ public final class MoveGenerator {
      * the same method. Candidates are returned in piece-number order.
      */
     public List<MoveCandidate> generate(Board board, PlayerColor currentPlayer, int dieResult) {
+        return generate(board, currentPlayer, new DiceRoll(dieResult, DiceRoll.NO_SPECIAL_DIE, dieResult));
+    }
+
+    /** Separate Standard result from shared-path distance; Castle and Home use Standard only. */
+    public List<MoveCandidate> generate(Board board, PlayerColor currentPlayer, DiceRoll dice) {
         Objects.requireNonNull(board, "board");
         Objects.requireNonNull(currentPlayer, "currentPlayer");
-        if (dieResult < 1 || dieResult > 6) {
-            throw new IllegalArgumentException("Standard die result must be between 1 and 6");
-        }
+        Objects.requireNonNull(dice, "dice");
         PlayerRoute route = routes.get(currentPlayer);
         if (route == null) throw new IllegalArgumentException("Missing route for " + currentPlayer);
 
@@ -49,7 +52,7 @@ public final class MoveGenerator {
                     if (square.associatedColor() != SquareColor.fromPlayerColor(currentPlayer)) {
                         throw new IllegalStateException("Piece is in another color's Castle");
                     }
-                    if (dieResult == 6) {
+                    if (dice.standardRoll() == 6) {
                         candidates.add(new MoveCandidate(piece, source, List.of(route.start())));
                     }
                     continue;
@@ -58,8 +61,9 @@ public final class MoveGenerator {
                 if (sourceIndex < 0) {
                     throw new IllegalStateException("Piece is outside its route: " + piece);
                 }
-                int destinationIndex = sourceIndex + dieResult;
-                if (destinationIndex >= route.size()) continue;
+                int distance = square.type() == SquareType.HOME_PATH ? dice.standardRoll() : dice.distance();
+                if (distance == 0 || distance > route.size() - 1 - sourceIndex) continue;
+                int destinationIndex = sourceIndex + distance;
                 candidates.add(new MoveCandidate(piece, source,
                         route.positions().subList(sourceIndex + 1, destinationIndex + 1)));
             }

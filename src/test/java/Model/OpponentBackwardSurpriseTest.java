@@ -53,13 +53,15 @@ class OpponentBackwardSurpriseTest {
             }
         }.build(new Random(42));
         AtomicInteger draws = new AtomicInteger();
+        Die standardDie = () -> {
+            int index = draws.getAndIncrement();
+            assertTrue(index < rolls.length, "Unexpected additional die draw");
+            return rolls[index];
+        };
         Game game = new Game(COLORS.stream().filter(colors::contains).map(c -> new Player(c.name(), c)).toList(),
-                Difficulty.MEDIUM, () -> {
-                    int index = draws.getAndIncrement();
-                    assertTrue(index < rolls.length, "Unexpected additional die draw");
-                    return rolls[index];
-                }, new Random() { @Override public int nextInt(int bound) { return 0; } },
-                board, routes, Clock.systemUTC(), () -> 0L, new QuestionPicker(new StubQuestionBank()));
+                Difficulty.MEDIUM, standardDie, () -> 2, new Random() { @Override public int nextInt(int bound) { return 0; } },
+                board, routes, Clock.systemUTC(), () -> 0L,
+                new UltraBoostStrategy(standardDie, new UltraBoostDie()), new QuestionPicker(new StubQuestionBank()));
         return new Fixture(game, draws, rolls[0]);
     }
 

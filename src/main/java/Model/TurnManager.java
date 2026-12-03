@@ -1,5 +1,7 @@
 package Model;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -15,7 +17,7 @@ import java.util.Random;
  * game and players who have already finished. Every turn action checks both that
  * it comes from the active player and that the turn is in the right phase.
  * <p>
- * Rolling is delegated to a {@link DiceStrategy}, so the same turn rules work for
+ * Rolling is delegated to an ordinary or temporary {@link DiceStrategy}, so the same turn rules work for
  * every difficulty: the strategy decides which dice are rolled and the movement
  * distance, while this class applies the rules that depend on the Standard die
  * alone (FR-016: a six grants another roll, the third consecutive six is cancelled).
@@ -31,6 +33,12 @@ public final class TurnManager {
             PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE, PlayerColor.RED);
     private final List<Player> players;
     private final DiceStrategy diceStrategy;
+    private final DiceStrategy ultraBoostStrategy;
+    private final EnumSet<PlayerColor> skipNextTurns = EnumSet.noneOf(PlayerColor.class);
+    private enum TurnMode { ORDINARY, ULTRA_BOOST }
+    private final Deque<TurnMode> pendingTurns = new ArrayDeque<>();
+    private boolean ultraBoostTurn;
+    private DiceRoll lastDice;
     private final EnumSet<PlayerColor> finishedPlayers = EnumSet.noneOf(PlayerColor.class);
     private int activeIndex;
     private TurnPhase phase = TurnPhase.WAITING_FOR_ROLL;
@@ -38,19 +46,65 @@ public final class TurnManager {
     private int consecutiveSixes;
 
     /**
-     * Creates the turn state for a game, rolling with the given dice strategy.
-     * The players are reordered into clockwise board order, and the first player
-     * is chosen with {@code random}.
-     *
-     * @param players      the game's participants, 2-4 players with unique colors;
-     *                     the list is copied
-     * @param diceStrategy the strategy used for every roll in this game
-     * @param random       the source used once to choose the first player
-     * @throws IllegalArgumentException if there are fewer than 2 or more than 4
-     *                                  players, or two players share a color
-     * @throws NullPointerException     if any argument is {@code null}
+     * Creates turn state with the supplied ordinary dice strategy and default UltraBoost dice.
+     * Players are copied into clockwise board order; random selects the first participant.
+     * @param players two to four participants with unique colors
+     * @param diceStrategy strategy for ordinary turns
+     * @param random source for first-player selection
+     * @throws IllegalArgumentException if the participant count or colors are invalid
+     * @throws NullPointerException if any argument is null
      */
     public TurnManager(List<Player> players, DiceStrategy diceStrategy, Random random) {
+        this(players, diceStrategy, random, new UltraBoostStrategy());
+    }
+
+    /**
+     * Creates an Easy turn manager with default dice and random first-player selection.
+     * @param players two to four participants with unique colors
+     * @throws IllegalArgumentException if the participant count or colors are invalid
+     * @throws NullPointerException if players or a participant is null
+     */
+    public TurnManager(List<Player> players) {
+        this(players, new EasyStrategy(), new Random());
+    }
+
+    /**
+     * Creates Easy turn state using the supplied Standard die for ordinary and UltraBoost turns.
+     * @param players two to four participants with unique colors
+     * @param standardDie Standard die shared by both turn modes
+     * @param random source for first-player selection
+     * @throws IllegalArgumentException if the participant count or colors are invalid
+     * @throws NullPointerException if any argument is null
+     */
+    public TurnManager(List<Player> players, Die standardDie, Random random) {
+        this(players, standardDie, random, new UltraBoostStrategy(standardDie, new UltraBoostDie()));
+    }
+
+    /**
+     * Creates controlled Easy ordinary turns and a separately supplied temporary strategy.
+     * @param players two to four participants with unique colors
+     * @param standardDie Standard die used for ordinary turns
+     * @param random source for first-player selection
+     * @param ultraBoostStrategy strategy for temporary UltraBoost turns
+     * @throws IllegalArgumentException if the participant count or colors are invalid
+     * @throws NullPointerException if any argument is null
+     */
+    TurnManager(List<Player> players, Die standardDie, Random random, DiceStrategy ultraBoostStrategy) {
+        this(players, new EasyStrategy(standardDie), random, ultraBoostStrategy);
+    }
+
+    /**
+     * Creates turn state with separately controlled ordinary and temporary dice strategies.
+     * @param players two to four participants with unique colors, copied into clockwise order
+     * @param diceStrategy strategy for ordinary turns
+     * @param random source for first-player selection
+     * @param ultraBoostStrategy strategy for temporary UltraBoost turns
+     * @throws IllegalArgumentException if the participant count or colors are invalid
+     * @throws NullPointerException if any argument is null
+     */
+    TurnManager(List<Player> players, DiceStrategy diceStrategy, Random random, DiceStrategy ultraBoostStrategy) {
+        this.diceStrategy = Objects.requireNonNull(diceStrategy, "diceStrategy");
+        this.ultraBoostStrategy = Objects.requireNonNull(ultraBoostStrategy, "ultraBoostStrategy");
         List<Player> participants = List.copyOf(players);
         if (participants.size() < 2 || participants.size() > 4) {
             throw new IllegalArgumentException("Turn order requires 2-4 players");
@@ -61,35 +115,7 @@ public final class TurnManager {
         this.players = participants.stream()
                 .sorted(Comparator.comparingInt(player -> CLOCKWISE_COLORS.indexOf(player.color())))
                 .toList();
-        this.diceStrategy = Objects.requireNonNull(diceStrategy, "diceStrategy");
         this.activeIndex = Objects.requireNonNull(random, "random").nextInt(this.players.size());
-    }
-
-    /**
-     * Creates the turn state for an Easy game: rolls use a real Standard die and
-     * the first player is chosen at random.
-     *
-     * @param players the game's participants, 2-4 players with unique colors
-     * @throws IllegalArgumentException if the players are invalid
-     * @throws NullPointerException     if {@code players} is {@code null}
-     */
-    public TurnManager(List<Player> players) {
-        this(players, new EasyStrategy(), new Random());
-    }
-
-    /**
-     * Creates the turn state for an Easy game that rolls the given die. Kept from
-     * Iteration 1 so tests can supply a controlled die and first-player source;
-     * the die is wrapped in an {@link EasyStrategy}.
-     *
-     * @param players     the game's participants, 2-4 players with unique colors
-     * @param standardDie the die used as the Standard die
-     * @param random      the source used once to choose the first player
-     * @throws IllegalArgumentException if the players are invalid
-     * @throws NullPointerException     if any argument is {@code null}
-     */
-    public TurnManager(List<Player> players, Die standardDie, Random random) {
-        this(players, new EasyStrategy(standardDie), random);
     }
 
     /**
@@ -135,6 +161,16 @@ public final class TurnManager {
         return lastRoll;
     }
 
+    /** Whether the current/next roll uses the one-turn special strategy. */
+    public boolean isUltraBoostTurn() {
+        return phase != TurnPhase.GAME_OVER && ultraBoostTurn;
+    }
+
+    DiceRoll pendingDiceRoll() {
+        requirePhase(TurnPhase.WAITING_FOR_MOVE);
+        return lastDice;
+    }
+
     /**
      * Tells whether the player with this color may act now.
      *
@@ -165,7 +201,8 @@ public final class TurnManager {
      * <p>
      * The sixes rules look at the Standard die only (FR-016): a six counts toward
      * the run of consecutive sixes, and the third consecutive six is cancelled,
-     * which passes the turn to the next player immediately. A cancelled roll must
+     * which passes the turn to the next player immediately. Temporary UltraBoost rolls
+     * neither increment nor reset that counter. A cancelled roll must
      * not be used to generate moves. Otherwise the turn moves to
      * {@link TurnPhase#WAITING_FOR_MOVE} and the Standard value is kept until
      * {@link #completeTurn(PlayerColor, boolean)}.
@@ -180,16 +217,20 @@ public final class TurnManager {
     public TurnRoll roll(PlayerColor player) {
         requireActivePlayer(player);
         requirePhase(TurnPhase.WAITING_FOR_ROLL);
-        DiceRoll dice = diceStrategy.rollDice();
-        int value = dice.standardRoll();
-        consecutiveSixes = value == 6 ? consecutiveSixes + 1 : 0;
-        if (consecutiveSixes == 3) {
-            advancePlayer();
-            return new TurnRoll(dice, true);
+        DiceStrategy strategy = ultraBoostTurn ? ultraBoostStrategy : diceStrategy;
+        DiceRoll dice = Objects.requireNonNull(strategy.rollDice(), "dice");
+        TurnRoll result = new TurnRoll(dice, false, ultraBoostTurn);
+        if (!ultraBoostTurn) {
+            consecutiveSixes = result.value() == 6 ? consecutiveSixes + 1 : 0;
+            if (consecutiveSixes == 3) {
+                advancePlayer();
+                return new TurnRoll(dice, true);
+            }
         }
-        lastRoll = value;
+        lastRoll = result.value();
+        lastDice = dice;
         phase = TurnPhase.WAITING_FOR_MOVE;
-        return new TurnRoll(dice, false);
+        return result;
     }
 
     /**
@@ -245,19 +286,54 @@ public final class TurnManager {
     public void completeTurn(PlayerColor player, boolean playerFinished) {
         requireActivePlayer(player);
         requirePhase(TurnPhase.WAITING_FOR_MOVE);
-        if (playerFinished) finishedPlayers.add(player);
+        if (playerFinished) {
+            finishedPlayers.add(player);
+            skipNextTurns.remove(player);
+        }
         if (finishedPlayers.size() >= players.size() - 1) {
             phase = TurnPhase.GAME_OVER;
+            pendingTurns.clear();
+            skipNextTurns.clear();
+            ultraBoostTurn = false;
             lastRoll = 0;
+            lastDice = null;
             consecutiveSixes = 0;
         } else if (finishedPlayers.contains(player)) {
             advancePlayer();
-        } else if (lastRoll == 6) {
-            lastRoll = 0;
-            phase = TurnPhase.WAITING_FOR_ROLL;
         } else {
-            advancePlayer();
+            // Customer answer 28: a special-turn six also awards an ORDINARY extra turn,
+            // while the special roll itself never increments or resets consecutiveSixes.
+            if (lastRoll == 6) pendingTurns.addLast(TurnMode.ORDINARY);
+            startNextTurn();
         }
+    }
+
+    /** SPC-005: a single non-stacking penalty, consumed at the next actual turn opportunity. */
+    void skipNextTurn(PlayerColor player) {
+        requireActivePlayer(player);
+        requirePhase(TurnPhase.WAITING_FOR_EFFECT);
+        skipNextTurns.add(player);
+    }
+
+    /** SPC-006: schedule an immediate special turn, ahead of ordinary six bonuses. */
+    void grantUltraBoostTurn(PlayerColor player) {
+        requireActivePlayer(player);
+        requirePhase(TurnPhase.WAITING_FOR_EFFECT);
+        pendingTurns.addFirst(TurnMode.ULTRA_BOOST);
+    }
+
+    private void startNextTurn() {
+        while (!pendingTurns.isEmpty()) {
+            TurnMode mode = pendingTurns.removeFirst();
+            // Customer answer 57: skipping the next turn also cancels a six-earned extra turn.
+            if (skipNextTurns.remove(currentPlayer().color())) continue;
+            ultraBoostTurn = mode == TurnMode.ULTRA_BOOST;
+            lastRoll = 0;
+            lastDice = null;
+            phase = TurnPhase.WAITING_FOR_ROLL;
+            return;
+        }
+        advancePlayer();
     }
 
     /** Game has verified this participant's four pieces, possibly during an opponent's effect chain. */
@@ -267,6 +343,7 @@ public final class TurnManager {
             throw new IllegalArgumentException("Finished player must participate in this game");
         }
         finishedPlayers.add(player);
+        skipNextTurns.remove(player);
     }
 
     /** Suspend the current roll while Game resolves a landing effect. */
@@ -295,9 +372,13 @@ public final class TurnManager {
     private void advancePlayer() {
         do {
             activeIndex = (activeIndex + 1) % players.size();
-        } while (finishedPlayers.contains(players.get(activeIndex).color()));
+        } while (finishedPlayers.contains(players.get(activeIndex).color())
+                || skipNextTurns.remove(players.get(activeIndex).color()));
+        pendingTurns.clear();
+        ultraBoostTurn = false;
         phase = TurnPhase.WAITING_FOR_ROLL;
         lastRoll = 0;
+        lastDice = null;
         consecutiveSixes = 0;
     }
 }

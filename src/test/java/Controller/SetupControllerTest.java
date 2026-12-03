@@ -148,14 +148,21 @@ class SetupControllerTest {
     }
 
     @Test
-    void mediumIsNotAvailableYetSoNoGameIsCreated() {
+    void mediumStartsAMediumGame() {
         var input = SetupController.parseAndValidateSetup(List.of("Razi", "Roman"), List.of("Blue", "Red"),
                 Difficulty.MEDIUM);
         assertTrue(input.errors().isEmpty());
-        assertFalse(Game.isSupported(Difficulty.MEDIUM));
-        assertNull(SetupController.createGame(input.players(), Difficulty.MEDIUM, BANK));
-        assertEquals("The Medium board is not available yet",
-                SetupController.boardNotAvailableMessage(Difficulty.MEDIUM));
+        Game game = SetupController.createGame(input.players(), Difficulty.MEDIUM, BANK);
+        assertEquals(Difficulty.MEDIUM, game.difficulty());
+        assertEquals(2, game.players().size());
+    }
+
+    @Test
+    void hardIsNotAvailableYetSoNoGameIsCreated() {
+        var input = SetupController.parseAndValidateSetup(List.of("Razi", "Roman"), List.of("Blue", "Red"));
+        assertFalse(Game.isSupported(Difficulty.HARD));
+        assertNull(SetupController.createGame(input.players(), Difficulty.HARD, BANK));
+        assertEquals("The Hard board is not available yet", SetupController.boardNotAvailableMessage(Difficulty.HARD));
     }
 
     @Test
