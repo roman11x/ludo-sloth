@@ -1,20 +1,97 @@
 package Controller;
 
-import Model.*;
+import Model.board.SquareType;
+import Model.game.Game;
+import Model.game.GameListener;
+import Model.game.MoveCandidate;
+import Model.game.PendingOpponentMove;
+import Model.game.PendingSquareEffect;
+import Model.game.PendingSurpriseEffect;
+import Model.game.SurpriseEvent;
+import Model.player.Piece;
+import Model.player.Player;
+import Model.question.Question;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.IntConsumer;
 
-/** Coordinates modal input against real Game requests; no JavaFX dependency, dice or movement rules. */
+/**
+ * Coordinates modal input against real Game requests; no JavaFX dependency, dice or movement rules.
+ * <p>
+ * It listens to {@link Game}. When a piece lands on a question or surprise square, it locks the
+ * board, opens the matching dialog through {@link Screen}, and sends the player's choice back to
+ * Game with the effect's id. For a question it first calls {@code checkQuestionAnswer} to show
+ * whether the answer was right and, if not, the correct choice (UI-044); Continue then calls
+ * {@code answerQuestion}. When no effect is pending any more, it closes the dialogs and unlocks
+ * the board.
+ */
 public final class SquareEffectController implements GameListener {
-    /** Dialog adapter: the concrete adapter converts model data into the View's plain values. */
+    /**
+     * Dialog adapter: the concrete adapter converts model data into the View's plain values.
+     * <p>
+     * Careful: the three {@code IntConsumer} callbacks each number their choice differently, and
+     * the compiler can't tell them apart. {@link #opponents} reports an index from 0,
+     * {@link #pieces} the piece's own number, and {@link #question} an answer number from 1.
+     */
     public interface Screen {
+        /**
+         * Shows a surprise event that needs no choice.
+         *
+         * @param effect the selected event
+         * @param onContinue call when the player clicks Continue
+         */
         void surprise(PendingSurpriseEffect effect, Runnable onContinue);
+
+        /**
+         * Asks which opponent's piece should move back (SPC-002).
+         *
+         * @param effect the selected event
+         * @param choice the current opponent-backward state, including the roll if already made
+         * @param offered the opponents to show, in display order
+         * @param onChoose call with the chosen opponent's <b>index in {@code offered}, from 0</b>
+         */
         void opponents(PendingSurpriseEffect effect, PendingOpponentMove choice, List<Player> offered, IntConsumer onChoose);
+
+        /**
+         * Asks which of the chosen opponent's pieces moves back.
+         *
+         * @param effect the selected event
+         * @param choice the current opponent-backward state with the eligible moves
+         * @param onChoose call with the <b>piece's own number, 1 to 4</b> (not its position in a
+         *                 list: if only pieces 2 and 4 can move, the choices are 2 and 4)
+         */
         void pieces(PendingSurpriseEffect effect, PendingOpponentMove choice, IntConsumer onChoose);
+
+        /**
+         * Tells the player that no opponent can move back, so the event is cancelled (SPC-003).
+         *
+         * @param effect the selected event
+         * @param roll the Standard die result that was rolled
+         * @param onContinue call when the player clicks Continue
+         */
         void cancelled(PendingSurpriseEffect effect, int roll, Runnable onContinue);
+
+        /**
+         * Shows a question to the player who landed on its square.
+         *
+         * @param player the player who must answer (UI-023)
+         * @param question the question and its four answers
+         * @param onAnswer call with the chosen <b>answer number, 1 to 4</b>; the controller
+         *                 subtracts 1 for {@code Game}
+         */
         void question(Player player, Question question, IntConsumer onAnswer);
+
+        /**
+         * Shows whether the answer was right and, if not, the right answer (UI-044).
+         *
+         * @param correct whether the chosen answer was right
+         * @param correctNumber the right answer's number, 1 to 4
+         * @param nextStep text saying what the piece does next
+         * @param onContinue call when the player clicks Continue
+         */
         void feedback(boolean correct, int correctNumber, String nextStep, Runnable onContinue);
+
+        /** Closes any open dialog. */
         void close();
     }
 
@@ -26,6 +103,15 @@ public final class SquareEffectController implements GameListener {
     private long activeId;
     private long revision;
 
+    /**
+     * Starts listening to the game. If an effect is already pending, its dialog opens again with
+     * the same question or event.
+     *
+     * @param game the game whose effects to handle
+     * @param screen the dialogs
+     * @param lock called when a dialog opens, so the board and Roll button ignore input
+     * @param unlock called when no effect is pending any more
+     */
     public SquareEffectController(Game game, Screen screen, Runnable lock, Runnable unlock) {
         this.game = Objects.requireNonNull(game, "game");
         this.screen = Objects.requireNonNull(screen, "screen");
@@ -140,6 +226,7 @@ public final class SquareEffectController implements GameListener {
         unlock.run();
     }
 
+    /** Stops listening to the game and closes any open dialog; used when leaving the board. */
     public void stop() {
         if (stopped) return;
         stopped = true;

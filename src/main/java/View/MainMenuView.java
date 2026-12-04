@@ -16,6 +16,7 @@ public class MainMenuView {
     private final Button startButton;
     private final Button historyButton;
 
+    /** Builds the Main Menu screen. */
     public MainMenuView() {
         // Game name with the team name underneath
         Label title = new Label("Ludo");

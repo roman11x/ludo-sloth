@@ -76,6 +76,7 @@ public class SurpriseView {
     private Stage stage;
     private Runnable continueAction;
 
+    /** Builds the surprise dialog; it opens when an event is shown. */
     public SurpriseView() {
         Label tag = new Label("SURPRISE");
         tag.getStyleClass().add("ludo-tag");
@@ -322,6 +323,15 @@ public class SurpriseView {
         setNumberedOptions(keys);
     }
 
+    /**
+     * Tells the player that no opponent can move back, so the event is cancelled (SPC-003).
+     *
+     * @param gameScreen the board screen the dialog opens over
+     * @param playerName the player who landed on the surprise
+     * @param roll the Standard die result that was rolled, 1 to 6
+     * @param onContinue runs when Continue is clicked
+     * @throws IllegalArgumentException if {@code roll} is not 1 to 6
+     */
     public void showOpponentCancellation(Parent gameScreen, String playerName, int roll, Runnable onContinue) {
         if (roll < 1 || roll > 6) throw new IllegalArgumentException("Invalid Standard die result");
         announce(gameScreen, playerName, "Opponent moves back",

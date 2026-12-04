@@ -7,12 +7,12 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 import Model.Difficulty;
-import Model.Game;
-import Model.Player;
-import Model.PlayerColor;
-import Model.PlayerSetup;
-import Model.QuestionBank;
-import Model.SetupValidator;
+import Model.game.Game;
+import Model.player.Player;
+import Model.player.PlayerColor;
+import Model.player.PlayerSetup;
+import Model.player.SetupValidator;
+import Model.question.QuestionBank;
 import View.BoardView;
 import View.SetupView;
 import javafx.scene.Parent;
@@ -42,6 +42,7 @@ public class SetupController {
         view.setOnDifficultyChanged(this::difficultyChanged);
     }
 
+    /** Shows the setup screen. */
     public void show() {
         showScreen.accept(view.getRoot());
     }
@@ -121,6 +122,10 @@ public class SetupController {
         return new Game(players.stream().map(Player::new).toList(), difficulty, bank);
     }
 
+    /**
+     * @param difficulty a difficulty that {@code Game.isSupported} rejects (today only Hard)
+     * @return the message shown on the setup screen instead of starting a game
+     */
     static String boardNotAvailableMessage(Difficulty difficulty) {
         String name = difficulty.name();
         return "The " + name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT) + " board is not available yet";
@@ -131,6 +136,19 @@ public class SetupController {
         return parseAndValidateSetup(names, colours, Difficulty.EASY);
     }
 
+    /**
+     * Parses the form values and validates them in two stages (FR-001, FR-002, FR-004, FR-005).
+     * First each row is checked on its own (name, colour). Only if every row is valid does the
+     * second stage run the checks across players ({@code SetupValidator}: player count, unique
+     * names and colours, difficulty). So a blank name and a missing difficulty show only the name
+     * error at first. Lists of different lengths are rejected before either stage.
+     *
+     * @param names the names typed in, one per player
+     * @param colours the colours chosen, in the same order as {@code names}
+     * @param difficulty the chosen difficulty, or null if none is chosen
+     * @return the error messages, and the parsed name and colour of each player; the player list
+     *         is empty whenever there is an error
+     */
     static Validation parseAndValidateSetup(List<String> names, List<String> colours, Difficulty difficulty) {
         Objects.requireNonNull(names, "names");
         Objects.requireNonNull(colours, "colours");

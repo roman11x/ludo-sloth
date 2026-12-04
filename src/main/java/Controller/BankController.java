@@ -1,7 +1,7 @@
 package Controller;
 
-import Model.EncryptedQuestionBank;
-import Model.QuestionBank;
+import Model.question.EncryptedQuestionBank;
+import Model.question.QuestionBank;
 
 import java.io.IOException;
 import java.nio.file.Path;

@@ -6,15 +6,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
-import Model.Board;
-import Model.PlayerColor;
-import Model.PlayerRoute;
-import Model.PlayerRouteFactory;
-import Model.Position;
-import Model.QuestionDifficulty;
-import Model.Square;
-import Model.SquareColor;
-import Model.SquareType;
+import Model.board.Board;
+import Model.board.PlayerRoute;
+import Model.board.PlayerRouteFactory;
+import Model.board.Position;
+import Model.board.Square;
+import Model.board.SquareColor;
+import Model.board.SquareType;
+import Model.player.PlayerColor;
+import Model.question.QuestionDifficulty;
 import View.BoardView;
 
 /**
@@ -100,14 +100,26 @@ public final class BoardSquares {
         view.showBoard(gridSize, squares);
     }
 
+    /**
+     * @param position a board coordinate
+     * @return its row in the drawn grid, which leaves out the unused outer rows of the 19x19 matrix
+     */
     int gridRow(Position position) {
         return position.row() - rowOffset;
     }
 
+    /**
+     * @param position a board coordinate
+     * @return its column in the drawn grid, which leaves out the unused outer columns
+     */
     int gridColumn(Position position) {
         return position.column() - columnOffset;
     }
 
+    /**
+     * @param type a square type from the Model
+     * @return the plain word the View uses for it, so the View needs no Model types
+     */
     static String kindWord(SquareType type) {
         return switch (type) {
             case NORMAL -> "path";

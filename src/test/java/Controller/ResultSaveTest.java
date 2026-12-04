@@ -1,6 +1,9 @@
 package Controller;
 
-import Model.*;
+import Model.Difficulty;
+import Model.history.GameRecord;
+import Model.history.HistoryReader;
+import Model.history.HistoryWriter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;

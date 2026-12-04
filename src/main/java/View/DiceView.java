@@ -67,6 +67,7 @@ public class DiceView {
     private boolean rollEnabled = true;
     private boolean effectResolving;
 
+    /** Builds the dice panel in Easy mode with the Roll button enabled. */
     public DiceView() {
         // Heading and the dice available at the current level
         Label heading = new Label("Dice");
