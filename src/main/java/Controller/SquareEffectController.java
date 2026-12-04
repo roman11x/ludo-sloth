@@ -15,7 +15,16 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.IntConsumer;
 
-/** Coordinates modal input against real Game requests; no JavaFX dependency, dice or movement rules. */
+/**
+ * Coordinates modal input against real Game requests; no JavaFX dependency, dice or movement rules.
+ * <p>
+ * It listens to {@link Game}. When a piece lands on a question or surprise square, it locks the
+ * board, opens the matching dialog through {@link Screen}, and sends the player's choice back to
+ * Game with the effect's id. For a question it first calls {@code checkQuestionAnswer} to show
+ * whether the answer was right and, if not, the correct choice (UI-044); Continue then calls
+ * {@code answerQuestion}. When no effect is pending any more, it closes the dialogs and unlocks
+ * the board.
+ */
 public final class SquareEffectController implements GameListener {
     /** Dialog adapter: the concrete adapter converts model data into the View's plain values. */
     public interface Screen {
@@ -36,6 +45,15 @@ public final class SquareEffectController implements GameListener {
     private long activeId;
     private long revision;
 
+    /**
+     * Starts listening to the game. If an effect is already pending, its dialog opens again with
+     * the same question or event.
+     *
+     * @param game the game whose effects to handle
+     * @param screen the dialogs
+     * @param lock called when a dialog opens, so the board and Roll button ignore input
+     * @param unlock called when no effect is pending any more
+     */
     public SquareEffectController(Game game, Screen screen, Runnable lock, Runnable unlock) {
         this.game = Objects.requireNonNull(game, "game");
         this.screen = Objects.requireNonNull(screen, "screen");
@@ -150,6 +168,7 @@ public final class SquareEffectController implements GameListener {
         unlock.run();
     }
 
+    /** Stops listening to the game and closes any open dialog; used when leaving the board. */
     public void stop() {
         if (stopped) return;
         stopped = true;

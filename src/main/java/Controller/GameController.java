@@ -71,7 +71,10 @@ public class GameController implements GameListener {
         this(boardView, names, colours, Difficulty.EASY);
     }
 
-    /** Starts a game with an explicit difficulty; currently only Easy is supported. */
+    /**
+     * Starts a game with an explicit difficulty. Only Easy works here, because a Medium game needs
+     * a question bank; the app starts Medium games through {@code SetupController}.
+     */
     public GameController(BoardView boardView, List<String> names, List<String> colours,
                           Difficulty difficulty) {
         this(boardView, new Game(players(names, colours), difficulty));
@@ -166,6 +169,15 @@ public class GameController implements GameListener {
         resultsDelay.playFromStart();
     }
 
+    /**
+     * Turns the setup screen's plain values into players.
+     *
+     * @param names player names; {@code names.get(i)} plays {@code colours.get(i)}
+     * @param colours "Red", "Green", "Yellow" or "Blue", any case
+     * @return the players, in the given order
+     * @throws IllegalArgumentException if the lists differ in length, a colour is unknown or a name
+     *         is invalid
+     */
     static List<Player> players(List<String> names, List<String> colours) {
         Objects.requireNonNull(names, "names");
         Objects.requireNonNull(colours, "colours");
@@ -383,6 +395,10 @@ public class GameController implements GameListener {
         return game.turnManager().currentPlayer();
     }
 
+    /**
+     * @param color a player color
+     * @return its name as the View shows it, for example "Green"
+     */
     static String colourName(PlayerColor color) {
         String name = color.name();
         return name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT);

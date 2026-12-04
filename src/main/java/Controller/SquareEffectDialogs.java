@@ -18,6 +18,7 @@ final class SquareEffectDialogs implements SquareEffectController.Screen {
     private final SurpriseView surprise = new SurpriseView();
     private final QuestionView question = new QuestionView();
 
+    /** @param owner the board screen the dialogs open over */
     SquareEffectDialogs(Parent owner) { this.owner = owner; }
 
     @Override public void surprise(PendingSurpriseEffect selected, Runnable next) {

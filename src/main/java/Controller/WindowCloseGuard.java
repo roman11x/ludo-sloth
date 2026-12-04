@@ -10,6 +10,13 @@ public final class WindowCloseGuard {
 
     private WindowCloseGuard() { }
 
+    /**
+     * Makes closing the window ask {@code guard} first while {@code screen} is shown. The results
+     * screen uses it to warn before unsaved results are lost (HIST-015).
+     *
+     * @param screen the screen's root
+     * @param guard returns true if the window may close
+     */
     static void register(Parent screen, BooleanSupplier guard) {
         Objects.requireNonNull(screen, "screen").getProperties()
                 .put(KEY, Objects.requireNonNull(guard, "guard"));

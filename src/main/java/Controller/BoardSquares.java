@@ -100,14 +100,26 @@ public final class BoardSquares {
         view.showBoard(gridSize, squares);
     }
 
+    /**
+     * @param position a board coordinate
+     * @return its row in the drawn grid, which leaves out the unused outer rows of the 19x19 matrix
+     */
     int gridRow(Position position) {
         return position.row() - rowOffset;
     }
 
+    /**
+     * @param position a board coordinate
+     * @return its column in the drawn grid, which leaves out the unused outer columns
+     */
     int gridColumn(Position position) {
         return position.column() - columnOffset;
     }
 
+    /**
+     * @param type a square type from the Model
+     * @return the plain word the View uses for it, so the View needs no Model types
+     */
     static String kindWord(SquareType type) {
         return switch (type) {
             case NORMAL -> "path";

@@ -42,6 +42,7 @@ public class SetupController {
         view.setOnDifficultyChanged(this::difficultyChanged);
     }
 
+    /** Shows the setup screen. */
     public void show() {
         showScreen.accept(view.getRoot());
     }
@@ -121,6 +122,10 @@ public class SetupController {
         return new Game(players.stream().map(Player::new).toList(), difficulty, bank);
     }
 
+    /**
+     * @param difficulty a difficulty that {@code Game.isSupported} rejects (today only Hard)
+     * @return the message shown on the setup screen instead of starting a game
+     */
     static String boardNotAvailableMessage(Difficulty difficulty) {
         String name = difficulty.name();
         return "The " + name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT) + " board is not available yet";
@@ -131,6 +136,15 @@ public class SetupController {
         return parseAndValidateSetup(names, colours, Difficulty.EASY);
     }
 
+    /**
+     * Parses the form values and collects every setup error (FR-001, FR-002, FR-004, FR-005).
+     *
+     * @param names the names typed in, one per player
+     * @param colours the colours chosen, in the same order as {@code names}
+     * @param difficulty the chosen difficulty, or null if none is chosen
+     * @return the parsed name and colour of each player and the error messages; the players are
+     *         usable only if there are no errors
+     */
     static Validation parseAndValidateSetup(List<String> names, List<String> colours, Difficulty difficulty) {
         Objects.requireNonNull(names, "names");
         Objects.requireNonNull(colours, "colours");
