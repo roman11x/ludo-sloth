@@ -7,6 +7,7 @@ import java.util.Random;
 public final class SurpriseEventSelector {
     private final Random random;
 
+    /** Creates a selector with its own random source. */
     public SurpriseEventSelector() {
         this(new Random());
     }

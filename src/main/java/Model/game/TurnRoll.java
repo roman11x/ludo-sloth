@@ -19,7 +19,12 @@ import java.util.Objects;
  * @param ultraBoost whether this is a temporary special turn, excluded from the ordinary six counter
  */
 public record TurnRoll(DiceRoll dice, boolean cancelled, boolean ultraBoost) {
-    /** Ordinary result, retaining Roman's complete DiceRoll API. */
+    /**
+     * Ordinary (not special-turn) result.
+     *
+     * @param dice the dice-roll outcome produced for the turn
+     * @param cancelled {@code true} for a cancelled third consecutive six
+     */
     public TurnRoll(DiceRoll dice, boolean cancelled) {
         this(dice, cancelled, false);
     }

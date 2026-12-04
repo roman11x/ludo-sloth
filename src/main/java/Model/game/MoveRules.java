@@ -149,6 +149,15 @@ public class MoveRules {
         return square.pieces().stream().filter(piece -> piece.color() == owner).count() >= 2;
     }
 
+    /**
+     * Whether an opponent's Double Block stands on this square, so a piece of
+     * {@code movingColor} may neither pass nor land on it (FR-047, FR-048). A player's own block
+     * never blocks them.
+     *
+     * @param square the square to check
+     * @param movingColor the color of the moving piece
+     * @return true if two or more pieces of another single color are on the square
+     */
     public boolean isBlockedFor(Square square, PlayerColor movingColor) {
         Objects.requireNonNull(square, "square");
         Objects.requireNonNull(movingColor, "movingColor");

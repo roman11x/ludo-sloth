@@ -26,6 +26,10 @@ import java.util.Optional;
 public final class MoveGenerator {
     private final Map<PlayerColor, PlayerRoute> routes;
 
+    /**
+     * @param routes each color's route; copied
+     * @throws IllegalArgumentException if a route is stored under a different color
+     */
     public MoveGenerator(Map<PlayerColor, PlayerRoute> routes) {
         this.routes = Map.copyOf(routes);
         this.routes.forEach((color, route) -> {

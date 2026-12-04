@@ -47,7 +47,41 @@ import java.util.function.Consumer;
  * An initialized Easy or Medium game: board occupancy, participants, fixed routes and turns.
  * Uses the participants' existing pieces; it does not create another set of pieces.
  * Coordinates rolling, legal move selection, captures and turn transitions.
- * Connecting the UI is a separate implementation step.
+ *
+ * <h2>How one turn flows</h2>
+ * <ol>
+ *   <li><b>Roll.</b> The UI calls {@link #roll()}. {@link TurnManager} rolls with the difficulty's
+ *       dice and applies the sixes rule (FR-016); Game stores the legal moves for that roll
+ *       ({@link #legalMoves()}). If there is none, the turn is completed straight away.</li>
+ *   <li><b>Move.</b> The UI calls {@link #play(Piece)} with one of those pieces. Game moves it
+ *       along its route and captures a lone opponent on an unprotected square (FR-041, FR-043).</li>
+ *   <li><b>Landing effect.</b> If the piece lands on a question or surprise square, the turn
+ *       pauses ({@link TurnPhase#WAITING_FOR_EFFECT}) and Game creates a
+ *       {@link PendingSquareEffect} with an id. A question square announces
+ *       {@link GameListener#questionRequired}; a surprise square announces
+ *       {@link GameListener#squareEffectRequired}. The UI resolves it with that id:
+ *       {@link #checkQuestionAnswer} to show feedback, then {@link #answerQuestion} (QST-005);
+ *       or {@link #prepareSurpriseEffect} to see the event, then {@link #confirmSurpriseEffect}
+ *       (SPC-001). If the effect moves the piece onto another special square, a new effect starts
+ *       with a new id, with no limit on the chain (FR-064, SPC-008).</li>
+ *   <li><b>Finish the turn.</b> Once no effect is pending, Game records a player whose four
+ *       pieces finished (CMP-002), and TurnManager gives an extra turn after a six or passes the
+ *       turn on. When all but one player have finished, the game ends and the last player is
+ *       ranked last (CMP-003).</li>
+ * </ol>
+ *
+ * <p>Every accepted change is announced to the {@link GameListener}s (Observer pattern) after the
+ * board and turn state are updated. If a listener calls back into Game while it is being
+ * notified, the new announcements are queued and delivered after the current ones.
+ *
+ * <h2>Which constructor to use</h2>
+ * The app uses {@link #Game(List, Difficulty, QuestionBank)}: a Medium game needs a question bank,
+ * and the constructor checks that it has questions of every difficulty. Easy games have no
+ * question squares, so the shorter public constructors are enough for Easy; they reject Medium.
+ * The package-private constructors are for tests: they let a test fix the dice, the random
+ * sources, the clock, the board and routes, the question picker or the surprise events.
+ * {@code boardRandom} only places the special squares and {@code firstPlayerRandom} only picks
+ * who starts, so a test can fix one without the other.
  */
 public final class Game {
     private final Difficulty difficulty;
@@ -81,6 +115,12 @@ public final class Game {
     private record NotificationBatch(List<Consumer<GameListener>> events, List<GameListener> recipients) { }
 
 
+    /**
+     * Creates an Easy game with real dice and random sources.
+     *
+     * @param players two to four participants with unique names and colors
+     * @throws IllegalArgumentException if the players are not a valid setup (FR-001, FR-002)
+     */
     public Game(List<Player> players) {
         this(players, Difficulty.EASY);
     }
@@ -88,6 +128,9 @@ public final class Game {
     /**
      * Whether this difficulty is implemented. Easy and Medium are supported; Hard is not yet.
      * Medium additionally requires a question bank containing every question difficulty.
+     *
+     * @param difficulty the difficulty to check
+     * @return true for Easy and Medium
      */
     public static boolean isSupported(Difficulty difficulty) {
         Objects.requireNonNull(difficulty, "difficulty");
@@ -96,6 +139,9 @@ public final class Game {
 
     /**
      * Creates an Easy game without a question bank.
+     *
+     * @param players two to four participants with unique names and colors
+     * @param difficulty must be Easy in practice; Medium needs a bank
      * @throws IllegalArgumentException if Medium is requested without a bank, or Hard is requested
      * @see #Game(List, Difficulty, QuestionBank)
      */
@@ -105,6 +151,11 @@ public final class Game {
 
     /**
      * Creates a game whose questions come from the supplied bank; each game gets its own picker.
+     * This is the constructor the app uses.
+     *
+     * @param players two to four participants with unique names and colors
+     * @param difficulty Easy or Medium
+     * @param questionBank the questions; read once, so later bank changes apply from the next game
      * @throws NullPointerException if the bank is null
      * @throws IllegalArgumentException if a Medium bank lacks any question difficulty
      */
@@ -113,7 +164,14 @@ public final class Game {
                 Clock.systemDefaultZone(), System::nanoTime, questionBank);
     }
 
-    /** Separate random sources allow reproducible layouts and first-player tests. */
+    /**
+     * Separate random sources allow reproducible layouts and first-player tests. Always Easy.
+     *
+     * @param players two to four participants with unique names and colors
+     * @param standardDie the Standard die, for example a lambda returning fixed faces
+     * @param boardRandom places the special squares
+     * @param firstPlayerRandom picks who starts
+     */
     public Game(List<Player> players, Die standardDie,
                 Random boardRandom, Random firstPlayerRandom) {
         this(players, Difficulty.EASY, standardDie, boardRandom, firstPlayerRandom);
@@ -121,6 +179,12 @@ public final class Game {
 
     /**
      * Creates an Easy game with controlled Standard dice and random sources.
+     *
+     * @param players two to four participants with unique names and colors
+     * @param difficulty must be Easy in practice; Medium needs a bank
+     * @param standardDie the Standard die
+     * @param boardRandom places the special squares
+     * @param firstPlayerRandom picks who starts
      * @throws IllegalArgumentException if a difficulty requiring a bank is requested
      */
     public Game(List<Player> players, Difficulty difficulty, Die standardDie,
@@ -135,6 +199,7 @@ public final class Game {
         this(players, Difficulty.EASY, standardDie, boardRandom, firstPlayerRandom, clock, nanoTime);
     }
 
+    /** Clock injection with a chosen difficulty, for tests of Easy games and of Medium's missing-bank error. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
          Random firstPlayerRandom, Clock clock, LongSupplier nanoTime) {
         this(players, difficulty, standardDie, boardRandom, firstPlayerRandom, clock, nanoTime,
@@ -194,6 +259,7 @@ public final class Game {
                 new UltraBoostStrategy(standardDie, new UltraBoostDie()), questionPicker);
     }
 
+    /** Everything injectable except the surprise events, which come from a real selector. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
          Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
          DiceStrategy ultraBoostStrategy, QuestionPicker questionPicker) {
@@ -201,7 +267,11 @@ public final class Game {
                 ultraBoostStrategy, questionPicker, new SurpriseEventSelector());
     }
 
-    /** Controlled event selection for complete Model/Controller integration tests. */
+    /**
+     * Controlled event selection for complete Model/Controller integration tests.
+     * Every other constructor ends here; this one validates the setup (FR-005) and places all
+     * pieces in their Castles (BRD-011).
+     */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
          Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
          DiceStrategy ultraBoostStrategy, QuestionPicker questionPicker, SurpriseEventSelector surpriseEventSelector) {
@@ -314,6 +384,9 @@ public final class Game {
      * stores legal moves for that roll. No piece is moved here. A cancelled
      * third six must not generate moves. If no legal move exists, the roll is
      * resolved immediately using the normal turn/extra-turn rules.
+     *
+     * @return the roll; {@link TurnRoll#cancelled()} is true for a third six
+     * @throws IllegalStateException if the turn is not waiting for a roll
      */
     public TurnRoll roll() {
         PlayerColor player = turnManager.currentPlayer().color();
@@ -344,6 +417,15 @@ public final class Game {
      * Executes this piece's stored legal move for the current roll. The caller
      * chooses a piece, never an arbitrary destination or path. Invalid choices
      * leave occupancy, pending moves and the turn unchanged.
+     * After the move, the turn either pauses for a landing effect or finishes (see the class
+     * description).
+     *
+     * @param piece one of the pieces in {@link #legalMoves()}
+     * @return the move that was made
+     * @throws IllegalArgumentException if the piece isn't the active player's or has no legal move
+     *         for this roll
+     * @throws IllegalStateException if the turn is not waiting for a move, or the board changed since
+     *         the roll
      */
     public MoveCandidate play(Piece piece) {
         Objects.requireNonNull(piece, "piece");
@@ -418,7 +500,16 @@ public final class Game {
         }
     }
 
-    /** Select once on presentation; retries/reopening the same pending landing return the same event. */
+    /**
+     * Select once on presentation; retries/reopening the same pending landing return the same event.
+     * The event is drawn with the SPC-001 probabilities; for "back three", the result already
+     * holds how far the piece can really go back.
+     *
+     * @param requestId the id of the pending surprise square
+     * @return the selected event for this landing
+     * @throws IllegalStateException if no effect with this id is pending
+     * @throws IllegalArgumentException if the pending square is not a surprise
+     */
     public PendingSurpriseEffect prepareSurpriseEffect(long requestId) {
         PendingSquareEffect request = requirePendingEffect(requestId);
         requirePendingLanding(request);
@@ -436,7 +527,13 @@ public final class Game {
         return pendingSurpriseEffect;
     }
 
-    /** Continue confirms the cached event, never a new UI-supplied event or destination. */
+    /**
+     * Continue confirms the cached event, never a new UI-supplied event or destination.
+     *
+     * @param requestId the id of the pending surprise square
+     * @return the move the event caused, or empty if it moved nothing or waits for an opponent choice
+     * @throws IllegalStateException if {@link #prepareSurpriseEffect} wasn't called for this id
+     */
     public Optional<MoveCandidate> confirmSurpriseEffect(long requestId) {
         PendingSurpriseEffect selected = requireSelectedSurprise(requestId);
         if (pendingOpponentCancellation != null) {
@@ -445,12 +542,27 @@ public final class Game {
         return resolveSurpriseEffect(requestId, selected.event());
     }
 
-    /** Staged UI variant: an impossible opponent event remains paused until Continue acknowledges it. */
+    /**
+     * Staged UI variant: an impossible opponent event remains paused until Continue acknowledges it.
+     *
+     * @param requestId the id of the pending surprise square
+     * @param color the opponent the triggering player chose (SPC-002)
+     * @return the updated choice, or empty if no opponent can move back (SPC-003)
+     * @throws IllegalStateException if the selected event is not "move an opponent back"
+     */
     public Optional<PendingOpponentMove> chooseSurpriseOpponent(long requestId, PlayerColor color) {
         requireSelectedOpponentEvent(requestId);
         return chooseOpponent(requestId, color, true);
     }
 
+    /**
+     * Moves the chosen opponent piece back, for the staged surprise screens (SPC-002).
+     *
+     * @param requestId the id of the pending surprise square
+     * @param piece one of the eligible pieces of the chosen opponent
+     * @return the backward move that was made
+     * @throws IllegalStateException if the selected event is not "move an opponent back"
+     */
     public MoveCandidate playSurpriseOpponentPiece(long requestId, Piece piece) {
         requireSelectedOpponentEvent(requestId);
         return playOpponentPiece(requestId, piece);
@@ -470,8 +582,13 @@ public final class Game {
         }
     }
 
+    /** @return the question waiting for an answer, or empty if none is */
     public Optional<Question> pendingQuestion() { return Optional.ofNullable(pendingQuestion); }
 
+    /**
+     * @return the Standard roll of an opponent-backward surprise that was cancelled because no
+     *         opponent could move (SPC-003), shown before Continue; empty otherwise
+     */
     public OptionalInt opponentCancellationRoll() {
         return pendingOpponentCancellation == null ? OptionalInt.empty()
                 : OptionalInt.of(pendingOpponentCancellation);
@@ -707,10 +824,14 @@ public final class Game {
      * Checks an answer to the pending question and resolves its square effect.
      * A correct answer moves the landing piece forward, while an incorrect answer
      * moves it backward. The number of squares moved is determined by the question
-     * difficulty.
+     * difficulty (QST-005), and the normal movement rules apply (FR-063), so a blocked piece may
+     * move less or not at all. The return value reports only whether the answer was right.
+     * <p>
+     * After this call the effect is resolved: a landing on another special square starts a new
+     * effect, otherwise the turn finishes.
      *
      * @param id the identifier of the pending square effect
-     * @param answerIndex the index of the selected answer
+     * @param answerIndex the index of the selected answer, zero-based (the screen's choice minus 1)
      * @return {@code true} if the selected answer is correct; {@code false} otherwise
      * @throws IllegalStateException if {@code id} does not identify the pending effect
      *                               or there is no pending question
@@ -894,6 +1015,7 @@ public final class Game {
         return board.piecesAt(finish).containsAll(player.pieces());
     }
 
+    /** @return true once all but one player have finished (CMP-003) */
     public boolean isFinished() {
         return turnManager.phase() == TurnPhase.GAME_OVER;
     }
@@ -913,6 +1035,7 @@ public final class Game {
         return difficulty;
     }
 
+    /** @return this game's board, for reading piece positions; change it only through Game */
     public Board board() {
         return board;
     }
@@ -927,6 +1050,7 @@ public final class Game {
         return routes;
     }
 
+    /** @return the turn state: active player, phase and roll; change it only through Game */
     public TurnManager turnManager() {
         return turnManager;
     }

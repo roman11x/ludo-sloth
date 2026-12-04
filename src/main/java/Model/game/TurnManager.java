@@ -176,6 +176,10 @@ public final class TurnManager {
         return phase != TurnPhase.GAME_OVER && ultraBoostTurn;
     }
 
+    /**
+     * @return all dice values of the roll waiting to be used for a move
+     * @throws IllegalStateException if the turn is not waiting for a move
+     */
     DiceRoll pendingDiceRoll() {
         requirePhase(TurnPhase.WAITING_FOR_MOVE);
         return lastDice;
@@ -318,14 +322,30 @@ public final class TurnManager {
         }
     }
 
-    /** SPC-005: a single non-stacking penalty, consumed at the next actual turn opportunity. */
+    /**
+     * SPC-005: a single non-stacking penalty, consumed at the next actual turn opportunity.
+     * If the player earned an extra turn with a six, the penalty uses up that extra turn instead
+     * (team decision 03/12, customer answer 57).
+     *
+     * @param player the active player, who landed on the surprise
+     * @throws IllegalStateException if this is not the active player or the turn is not
+     *         {@link TurnPhase#WAITING_FOR_EFFECT}
+     */
     void skipNextTurn(PlayerColor player) {
         requireActivePlayer(player);
         requirePhase(TurnPhase.WAITING_FOR_EFFECT);
         skipNextTurns.add(player);
     }
 
-    /** SPC-006: schedule an immediate special turn, ahead of ordinary six bonuses. */
+    /**
+     * SPC-006: schedule an immediate special turn, ahead of ordinary six bonuses.
+     * It is played when the current turn finishes, by the same player, with
+     * {@link UltraBoostStrategy}; it doesn't count toward or reset the run of sixes.
+     *
+     * @param player the active player, who landed on the surprise
+     * @throws IllegalStateException if this is not the active player or the turn is not
+     *         {@link TurnPhase#WAITING_FOR_EFFECT}
+     */
     void grantUltraBoostTurn(PlayerColor player) {
         requireActivePlayer(player);
         requirePhase(TurnPhase.WAITING_FOR_EFFECT);
@@ -346,7 +366,13 @@ public final class TurnManager {
         advancePlayer();
     }
 
-    /** Game has verified this participant's four pieces, possibly during an opponent's effect chain. */
+    /**
+     * Game has verified this participant's four pieces, possibly during an opponent's effect chain.
+     *
+     * @param player the color whose four pieces are on Finish
+     * @throws IllegalStateException if the turn is not {@link TurnPhase#WAITING_FOR_MOVE}
+     * @throws IllegalArgumentException if the color is not in this game
+     */
     void recordFinishedPlayer(PlayerColor player) {
         requirePhase(TurnPhase.WAITING_FOR_MOVE);
         if (players.stream().noneMatch(participant -> participant.color() == player)) {
@@ -356,13 +382,21 @@ public final class TurnManager {
         skipNextTurns.remove(player);
     }
 
-    /** Suspend the current roll while Game resolves a landing effect. */
+    /**
+     * Suspend the current roll while Game resolves a landing effect.
+     *
+     * @throws IllegalStateException if the turn is not {@link TurnPhase#WAITING_FOR_MOVE}
+     */
     void pauseForEffect() {
         requirePhase(TurnPhase.WAITING_FOR_MOVE);
         phase = TurnPhase.WAITING_FOR_EFFECT;
     }
 
-    /** Resume the same roll so Game can either request another effect or complete the turn. */
+    /**
+     * Resume the same roll so Game can either request another effect or complete the turn.
+     *
+     * @throws IllegalStateException if the turn is not {@link TurnPhase#WAITING_FOR_EFFECT}
+     */
     void resumeAfterEffect() {
         requirePhase(TurnPhase.WAITING_FOR_EFFECT);
         phase = TurnPhase.WAITING_FOR_MOVE;
