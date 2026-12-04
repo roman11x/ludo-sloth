@@ -12,12 +12,23 @@ public final class Player {
     private final PlayerColor color;
     private final List<Piece> pieces;
 
-    /** Reuses the setup validation rather than maintaining a second set of rules. */
+    /**
+     * Reuses the setup validation rather than maintaining a second set of rules.
+     *
+     * @param name the player's name; trimmed, not blank, no commas
+     * @param color the player's color
+     * @throws IllegalArgumentException if the name or color is invalid, as for {@link PlayerSetup}
+     */
     public Player(String name, PlayerColor color) {
         this(new PlayerSetup(name, color));
     }
 
-    /** Creates the four pieces; placing them in Castle is a separate setup step. */
+    /**
+     * Creates the four pieces; placing them in Castle is a separate setup step.
+     *
+     * @param setup the validated name and color
+     * @throws NullPointerException if {@code setup} is null
+     */
     public Player(PlayerSetup setup) {
         Objects.requireNonNull(setup, "setup");
         this.name = setup.name();
@@ -26,10 +37,12 @@ public final class Player {
                 new Piece(color, 3), new Piece(color, 4));
     }
 
+    /** @return the trimmed name entered at setup; never changes during the game (FR-006) */
     public String name() {
         return name;
     }
 
+    /** @return the player's color; never changes during the game (FR-006) */
     public PlayerColor color() {
         return color;
     }

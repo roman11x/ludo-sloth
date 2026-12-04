@@ -8,6 +8,9 @@ import java.util.Locale;
 
 /**
  * Validates setup input: no duplicate names or missing difficulty, unique colors.
+ * Covers FR-001 (2 to 4 players), FR-002 (unique colors) and FR-004 (names compared without
+ * case; {@link PlayerSetup} trims them and rejects blank ones). Returns messages for the setup
+ * screen instead of throwing, so the player sees every problem at once.
  */
 public class SetupValidator {
     /**
