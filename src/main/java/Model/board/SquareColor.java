@@ -13,6 +13,10 @@ public enum SquareColor {
     BLUE,
     NEUTRAL;
 
+    /**
+     * @param color a player color
+     * @return the square color with the same name
+     */
     public static SquareColor fromPlayerColor(PlayerColor color) {
         return switch (color) {
             case RED -> RED;
