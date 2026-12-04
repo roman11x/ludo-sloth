@@ -43,11 +43,7 @@ class SurpriseEffectsTest {
     private Fixture fixture(List<PlayerColor> colors, PlayerColor active, int roll, Map<Integer, SquareType> specials) {
         var routes = PlayerRouteFactory.createMedium();
         var path = routes.get(active).positions();
-        Board board = new BoardLayout() {
-            private final MediumLayout medium = new MediumLayout();
-            @Override protected void createCommonSquares(Square[][] s) { medium.createCommonSquares(s); }
-            @Override protected void createStartsAndArrows(Square[][] s) { medium.createStartsAndArrows(s); }
-            @Override protected void createHomesAndCastles(Square[][] s) { medium.createHomesAndCastles(s); }
+        Board board = new CopiedLayout(new MediumLayout()) {
             @Override protected void placeSpecialSquares(Square[][] s, Random random) {
                 specials.forEach((index, type) -> {
                     Position position = path.get(index);

@@ -22,11 +22,7 @@ class ChainedSquareEffectsTest {
     private Game game(int roll, Map<Integer, SquareType> specials) {
         var routes = PlayerRouteFactory.createEasy();
         var greenPath = routes.get(PlayerColor.GREEN).positions();
-        Board board = new BoardLayout() {
-            private final EasyLayout inner = new EasyLayout();
-            @Override protected void createCommonSquares(Square[][] squares) { inner.createCommonSquares(squares); }
-            @Override protected void createStartsAndArrows(Square[][] squares) { inner.createStartsAndArrows(squares); }
-            @Override protected void createHomesAndCastles(Square[][] squares) { inner.createHomesAndCastles(squares); }
+        Board board = new CopiedLayout(new EasyLayout()) {
             @Override protected void placeSpecialSquares(Square[][] squares, Random random) {
                 specials.forEach((index, type) -> {
                     Position position = greenPath.get(index);

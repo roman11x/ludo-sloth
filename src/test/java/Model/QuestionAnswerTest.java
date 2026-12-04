@@ -104,11 +104,7 @@ class QuestionAnswerTest {
     private Game game() {
         var routes = PlayerRouteFactory.createEasy();
         var greenPath = routes.get(PlayerColor.GREEN).positions();
-        Board board = new BoardLayout() {
-            private final EasyLayout inner = new EasyLayout();
-            @Override protected void createCommonSquares(Square[][] squares) { inner.createCommonSquares(squares); }
-            @Override protected void createStartsAndArrows(Square[][] squares) { inner.createStartsAndArrows(squares); }
-            @Override protected void createHomesAndCastles(Square[][] squares) { inner.createHomesAndCastles(squares); }
+        Board board = new CopiedLayout(new EasyLayout()) {
             @Override protected void placeSpecialSquares(Square[][] squares, Random random) {
                 Position position = greenPath.get(3);
                 defineSquare(squares, position.row(), position.column(), SquareType.QUESTION,

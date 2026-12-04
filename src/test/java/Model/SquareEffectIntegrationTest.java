@@ -56,11 +56,7 @@ class SquareEffectIntegrationTest {
         Fixture(int count, Map<Integer, SquareType> specials, int[] standardFaces, int... events) {
             var routes = PlayerRouteFactory.createMedium();
             var path = routes.get(PlayerColor.GREEN).positions();
-            Board board = new BoardLayout() {
-                final MediumLayout base = new MediumLayout();
-                @Override protected void createCommonSquares(Square[][] s) { base.createCommonSquares(s); }
-                @Override protected void createStartsAndArrows(Square[][] s) { base.createStartsAndArrows(s); }
-                @Override protected void createHomesAndCastles(Square[][] s) { base.createHomesAndCastles(s); }
+            Board board = new CopiedLayout(new MediumLayout()) {
                 @Override protected void placeSpecialSquares(Square[][] s, Random random) {
                     specials.forEach((index, type) -> {
                         Position p = path.get(index);

@@ -44,10 +44,7 @@ class GameTurnSurpriseTest {
                             int[] standardFaces, int... ultraFaces) {
         var routes = difficulty == Difficulty.MEDIUM ? PlayerRouteFactory.createMedium() : PlayerRouteFactory.createEasy();
         BoardLayout base = difficulty == Difficulty.MEDIUM ? new MediumLayout() : new EasyLayout();
-        Board board = new BoardLayout() {
-            @Override protected void createCommonSquares(Square[][] s) { base.createCommonSquares(s); }
-            @Override protected void createStartsAndArrows(Square[][] s) { base.createStartsAndArrows(s); }
-            @Override protected void createHomesAndCastles(Square[][] s) { base.createHomesAndCastles(s); }
+        Board board = new CopiedLayout(base) {
             @Override protected void placeSpecialSquares(Square[][] s, Random random) {
                 specials.forEach((index, type) -> {
                     Position p = routes.get(PlayerColor.GREEN).positions().get(index);

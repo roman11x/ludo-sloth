@@ -40,11 +40,7 @@ class OpponentBackwardSurpriseTest {
     private Fixture fixture(List<PlayerColor> colors, Map<Position, SquareType> specials, int... rolls) {
         var routes = PlayerRouteFactory.createMedium();
         Position surprise = routes.get(PlayerColor.GREEN).positions().get(6);
-        Board board = new BoardLayout() {
-            private final MediumLayout medium = new MediumLayout();
-            @Override protected void createCommonSquares(Square[][] s) { medium.createCommonSquares(s); }
-            @Override protected void createStartsAndArrows(Square[][] s) { medium.createStartsAndArrows(s); }
-            @Override protected void createHomesAndCastles(Square[][] s) { medium.createHomesAndCastles(s); }
+        Board board = new CopiedLayout(new MediumLayout()) {
             @Override protected void placeSpecialSquares(Square[][] s, Random random) {
                 defineSquare(s, surprise.row(), surprise.column(), SquareType.SURPRISE,
                         SquareColor.NEUTRAL, SquareStatus.ACTIVE);
