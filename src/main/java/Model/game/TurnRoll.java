@@ -30,14 +30,17 @@ public record TurnRoll(DiceRoll dice, boolean cancelled, boolean ultraBoost) {
     }
 
     /**
-     * Creates a turn-roll result and validates the cancellation invariant.
+     * Creates a turn-roll result and validates the cancellation and UltraBoost rules.
      *
-     * @param dice      the dice-roll outcome produced for the turn
-     * @param cancelled {@code true} when the outcome is a cancelled third
-     *                  consecutive Standard die roll of six; {@code false} otherwise
+     * @param dice       the dice-roll outcome produced for the turn
+     * @param cancelled  {@code true} when the outcome is a cancelled third
+     *                   consecutive Standard die roll of six; {@code false} otherwise
+     * @param ultraBoost whether this is a special UltraBoost turn (SPC-006)
      * @throws NullPointerException     if {@code dice} is {@code null}
-     * @throws IllegalArgumentException if {@code cancelled} is {@code true} and
-     *                                  the Standard die's value is not six
+     * @throws IllegalArgumentException if {@code cancelled} is {@code true} and the Standard
+     *                                  die's value is not six or this is an UltraBoost turn; or
+     *                                  if this is an UltraBoost turn whose dice have no special
+     *                                  value or whose distance is not standard x (special - 1)
      */
     public TurnRoll {
         Objects.requireNonNull(dice, "dice");

@@ -18,7 +18,8 @@ import java.util.Random;
  *
  * <p>Board only records where pieces are. It does not check turns, captures, blocks or whether a
  * move is legal: {@code MoveRules} and {@code Game} decide that before calling
- * {@link #placePiece}, {@link #movePiece} or {@link #removePiece}. The one rule Board enforces
+ * {@link #placePiece} or {@link #movePiece}. A captured piece stays on the board: Game moves it to
+ * a free Castle square with {@link #movePiece}. The one rule Board enforces
  * itself is that at most four pieces of one color share a square (FR-050).
  *
  * <p>Boards are built by a {@link BoardLayout}; use {@link #createEasy()} or
@@ -149,7 +150,7 @@ public final class Board {
 
     /**
      * Whether any piece is on the board. {@code Game} requires a board without pieces when a game
-     * starts, because all pieces begin in their Castle (BRD-011).
+     * starts, because it places every piece on its Castle squares itself (BRD-011).
      *
      * @return true if at least one square is occupied
      */
@@ -191,7 +192,7 @@ public final class Board {
 
     /**
      * Removes a piece from the stated square; rejects incorrect source locations.
-     * Used when a piece leaves the board, for example when it is captured and returns to Castle.
+     * The game itself never removes pieces (captures use {@link #movePiece}).
      *
      * @param piece the piece to remove
      * @param position the square it is on

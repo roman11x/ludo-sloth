@@ -70,9 +70,12 @@ import java.util.function.Consumer;
  *       ranked last (CMP-003).</li>
  * </ol>
  *
- * <p>Every accepted change is announced to the {@link GameListener}s (Observer pattern) after the
- * board and turn state are updated. If a listener calls back into Game while it is being
- * notified, the new announcements are queued and delivered after the current ones.
+ * <p>The events in {@link GameListener} (rolls, moves, captures, landing effects, finished
+ * players, turn changes, game over) are announced to the listeners (Observer pattern) after the
+ * board and turn state are updated. Not every call produces an event: for example,
+ * {@link #prepareSurpriseEffect} only returns the selected event, so the caller reads it from the
+ * return value. If a listener calls back into Game while it is being notified, the new
+ * announcements are queued and delivered after the current ones.
  *
  * <h2>Which constructor to use</h2>
  * The app uses {@link #Game(List, Difficulty, QuestionBank)}: a Medium game needs a question bank,

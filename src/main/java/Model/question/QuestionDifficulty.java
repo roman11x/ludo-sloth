@@ -3,28 +3,30 @@ package Model.question;
 /**
  * Difficulty of a question, independent of the game difficulty and square color.
  * Each difficulty has an associated number of steps: easy questions have one,
- * medium questions have two, and hard questions have three (QST-005). A correct answer moves
- * that many squares forward, a wrong one that many back.
+ * medium questions have two, and hard questions have three (QST-005). A correct answer asks for
+ * that many squares forward, a wrong one that many back; the movement rules can shorten or
+ * prevent the move (see {@code Game.answerQuestion}).
  */
 public enum QuestionDifficulty {
-    /** Moves 1 square. */
+    /** Asks for a move of 1 square. */
     EASY(1),
-    /** Moves 2 squares. */
+    /** Asks for a move of 2 squares. */
     MEDIUM(2),
-    /** Moves 3 squares. */
+    /** Asks for a move of 3 squares. */
     HARD(3);
 
     private final int steps;
 
-    /** @param steps squares moved for an answer of this difficulty */
+    /** @param steps squares requested for an answer of this difficulty */
     QuestionDifficulty(int steps) {
         this.steps = steps;
     }
 
     /**
-     * Returns the number of squares moved for this question difficulty.
+     * Returns the distance an answer of this difficulty asks for; the actual move can be
+     * shorter if a block is in the way.
      *
-     * @return the number of squares moved
+     * @return the requested number of squares
      */
     public int steps() {
         return steps;

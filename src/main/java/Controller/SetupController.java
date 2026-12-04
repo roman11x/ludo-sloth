@@ -137,13 +137,17 @@ public class SetupController {
     }
 
     /**
-     * Parses the form values and collects every setup error (FR-001, FR-002, FR-004, FR-005).
+     * Parses the form values and validates them in two stages (FR-001, FR-002, FR-004, FR-005).
+     * First each row is checked on its own (name, colour). Only if every row is valid does the
+     * second stage run the checks across players ({@code SetupValidator}: player count, unique
+     * names and colours, difficulty). So a blank name and a missing difficulty show only the name
+     * error at first. Lists of different lengths are rejected before either stage.
      *
      * @param names the names typed in, one per player
      * @param colours the colours chosen, in the same order as {@code names}
      * @param difficulty the chosen difficulty, or null if none is chosen
-     * @return the parsed name and colour of each player and the error messages; the players are
-     *         usable only if there are no errors
+     * @return the error messages, and the parsed name and colour of each player; the player list
+     *         is empty whenever there is an error
      */
     static Validation parseAndValidateSetup(List<String> names, List<String> colours, Difficulty difficulty) {
         Objects.requireNonNull(names, "names");
