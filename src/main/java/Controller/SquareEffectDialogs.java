@@ -56,12 +56,17 @@ final class SquareEffectDialogs implements SquareEffectController.Screen {
 
     @Override public void question(Player player, Question value, IntConsumer onAnswer) {
         question.setOnAnswerChosen(onAnswer);
-        question.show(owner, player.name(), value.difficulty().name(), value.text(), value.answers());
+        question.show(owner, player.name(), levelWord(value), value.text(), value.answers());
     }
 
     @Override public void feedback(boolean correct, int correctNumber, String nextStep, Runnable onContinue) {
         question.setOnContinue(onContinue);
         question.showFeedback(correct, correctNumber, nextStep);
+    }
+
+    /** The question's level as the board names it: "Easy", "Medium" or "Hard". */
+    static String levelWord(Question question) {
+        return BoardSquares.levelWord(question.difficulty());
     }
 
     @Override public void close() {
