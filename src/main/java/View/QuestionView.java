@@ -66,6 +66,7 @@ public class QuestionView {
     private int chosen; // 1–4 once an answer is picked, 0 before
     private boolean feedbackShown;
 
+    /** Builds the question dialog; it opens when a question is shown. */
     public QuestionView() {
         playerLine.getStyleClass().add("question-player");
         playerLine.setWrapText(true);

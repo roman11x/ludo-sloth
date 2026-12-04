@@ -314,6 +314,11 @@ public class LudoApp extends Application {
         board.showMessage("Medium board preview: the board as the Model builds it.");
     }
 
+    /**
+     * Starts JavaFX, which then calls {@code start}. The JAR starts through {@link Main} instead.
+     *
+     * @param args command-line arguments; a developer-preview screen name opens that screen
+     */
     public static void main(String[] args) {
         // Launch the JavaFX runtime, which calls start()
         launch(args);

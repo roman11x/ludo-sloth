@@ -60,6 +60,7 @@ public class SetupView {
     private static final Insets BOTTOM_MARGIN = new Insets(20, 0, 0, 0);
     private static final Insets BOTTOM_MARGIN_WITH_MESSAGES = new Insets(6, 0, 0, 0);
 
+    /** Builds the Game Setup screen. */
     public SetupView() {
         // Screen title, centred like the Main Menu title
         title.getStyleClass().add("ludo-screen-title");

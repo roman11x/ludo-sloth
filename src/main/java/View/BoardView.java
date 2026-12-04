@@ -135,6 +135,7 @@ public class BoardView {
     private BiConsumer<String, Integer> onPieceChosen;
     private double boardSize;
 
+    /** Builds the game screen: turn line, board, dice panel and message line. Empty until {@code showBoard}. */
     public BoardView() {
         // Whose turn it is on the left, elapsed time on the right
         turnLine.getStyleClass().add("ludo-turn-line");
@@ -219,6 +220,9 @@ public class BoardView {
         return diceView;
     }
 
+    /**
+     * @param action runs when Main Menu is clicked; null disables the button
+     */
     public void setOnMainMenu(Runnable action) {
         mainMenuButton.setOnAction(action == null ? null : event -> action.run());
         mainMenuButton.setDisable(action == null);
@@ -229,6 +233,11 @@ public class BoardView {
         mainMenuButton.setDisable(!enabled || mainMenuButton.getOnAction() == null);
     }
 
+    /**
+     * Asks whether to leave a game that is still running; it will not be saved (CMP-005).
+     *
+     * @return true if the player chose to leave
+     */
     public boolean confirmLeaveGame() {
         ButtonType leave = new ButtonType("Leave game", ButtonBar.ButtonData.OK_DONE);
         ButtonType keep = new ButtonType("Keep playing", ButtonBar.ButtonData.CANCEL_CLOSE);

@@ -43,6 +43,7 @@ public class HistoryView {
     private final TableView<GameRow> table = new TableView<>();
     private final Button backButton;
 
+    /** Builds the Game History screen with an empty table. */
     public HistoryView() {
         Label title = new Label("Game History");
         title.getStyleClass().add("ludo-screen-title");

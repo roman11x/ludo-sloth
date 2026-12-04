@@ -37,10 +37,12 @@ public class ResultsView {
     private final HBox saveStatus = new HBox(10);
     private final Button retryButton = new Button("Retry saving");
 
+    /** The player's answer when leaving with unsaved results (HIST-015). */
     public enum LeaveChoice { RETRY, STAY, LEAVE }
     private final Button menuButton;
     private final Button newGameButton;
 
+    /** Builds the Game Over screen; {@code showResults} fills it in. */
     public ResultsView() {
         // Title and winner line (filled in by showResults)
         Label title = text("Game Over", "ludo-screen-title");
@@ -112,6 +114,7 @@ public class ResultsView {
         newGameButton.setOnAction(action == null ? null : event -> action.run());
     }
 
+    /** @param action runs when Retry saving is clicked (UI-029); null removes it */
     public void setOnRetry(Runnable action) {
         retryButton.setOnAction(action == null ? null : event -> action.run());
     }
