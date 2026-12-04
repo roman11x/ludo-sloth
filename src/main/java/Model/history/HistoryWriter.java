@@ -11,6 +11,9 @@ import java.util.Objects;
 
 /**
  * Appends a completed game to the history CSV.
+ * Existing lines are never changed or removed (DATA-001); a new record gets the highest existing
+ * ID plus one (HIST-007) and is written in the template's field order and formats
+ * (SI-001 to SI-005).
  */
 public class HistoryWriter {
     //history csv template header
@@ -30,6 +33,12 @@ public class HistoryWriter {
         this.path = path;
     }
 
+    /**
+     * Creates the file, and any missing folders above it, containing only the template header
+     * (HIST-003). Does nothing if the file already exists.
+     *
+     * @throws IOException if the folder or file cannot be created
+     */
     public void createFileIfNotExists() throws IOException {
         if (!Files.exists(path)) {
             // Create the parent directory and any missing directories above it.

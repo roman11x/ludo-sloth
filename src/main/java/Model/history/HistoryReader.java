@@ -24,6 +24,8 @@ import java.util.regex.Pattern;
 
 /**
  * Reads the history CSV into GameRecord objects.
+ * Creates a missing file with the template header only (HIST-003) and reports a file that doesn't
+ * match the template as {@link CorruptHistoryException} without changing it (HIST-004).
  */
 public class HistoryReader {
 
@@ -53,6 +55,7 @@ public class HistoryReader {
 
     /**
      * @param path a path that includes a parent directory.
+     * @throws NullPointerException if {@code path} is null
      */
     public HistoryReader(Path path) {
         this.path = Objects.requireNonNull(path, "path");

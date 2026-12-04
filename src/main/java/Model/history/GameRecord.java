@@ -7,7 +7,14 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * One row of the game-history CSV.
+ * One row of the game-history CSV (SI-001 to SI-005).
+ *
+ * @param gameID positive ID, or {@link #UNASSIGNED_ID} for a record not saved yet;
+ *               {@link HistoryWriter} assigns the real ID when it saves
+ * @param difficulty the game's difficulty
+ * @param startTime when the game started
+ * @param rankedNames player names in finishing order, first place first; 2 to 4 names
+ * @param duration how long the game lasted
  */
 public record GameRecord(int gameID,
                          Difficulty difficulty,
