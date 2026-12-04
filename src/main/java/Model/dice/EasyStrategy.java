@@ -6,8 +6,8 @@ import java.util.Objects;
  * Dice rolling strategy for easy mode.
  *
  * Produces roll results using only a standard six-sided die. The returned result
- * contains a standard die value, no special die value, and a distance determined
- * by a separate standard die roll.
+ * contains a standard die value, no special die value, and a distance equal to that
+ * same standard value (FR-013).
  */
 public class EasyStrategy implements DiceStrategy {
     private final Die die;
@@ -32,10 +32,10 @@ public class EasyStrategy implements DiceStrategy {
     }
 
     /**
-     * Rolls the easy-mode dice result using the standard die for both the standard roll
+     * Rolls the standard die once and uses that value for both the standard roll
      * and the distance, with no special die value.
      *
-     * @return a dice roll containing a standard die value, no special die value, and a distance from a separate standard die roll
+     * @return a dice roll whose distance equals its standard value, with no special die value
      */
     @Override
     public DiceRoll rollDice() {

@@ -2,6 +2,9 @@ package Model.dice;
 
 /**
  * Represents the result of a dice roll, including a standard die value, an optional special die value, and an associated distance.
+ * The distance is the number of squares to move; each {@link DiceStrategy} computes it (FR-015).
+ * The standard value alone decides Castle exits, moves on the Home Path and the sixes rule,
+ * so it is kept separately.
  * The standard die value must be between {@code 1} and {@code 6}. The special die value must be {@code 0} when no special die is present, or between {@code 1} and {@code 6} when
  *  present. The distance must not be negative.
  *

@@ -6,7 +6,9 @@ import java.util.Objects;
  * Medium difficulty dice strategy that combines a standard die with a boost die.
  *
  * The strategy rolls both dice and calculates distance as the standard roll
- * multiplied by one less than the boost roll. With the default dice, the standard
+ * multiplied by one less than the boost roll (FR-013, FR-015). A Boost of 1 therefore gives
+ * distance 0, while the standard value can still let a piece leave its Castle on a 6.
+ * With the default dice, the standard
  * roll is expected to be in the range {@code 1} to {@code 6}, the boost roll is
  * expected to be in the range {@code 1} to {@code 3}, and the resulting distance
  * is non-negative.
