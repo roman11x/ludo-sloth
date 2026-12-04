@@ -12,6 +12,16 @@ import java.util.List;
  * Supplies Ludo's questions and admin password from an encrypted file on the player's device.
  * The game ships with a factory bank at {@code /questions.enc}, which is copied to the player's
  * device when the local bank is missing or when its contents fail decryption or validation.
+ * <p>
+ * The file is never readable on disk (SEC-002): it is decrypted only into memory, once, in the
+ * constructor. Restoring the factory bank follows SEC-003; {@link #wasRestored()} tells the caller
+ * whether the player must be told about it. The factory bank holds 10 questions per difficulty
+ * (DATA-004), and a bank missing any difficulty is treated as broken
+ * (part of DATA-003).
+ * <p>
+ * Decrypted text format: line 1 is the administrator password, then one question per line with
+ * seven tab-separated fields: text, answers 1 to 4, the zero-based correct index, and the
+ * difficulty name (for example {@code EASY}).
  */
 public class EncryptedQuestionBank implements QuestionBank {
     private static final String DELIMITER = "\t";

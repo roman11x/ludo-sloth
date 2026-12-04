@@ -12,7 +12,10 @@ import java.util.*;
  * selected without changing the complete collection supplied by the bank. A
  * question is selected at most once per difficulty-specific cycle; after every
  * question of a difficulty has been selected, the working list is replenished
- * from the master list for the next cycle.
+ * from the master list for the next cycle (QST-001, QST-002). Because a new cycle starts from the
+ * full list, the last question of one cycle can come up again first in the next.
+ * <p>
+ * {@code Game} creates one picker per game, so every game starts with all questions available.
  *
  * @see QuestionBank
  * @see Question

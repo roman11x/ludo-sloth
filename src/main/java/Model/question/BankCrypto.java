@@ -15,7 +15,11 @@ import java.util.Base64;
  * <p>
  * The stored bytes contain a 12-byte nonce, the ciphertext, and a 16-byte
  * authentication tag, in that order. Decryption verifies the tag before
- * returning the original bytes.
+ * returning the original bytes, so a changed or damaged file is rejected instead of being read
+ * as wrong data (SEC-002).
+ * <p>
+ * The key is built into the application. This keeps the questions unreadable on disk, but it
+ * does not stop someone who decompiles the JAR (an accepted limit, SRS 2.5).
  */
 public final class BankCrypto {
     private static final String ENCRYPTION_ALGORITHM = "AES";

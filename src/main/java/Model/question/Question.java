@@ -3,6 +3,16 @@ package Model.question;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * One multiple-choice question: its text, exactly four distinct answers, the index of the correct
+ * one and its difficulty (DATA-002).
+ *
+ * @param text the question text, not blank
+ * @param answers the four answer choices, in display order
+ * @param correctIndex index of the correct answer in {@code answers}, 0 to 3 (zero-based, so the
+ *                     screen's choice "1" is index 0)
+ * @param difficulty how far a right or wrong answer moves the piece
+ */
 public record Question(String text,
                        List<String> answers,
                        int correctIndex,
