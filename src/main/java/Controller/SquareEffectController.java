@@ -184,8 +184,7 @@ public final class SquareEffectController implements GameListener {
             if (number < 1 || number > question.answers().size()) return;
             once(token, () -> {
                 boolean correct = game.checkQuestionAnswer(id, number - 1);
-                int steps = question.difficulty().steps();
-                String next = "Move " + (correct ? "forward " : "backward ") + steps + " squares, subject to movement rules.";
+                String next = nextStep(correct, question.difficulty().steps());
                 screen.feedback(correct, question.correctIndex() + 1, next, once(revision, () -> {
                     screen.close();
                     game.answerQuestion(id, number - 1);
@@ -204,6 +203,12 @@ public final class SquareEffectController implements GameListener {
         lock.run();
         screen.close();
         return revision;
+    }
+
+    /** The line after a question's feedback, e.g. "Move forward 1 square" or "Move backward 2 squares". */
+    static String nextStep(boolean correct, int steps) {
+        return "Move " + (correct ? "forward " : "backward ") + steps + (steps == 1 ? " square" : " squares")
+                + ", subject to movement rules.";
     }
 
     /** A callback belongs to one screen revision, not merely the whole landing request. */
