@@ -1,6 +1,16 @@
 package Controller;
 
-import Model.*;
+import Model.board.SquareType;
+import Model.game.Game;
+import Model.game.GameListener;
+import Model.game.MoveCandidate;
+import Model.game.PendingOpponentMove;
+import Model.game.PendingSquareEffect;
+import Model.game.PendingSurpriseEffect;
+import Model.game.SurpriseEvent;
+import Model.player.Piece;
+import Model.player.Player;
+import Model.question.Question;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.IntConsumer;

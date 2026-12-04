@@ -9,10 +9,10 @@ import java.util.Random;
 import java.util.function.Consumer;
 
 import Model.Difficulty;
-import Model.Game;
-import Model.GameRecord;
-import Model.MoveCandidate;
-import Model.Player;
+import Model.game.Game;
+import Model.game.MoveCandidate;
+import Model.history.GameRecord;
+import Model.player.Player;
 import View.ResultsView;
 import javafx.scene.Parent;
 

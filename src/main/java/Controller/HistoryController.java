@@ -7,8 +7,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-import Model.GameRecord;
-import Model.HistoryReader;
+import Model.history.GameRecord;
+import Model.history.HistoryReader;
 import View.HistoryView;
 import javafx.scene.Parent;
 

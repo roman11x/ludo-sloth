@@ -3,8 +3,8 @@ package Controller;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
-import Model.GameRecord;
-import Model.HistoryWriter;
+import Model.history.GameRecord;
+import Model.history.HistoryWriter;
 
 /** One game's pending save; retry file failures, but never repeat a successful save. */
 final class ResultSave {

@@ -1,6 +1,9 @@
 package Controller;
 
-import Model.*;
+import Model.game.PendingOpponentMove;
+import Model.game.PendingSurpriseEffect;
+import Model.player.Player;
+import Model.question.Question;
 import View.QuestionView;
 import View.SurpriseView;
 import javafx.scene.Parent;

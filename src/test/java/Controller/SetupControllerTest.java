@@ -1,11 +1,11 @@
 package Controller;
 
 import Model.Difficulty;
-import Model.Game;
-import Model.PlayerColor;
-import Model.PlayerSetup;
-import Model.QuestionBank;
-import Model.StubQuestionBank;
+import Model.game.Game;
+import Model.player.PlayerColor;
+import Model.player.PlayerSetup;
+import Model.question.QuestionBank;
+import Model.question.StubQuestionBank;
 import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;

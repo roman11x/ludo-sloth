@@ -1,11 +1,11 @@
 package Controller;
 
-import Model.Board;
-import Model.PlayerRouteFactory;
-import Model.Position;
-import Model.QuestionDifficulty;
-import Model.SquareColor;
-import Model.SquareType;
+import Model.board.Board;
+import Model.board.PlayerRouteFactory;
+import Model.board.Position;
+import Model.board.SquareColor;
+import Model.board.SquareType;
+import Model.question.QuestionDifficulty;
 import View.BoardView.BoardSquare;
 import org.junit.jupiter.api.Test;
 import java.util.List;

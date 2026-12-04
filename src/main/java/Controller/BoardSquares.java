@@ -6,15 +6,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
-import Model.Board;
-import Model.PlayerColor;
-import Model.PlayerRoute;
-import Model.PlayerRouteFactory;
-import Model.Position;
-import Model.QuestionDifficulty;
-import Model.Square;
-import Model.SquareColor;
-import Model.SquareType;
+import Model.board.Board;
+import Model.board.PlayerRoute;
+import Model.board.PlayerRouteFactory;
+import Model.board.Position;
+import Model.board.Square;
+import Model.board.SquareColor;
+import Model.board.SquareType;
+import Model.player.PlayerColor;
+import Model.question.QuestionDifficulty;
 import View.BoardView;
 
 /**

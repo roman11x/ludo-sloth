@@ -3,7 +3,7 @@ package Controller;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-import Model.QuestionBank;
+import Model.question.QuestionBank;
 import View.MainMenuView;
 import javafx.scene.Parent;
 

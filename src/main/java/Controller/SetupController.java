@@ -7,12 +7,12 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 import Model.Difficulty;
-import Model.Game;
-import Model.Player;
-import Model.PlayerColor;
-import Model.PlayerSetup;
-import Model.QuestionBank;
-import Model.SetupValidator;
+import Model.game.Game;
+import Model.player.Player;
+import Model.player.PlayerColor;
+import Model.player.PlayerSetup;
+import Model.player.SetupValidator;
+import Model.question.QuestionBank;
 import View.BoardView;
 import View.SetupView;
 import javafx.scene.Parent;
