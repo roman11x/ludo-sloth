@@ -2,6 +2,8 @@ package Controller;
 
 import Model.question.EncryptedQuestionBank;
 import Model.question.QuestionBank;
+import Model.question.admin.InMemoryBankAdmin;
+import Model.question.admin.QuestionBankAdmin;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -13,19 +15,25 @@ import java.nio.file.Path;
  * A file that is missing or damaged is handled by {@link EncryptedQuestionBank} itself (restored
  * from the factory copy). Only a disk failure, such as a path that cannot be read or created,
  * makes loading fail; the game cannot run without its questions, so the application then closes.
+ * <p>
+ * A successful load seeds one shared in-memory admin bank with the loaded questions and
+ * password. The admin bank holds changes for the application session.
  */
 public class BankController {
     private EncryptedQuestionBank bank;
     private boolean loadingFailed = false;
+    private QuestionBankAdmin adminBank;
 
     /**
-     * Loads the bank from {@code bankPath}; never throws for a disk failure, which is recorded instead.
+     * Loads the question bank from {@code bankPath} and initializes the admin bank on success.
+     * Records disk failures for {@link #loadingFailed()}.
      *
-     * @param bankPath the player's bank file, normally {@link BankFile#bankPath()}; tests pass a temporary folder
+     * @param bankPath the path to the player's bank file, normally returned by {@link BankFile#bankPath()}
      */
     public BankController(Path bankPath) {
         try {
             this.bank = new EncryptedQuestionBank(bankPath);
+            this.adminBank = new InMemoryBankAdmin(bank.allQuestions(), bank.adminPassword());
         } catch (IOException e) {
             loadingFailed = true;
         }
@@ -54,11 +62,20 @@ public class BankController {
     }
 
     /**
-     * Returns the loaded bank to other controllers; package-private so the View cannot reach the Model.
+     * Returns the question bank loaded at startup to other controllers for gameplay.
      *
      * @return the loaded question bank, or {@code null} if {@link #loadingFailed()} is {@code true}
      */
     QuestionBank getBank() {
         return bank;
+    }
+
+    /**
+     * Returns the shared in-memory admin bank to other controllers.
+     *
+     * @return the session's admin bank, or {@code null} if {@link #loadingFailed()} is {@code true}
+     */
+    QuestionBankAdmin getAdminBank() {
+        return adminBank;
     }
 }
