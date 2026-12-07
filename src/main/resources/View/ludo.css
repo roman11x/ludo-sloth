@@ -765,7 +765,31 @@
     -fx-text-alignment: center;
 }
 
-/* ---------- Error messages (Setup validation, History file error) ---------- */
+/* ---------- Question Administration list (shares the history table look) ---------- */
+
+.question-list-counts {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1a1a1a;
+}
+
+/* Rows grow with wrapped text, so text starts at the top with room above and below. */
+.question-table .table-cell {
+    -fx-padding: 6 8 6 8;
+    -fx-alignment: top-left;
+}
+
+.question-table-text {
+    -fx-font-size: 14px;
+    -fx-fill: #1a1a1a;
+}
+
+/* The selected row is dark while the table has focus and light grey otherwise. */
+.question-table:focused .table-row-cell:filled:selected .question-table-text {
+    -fx-fill: white;
+}
+
+/* ---------- Error messages (Setup validation, History file error, admin login) ---------- */
 
 /* Layers: focus ring, white gap, dark frame, white inside. The ring shows when focus moves here. */
 .setup-messages {

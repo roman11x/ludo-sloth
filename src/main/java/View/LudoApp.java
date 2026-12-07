@@ -82,7 +82,8 @@ public class LudoApp extends Application {
     /**
      * Development only: --dev-setup, --dev-setup-errors, --dev-board, --dev-medium-board, --dev-dice,
      * --dev-question, --dev-surprise, --dev-results,
-     * --dev-results-save-error, --dev-history, --dev-history-empty or --dev-history-error
+     * --dev-results-save-error, --dev-history, --dev-history-empty, --dev-history-error,
+     * --dev-admin-login or --dev-admin-list (the question list without the login)
      * opens that screen directly instead of the Main Menu.
      * Returns {@code false} for a normal launch.
      */
@@ -150,6 +151,11 @@ public class LudoApp extends Application {
             showScreen.accept(devDicePreview());
         } else if (launchArgs.contains("--dev-setup")) {
             showScreen.accept(new SetupView().getRoot());
+        } else if (launchArgs.contains("--dev-admin-login")) {
+            mainMenu.openAdministration();
+        } else if (launchArgs.contains("--dev-admin-list")) {
+            // The real session question bank, without the login
+            mainMenu.openQuestionListWithoutLogin();
         } else {
             return false;
         }

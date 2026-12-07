@@ -15,6 +15,7 @@ public class MainMenuView {
     private final StackPane root;
     private final Button startButton;
     private final Button historyButton;
+    private final Button adminButton;
 
     /** Builds the Main Menu screen. */
     public MainMenuView() {
@@ -31,7 +32,9 @@ public class MainMenuView {
         startButton.getStyleClass().addAll("ludo-button", "ludo-button-primary");
         historyButton = new Button("Game History");
         historyButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary");
-        VBox buttons = new VBox(24, startButton, historyButton);
+        adminButton = new Button("Question Administration");
+        adminButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary");
+        VBox buttons = new VBox(24, startButton, historyButton, adminButton);
         buttons.setAlignment(Pos.CENTER);
 
         // Title above the buttons, kept in the centre of the window at any size
@@ -60,5 +63,12 @@ public class MainMenuView {
      */
     public void setOnGameHistory(Runnable action) {
         historyButton.setOnAction(action == null ? null : event -> action.run());
+    }
+
+    /**
+     * Sets what happens when "Question Administration" is pressed. {@code null} means nothing happens.
+     */
+    public void setOnQuestionAdministration(Runnable action) {
+        adminButton.setOnAction(action == null ? null : event -> action.run());
     }
 }
