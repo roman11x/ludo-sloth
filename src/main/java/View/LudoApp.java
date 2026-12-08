@@ -1,6 +1,7 @@
 package View;
 
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
@@ -82,7 +83,8 @@ public class LudoApp extends Application {
     /**
      * Development only: --dev-setup, --dev-setup-errors, --dev-board, --dev-medium-board, --dev-dice,
      * --dev-question, --dev-surprise, --dev-results,
-     * --dev-results-save-error, --dev-history, --dev-history-empty or --dev-history-error
+     * --dev-results-save-error, --dev-history, --dev-history-empty, --dev-history-error,
+     * --dev-admin-login or --dev-admin-list (the question list with made-up questions)
      * opens that screen directly instead of the Main Menu.
      * Returns {@code false} for a normal launch.
      */
@@ -150,6 +152,11 @@ public class LudoApp extends Application {
             showScreen.accept(devDicePreview());
         } else if (launchArgs.contains("--dev-setup")) {
             showScreen.accept(new SetupView().getRoot());
+        } else if (launchArgs.contains("--dev-admin-login")) {
+            mainMenu.openAdministration();
+        } else if (launchArgs.contains("--dev-admin-list")) {
+            // Made-up questions only; the real bank is reachable only through the login
+            showScreen.accept(devQuestionListPreview(mainMenu::show));
         } else {
             return false;
         }
@@ -206,6 +213,32 @@ public class LudoApp extends Application {
         };
         dice.setRollEnabled(false);
         showNext[0].run();
+    }
+
+    /**
+     * Development only: the question list with made-up questions, one of them long enough to wrap.
+     * Nothing is read from the question bank. Back to Main Menu works.
+     */
+    private static Parent devQuestionListPreview(Runnable onBack) {
+        List<String> texts = List.of(
+                "Preview question: which colour is the sky on a clear day?",
+                "Preview question: how many sides does a square have?",
+                "Preview question: this long made-up question checks that the text wraps inside its "
+                        + "column instead of being cut off. It goes on for a while, describing nothing in "
+                        + "particular, so that the row has to grow to two or three lines at the default "
+                        + "window size and stays readable when the window is made narrower.",
+                "Preview question: which planet is closest to the Sun?",
+                "Preview question: what is 7 times 8?");
+        List<String> difficulties = List.of("Easy", "Easy", "Hard", "Medium", "Medium");
+        List<String> correctAnswers = List.of("2. Blue", "4. Four",
+                "1. A made-up answer that is also long enough to wrap onto a second line in its column",
+                "3. Mercury", "1. 56");
+        QuestionListView list = new QuestionListView();
+        list.showQuestions(texts, difficulties, correctAnswers);
+        list.showCounts(texts.size(), Collections.frequency(difficulties, "Easy"),
+                Collections.frequency(difficulties, "Medium"), Collections.frequency(difficulties, "Hard"));
+        list.setOnBack(onBack);
+        return list.getRoot();
     }
 
     /**

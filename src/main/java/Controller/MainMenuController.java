@@ -14,17 +14,21 @@ public class MainMenuController {
 
     private final Consumer<Parent> showScreen;
     private final MainMenuView view = new MainMenuView();
+    private final BankController bankController;
     private final QuestionBank bank;
 
     /**
      * @param showScreen puts a screen's root node into the application window
      * @param bankController the startup bank loading; its question bank is passed on to Game Setup
+     *                       and its admin bank to Question Administration
      */
     public MainMenuController(Consumer<Parent> showScreen, BankController bankController) {
         this.showScreen = Objects.requireNonNull(showScreen, "showScreen");
-        this.bank = Objects.requireNonNull(bankController, "bankController").getBank();
+        this.bankController = Objects.requireNonNull(bankController, "bankController");
+        this.bank = bankController.getBank();
         view.setOnStartNewGame(this::openSetup);
         view.setOnGameHistory(this::openHistory);
+        view.setOnQuestionAdministration(this::openAdministration);
     }
 
     /**
@@ -39,6 +43,13 @@ public class MainMenuController {
      */
     public void openSetup() {
         new SetupController(showScreen, this::show, bank).show();
+    }
+
+    /**
+     * Opens the administrator login for a new administration session (ADM-001, ADM-003).
+     */
+    public void openAdministration() {
+        new AdminController(showScreen, this::show, bankController).showLogin();
     }
 
     private void openHistory() {
