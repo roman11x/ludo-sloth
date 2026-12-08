@@ -1,12 +1,19 @@
 package Model.game;
 
 import Model.Difficulty;
+import Model.board.PlayerRouteFactory;
+import Model.board.Position;
+import Model.board.SquareStatus;
+import Model.board.SquareType;
 import Model.player.Player;
 import Model.player.PlayerColor;
 import Model.question.StubQuestionBank;
 
 import org.junit.jupiter.api.Test;
 import java.util.List;
+import java.util.Random;
+import java.time.Clock;
+import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GameSupportedDifficultyTest {
@@ -29,5 +36,60 @@ class GameSupportedDifficultyTest {
                 assertThrows(IllegalArgumentException.class, () -> new Game(players, difficulty, new StubQuestionBank()), difficulty.name());
             }
         }
+    }
+
+    @Test
+    void supportedGamesBuildTheirOwnBoardAndAllFourMatchingRoutes() {
+        for (Difficulty difficulty : List.of(Difficulty.EASY, Difficulty.MEDIUM)) {
+            Game game = new Game(players, difficulty, () -> 6, () -> 2,
+                    new Random(42), new Random(42), Clock.systemUTC(), () -> 0L,
+                    new StubQuestionBank());
+            var expectedRoutes = difficulty == Difficulty.EASY
+                    ? PlayerRouteFactory.createEasy() : PlayerRouteFactory.createMedium();
+
+            assertEquals(4, game.routes().size());
+            for (PlayerColor color : PlayerColor.values()) {
+                var route = game.routes().get(color);
+                assertEquals(expectedRoutes.get(color).positions(), route.positions());
+                assertEquals(SquareType.START, game.board().squareAt(route.start()).type());
+                assertTrue(game.board().isActive(route.start()));
+                for (Position position : route.positions()) {
+                    assertTrue(game.board().isActive(position),
+                            () -> difficulty + " route for " + color + " leaves the active board at " + position);
+                }
+            }
+
+            // Medium's outer corner must exist only in Medium, not in an Easy fallback board.
+            var outerCorner = game.board().squareAt(new Position(1, 1));
+            assertEquals(difficulty == Difficulty.EASY ? SquareStatus.INACTIVE : SquareStatus.ACTIVE,
+                    outerCorner.status());
+            assertEquals(difficulty == Difficulty.EASY ? SquareType.EMPTY : SquareType.START,
+                    outerCorner.type());
+        }
+    }
+
+    @Test
+    void hardIsRejectedBeforeReadingTheBankInsteadOfFallingBackToAnEasyBoard() {
+        AtomicInteger bankReads = new AtomicInteger();
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> new Game(players, Difficulty.HARD, () -> {
+                    bankReads.incrementAndGet();
+                    return new StubQuestionBank().allQuestions();
+                }));
+        assertTrue(error.getMessage().contains("Unsupported game difficulty: HARD"));
+        assertEquals(0, bankReads.get(), "An unavailable layout must stop game construction first");
+        assertFalse(Game.isSupported(Difficulty.HARD));
+    }
+
+    @Test
+    void hardCannotStartThroughConstructorsWithoutAQuestionBankEither() {
+        IllegalArgumentException defaultDice = assertThrows(IllegalArgumentException.class,
+                () -> new Game(players, Difficulty.HARD));
+        IllegalArgumentException controlledDice = assertThrows(IllegalArgumentException.class,
+                () -> new Game(players, Difficulty.HARD, () -> 6,
+                        new Random(42), new Random(42)));
+
+        assertTrue(defaultDice.getMessage().contains("Unsupported game difficulty: HARD"));
+        assertTrue(controlledDice.getMessage().contains("Unsupported game difficulty: HARD"));
     }
 }

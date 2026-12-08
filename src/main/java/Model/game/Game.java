@@ -337,13 +337,22 @@ public final class Game {
 
     private static Board initialBoard(Difficulty difficulty, Random random) {
         Objects.requireNonNull(random, "boardRandom");
+        // Factory wiring does not mean gameplay is ready: Hard stays behind the availability gate
+        // until its board, routes and ordinary dice have all been implemented.
         requireSupported(difficulty);
-        return difficulty == Difficulty.MEDIUM ? Board.createMedium(random) : Board.createEasy(random);
+        return switch (difficulty) {
+            case EASY -> Board.createEasy(random);
+            case MEDIUM -> Board.createMedium(random);
+            case HARD -> Board.createHard(random);
+        };
     }
 
     private static Map<PlayerColor, PlayerRoute> initialRoutes(Difficulty difficulty) {
-        requireSupported(difficulty);
-        return difficulty == Difficulty.MEDIUM ? PlayerRouteFactory.createMedium() : PlayerRouteFactory.createEasy();
+        return switch (difficulty) {
+            case EASY -> PlayerRouteFactory.createEasy();
+            case MEDIUM -> PlayerRouteFactory.createMedium();
+            case HARD -> throw new IllegalArgumentException("Hard routes are not implemented yet");
+        };
     }
 
     private static void requireSupported(Difficulty difficulty) {

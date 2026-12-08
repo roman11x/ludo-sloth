@@ -23,7 +23,8 @@ import java.util.Random;
  * itself is that at most four pieces of one color share a square (FR-050).
  *
  * <p>Boards are built by a {@link BoardLayout}; use {@link #createEasy()} or
- * {@link #createMedium()}.
+ * {@link #createMedium()}. {@link #createHard()} is reserved for the upcoming Hard layout
+ * and currently rejects construction until that layout is implemented.
  */
 public final class Board {
     public static final int STORAGE_SIZE = 19;
@@ -88,6 +89,28 @@ public final class Board {
      */
     public static Board createMedium(Random random) {
         return new MediumLayout().build(random);
+    }
+
+    /**
+     * Entry point for Hard board construction; geometry is not implemented yet (B01).
+     *
+     * @return a new, empty Hard board once the layout is implemented
+     * @throws UnsupportedOperationException while the Hard layout is not implemented
+     */
+    public static Board createHard() {
+        return new HardLayout().build();
+    }
+
+    /**
+     * Hard construction with a supplied random source, matching the Easy and Medium factories.
+     *
+     * @param random source for placing special squares once the layout is implemented
+     * @return a new, empty Hard board once the layout is implemented
+     * @throws NullPointerException if random is null
+     * @throws UnsupportedOperationException while the Hard layout is not implemented
+     */
+    public static Board createHard(Random random) {
+        return new HardLayout().build(random);
     }
 
     /** Whether the coordinate is inside the storage matrix, active or not. */
