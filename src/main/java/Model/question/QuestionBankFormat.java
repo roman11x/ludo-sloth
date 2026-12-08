@@ -1,28 +1,30 @@
 package Model.question;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
- * Defines and parses the question bank's plaintext file format.
+ * Parses and formats the question bank's plaintext contents.
  * The first line contains the administrator password. Each subsequent line contains one question
  * with seven tab-separated fields.
  */
 public final class QuestionBankFormat {
     private static final String DELIMITER = "\t";
+    private static final String LINE_SEPARATOR = "\n";
     private static final int NUM_PARTS = 7;
 
     private QuestionBankFormat() {
     }
 
     /**
-     * Reads the administrator password and parses the question lines in file order.
+     * Reads the administrator password from the first line and parses each remaining line as a question.
      * A password line on its own yields an empty question list.
      *
      * @param lines the decoded lines in file order, with line terminators removed
      * @return the administrator password and the parsed questions
      * @throws IllegalArgumentException if there are no lines, the password is blank, or a question line
      *                                  is invalid
-     * @throws NullPointerException if the list or its first line is null
+     * @throws NullPointerException     if the list or its first line is null
      */
     static BankContents readContents(List<String> lines) {
         if (lines.isEmpty()) {
@@ -86,16 +88,51 @@ public final class QuestionBankFormat {
     }
 
     /**
+     * Formats the administrator password followed by one line per question, in list order.
+     * A line feed ({@code \n}) follows the password and separates consecutive question lines.
+     *
+     * @param contents the bank contents, with a non-null, nonblank password free of line breaks
+     * @return the plaintext bank contents
+     * @throws NullPointerException if {@code contents} is null
+     */
+    public static String formatContents(BankContents contents) {
+        String password = contents.password();
+        String questions = contents.questions().stream()
+                .map(QuestionBankFormat::formatLine)
+                .collect(Collectors.joining(LINE_SEPARATOR));
+        return password + LINE_SEPARATOR + questions;
+    }
+
+    /**
+     * Formats a question as seven tab-separated fields in the order expected by {@link #parseLine(String)}.
+     *
+     * @param question the question to format
+     * @return the formatted question line without a line terminator
+     * @throws NullPointerException if {@code question} is null
+     */
+    static String formatLine(Question question) {
+        return String.join(DELIMITER,
+                question.text(),
+                question.answers().get(0),
+                question.answers().get(1),
+                question.answers().get(2),
+                question.answers().get(3),
+                Integer.toString(question.correctIndex()),
+                question.difficulty().name()
+        );
+    }
+
+    /**
      * Holds the administrator password and questions represented in a bank file.
      *
-     * @param password the administrator password
+     * @param password  the administrator password
      * @param questions the questions in file order, exposed as an unmodifiable list
      */
     public record BankContents(String password, List<Question> questions) {
         /**
          * Creates bank contents with an unmodifiable copy of the question list.
          *
-         * @param password the administrator password
+         * @param password  the administrator password
          * @param questions the questions in file order
          * @throws NullPointerException if the question list or any of its elements is null
          */
