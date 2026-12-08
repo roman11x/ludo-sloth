@@ -3,7 +3,6 @@ package Model.question;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 /**
  * Regenerates the game's encrypted factory question bank at {@code src/main/resources/questions.enc}.
@@ -16,18 +15,12 @@ public class EncryptQuestionsTool {
         Path destination = Path.of("src/main/resources/questions.enc"); // Encrypted questions & admin passwords destination file
         String text = Files.readString(source); // Read the contents of the source file
 
-        List<String> lines = text.lines().toList(); // Convert the lines of the text to a list
-        if (lines.getFirst().isBlank()) {
-            throw new IllegalArgumentException("The password line cannot be blank");
-        }
-
-        List<String> questionLines = lines.subList(1, lines.size());
-        questionLines.forEach(EncryptedQuestionBank::parseLine); // Throws if the question isn't formatted correctly
+        var contents = QuestionBankFormat.readContents(text.lines().toList());
 
         byte[] textBytes = text.getBytes(StandardCharsets.UTF_8);
         byte[] encryptedBytes = BankCrypto.encrypt(textBytes);
 
         Files.write(destination, encryptedBytes);
-        System.out.println("Wrote: " + questionLines.size() + " lines to " + destination);
+        System.out.println("Wrote: " + contents.questions().size() + " lines to " + destination);
     }
 }
