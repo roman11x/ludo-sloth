@@ -22,9 +22,8 @@ import java.util.Random;
  * a free Castle square with {@link #movePiece}. The one rule Board enforces
  * itself is that at most four pieces of one color share a square (FR-050).
  *
- * <p>Boards are built by a {@link BoardLayout}; use {@link #createEasy()} or
- * {@link #createMedium()}. {@link #createHard()} is reserved for the upcoming Hard layout
- * and currently rejects construction until that layout is implemented.
+ * <p>Boards are built by a {@link BoardLayout}; use {@link #createEasy()},
+ * {@link #createMedium()} or {@link #createHard()}.
  */
 public final class Board {
     public static final int STORAGE_SIZE = 19;
@@ -92,22 +91,21 @@ public final class Board {
     }
 
     /**
-     * Entry point for Hard board construction; geometry is not implemented yet (B01).
+     * Creates Hard geometry and randomly places 12 protected, 9 question and 3 surprise squares
+     * (BRD-005).
      *
-     * @return a new, empty Hard board once the layout is implemented
-     * @throws UnsupportedOperationException while the Hard layout is not implemented
+     * @return a new, empty Hard board
      */
     public static Board createHard() {
         return new HardLayout().build();
     }
 
     /**
-     * Hard construction with a supplied random source, matching the Easy and Medium factories.
+     * Allows reproducible Hard layouts by supplying a seeded Random.
      *
-     * @param random source for placing special squares once the layout is implemented
-     * @return a new, empty Hard board once the layout is implemented
+     * @param random source for placing the special squares
+     * @return a new, empty Hard board
      * @throws NullPointerException if random is null
-     * @throws UnsupportedOperationException while the Hard layout is not implemented
      */
     public static Board createHard(Random random) {
         return new HardLayout().build(random);
