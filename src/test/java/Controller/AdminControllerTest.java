@@ -42,10 +42,24 @@ class AdminControllerTest {
     }
 
     @Test
-    void failureMessagesRevealNothingAboutThePassword() {
-        for (String message : List.of(AdminController.WRONG_PASSWORD_MESSAGE, AdminController.EMPTY_PASSWORD_MESSAGE)) {
-            assertFalse(message.contains(PASSWORD));
-            assertFalse(message.matches(".*\\d.*"), "no length or character hints: " + message);
+    void failureMessagesRevealNothingAboutThePassword(@TempDir Path tempDir) {
+        String realPassword = "Sloth-Tree-Claws-2026!";
+        QuestionBankAdmin bank = new BankController(tempDir.resolve("Ludo Sloth").resolve("question.enc"))
+                .getAdminBank();
+        assertNull(AdminController.loginFailureMessage(bank, realPassword), "the factory password logs in");
+
+        List<String> wrongAttempts = List.of("guess-1", "sloth-tree-claws-2026!", "Sloth-Tree-Claws-2026",
+                "Sloth-Tree-Claws-2026!!", " Sloth-Tree-Claws-2026!", "Sloth", "Tree-Claws", "2026!");
+        for (String attempt : wrongAttempts) {
+            String message = AdminController.loginFailureMessage(bank, attempt);
+            assertNotNull(message, "rejected: " + attempt);
+            assertEquals(AdminController.WRONG_PASSWORD_MESSAGE, message, "the same text for every wrong attempt");
+            String shown = message.toLowerCase();
+            assertFalse(shown.contains(attempt.toLowerCase().strip()), "entered password shown: " + attempt);
+            assertFalse(shown.contains(realPassword.toLowerCase()), "real password shown");
+            for (String part : realPassword.toLowerCase().split("[^a-z0-9]+")) {
+                assertFalse(shown.contains(part), "part of the real password shown: " + part);
+            }
         }
     }
 

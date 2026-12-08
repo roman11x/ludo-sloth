@@ -52,13 +52,6 @@ public class MainMenuController {
         new AdminController(showScreen, this::show, bankController).showLogin();
     }
 
-    /**
-     * Development only (--dev-admin-list): opens the question list without the login.
-     */
-    public void openQuestionListWithoutLogin() {
-        new AdminController(showScreen, this::show, bankController).showQuestionListWithoutLogin();
-    }
-
     private void openHistory() {
         new HistoryController(showScreen, this::show).show();
     }

@@ -80,14 +80,6 @@ public class AdminController {
     }
 
     /**
-     * Development only (--dev-admin-list): opens the question list without asking for the password.
-     */
-    public void showQuestionListWithoutLogin() {
-        loggedIn = true;
-        showQuestionList();
-    }
-
-    /**
      * Reads the questions from the admin bank again and shows them in the list, keeping the
      * selected row where possible (UI-038). Does nothing unless the administrator is logged in.
      */
@@ -115,18 +107,20 @@ public class AdminController {
     }
 
     private void logIn(String password) {
-        switch (checkPassword(bank, password)) {
-            case ACCEPTED -> {
-                loggedIn = true;
-                loginView.clearPassword();
-                showQuestionList();
-            }
-            case EMPTY -> loginView.showLoginFailed(EMPTY_PASSWORD_MESSAGE);
-            case WRONG -> loginView.showLoginFailed(WRONG_PASSWORD_MESSAGE);
+        String failure = loginFailureMessage(bank, password);
+        if (failure != null) {
+            loginView.showLoginFailed(failure);
+            return;
         }
+        loggedIn = true;
+        loginView.clearPassword();
+        showQuestionList();
     }
 
     private void showQuestionList() {
+        if (!loggedIn) {
+            return;
+        }
         if (listView == null) {
             listView = new QuestionListView();
             listView.setOnBack(this::backToMainMenu);
@@ -154,6 +148,22 @@ public class AdminController {
             return LoginOutcome.EMPTY;
         }
         return bank.validatePassword(password) ? LoginOutcome.ACCEPTED : LoginOutcome.WRONG;
+    }
+
+    /**
+     * The message the login screen shows after an attempt (ADM-002). It is a fixed text, so it
+     * never contains the entered or the real password.
+     *
+     * @param bank     the admin bank holding the password
+     * @param password the entered password
+     * @return the failure message, or {@code null} if the password is correct
+     */
+    static String loginFailureMessage(QuestionBankAdmin bank, String password) {
+        return switch (checkPassword(bank, password)) {
+            case ACCEPTED -> null;
+            case EMPTY -> EMPTY_PASSWORD_MESSAGE;
+            case WRONG -> WRONG_PASSWORD_MESSAGE;
+        };
     }
 
     /**
