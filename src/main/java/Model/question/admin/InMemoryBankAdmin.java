@@ -112,7 +112,8 @@ public class InMemoryBankAdmin implements QuestionBankAdmin {
      *
      * @param newPassword             the first entry of the new password
      * @param newPasswordConfirmation the second entry of the new password
-     * @throws InvalidPasswordChangeException if either entry is blank or the entries differ
+     * @throws InvalidPasswordChangeException if either entry is blank or contains a tab, line feed,
+     *                                        or carriage return, or if the entries differ
      */
     @Override
     public void changePassword(String newPassword, String newPasswordConfirmation) throws InvalidPasswordChangeException {
