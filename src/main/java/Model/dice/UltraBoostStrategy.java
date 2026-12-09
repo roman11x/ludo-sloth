@@ -4,7 +4,7 @@ import java.util.Objects;
 
 /**
  * Rolls Standard and UltraBoost once each, independently of the board's ordinary difficulty.
- * Distance is the standard value times (UltraBoost - 1) (FR-015). Used for the special turn
+ * Distance is the standard value times (UltraBoost - 1) (FR-015). Used for ordinary Hard turns and the special turn
  * granted by a surprise, Medium games included (SPC-006).
  */
 public final class UltraBoostStrategy implements DiceStrategy {

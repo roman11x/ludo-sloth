@@ -169,4 +169,62 @@ class SurpriseUiSmokeTest {
             assertEquals(2, run.f().draws.get());
         } finally { close(run); }
     }
+
+    @Test
+    void hardSetupAndOrdinaryUltraDiceAreDistinctFromTemporarySurpriseMode() throws Exception {
+        Game game = HardGameIntegrationTest.controlledBoard(Map.of(), new int[]{2}, new int[]{6},
+                new java.util.concurrent.atomic.AtomicLong());
+        HardGameIntegrationTest.move(game, HardGameIntegrationTest.GREEN, HardGameIntegrationTest.at(game, 0));
+        record HardWindow(BoardView board, Stage stage, GameController controller) { }
+        HardWindow run = fx(() -> {
+            View.SetupView setup = new View.SetupView();
+            Scene setupScene = new Scene(setup.getRoot(), 1080, 850);
+            setupScene.getRoot().applyCss();
+            setupScene.getRoot().layout();
+            setup.getRoot().lookupAll(".radio-button").stream()
+                    .filter(javafx.scene.control.RadioButton.class::isInstance)
+                    .map(javafx.scene.control.RadioButton.class::cast)
+                    .filter(b -> "Hard".equals(b.getText())).findFirst().orElseThrow().fire();
+            assertEquals("Hard", setup.getDifficulty());
+            BoardView board = new BoardView();
+            Stage stage = new Stage();
+            Scene scene = new Scene(board.getRoot(), 1080, 850);
+            scene.getStylesheets().add(getClass().getResource("/View/ludo.css").toExternalForm());
+            stage.setScene(scene); stage.show();
+            GameController controller = new GameController(board, game);
+            return new HardWindow(board, stage, controller);
+        });
+        try {
+            fx(() -> {
+                Parent root = run.board().getDiceView().getRoot();
+                assertTrue(root.lookupAll(".label").stream().filter(javafx.scene.control.Label.class::isInstance)
+                        .map(javafx.scene.control.Label.class::cast)
+                        .anyMatch(l -> l.isVisible() && l.getText().equals("UltraBoost 1–6")));
+                assertFalse(root.lookupAll(".label").stream().filter(javafx.scene.control.Label.class::isInstance)
+                        .map(javafx.scene.control.Label.class::cast)
+                        .anyMatch(l -> l.isVisible() && l.getText().startsWith("SURPRISE TURN")));
+                button(root, text -> text.startsWith("Roll")).fire();
+                return null;
+            });
+            waitFor(() -> game.turnManager().currentPlayer().color() == Model.player.PlayerColor.RED);
+            fx(() -> {
+                assertEquals(HardGameIntegrationTest.at(game, 10),
+                        HardGameIntegrationTest.location(game, HardGameIntegrationTest.GREEN));
+                var dice = run.board().getDiceView();
+                dice.setUltraBoostTurn();
+                assertTrue(dice.getRoot().lookupAll(".label").stream()
+                        .filter(javafx.scene.control.Label.class::isInstance)
+                        .map(javafx.scene.control.Label.class::cast)
+                        .anyMatch(l -> l.isVisible() && l.getText().startsWith("SURPRISE TURN")));
+                dice.setHardMode();
+                assertFalse(dice.getRoot().lookupAll(".label").stream()
+                        .filter(javafx.scene.control.Label.class::isInstance)
+                        .map(javafx.scene.control.Label.class::cast)
+                        .anyMatch(l -> l.isVisible() && l.getText().startsWith("SURPRISE TURN")));
+                return null;
+            });
+        } finally {
+            fx(() -> { run.controller().stop(); run.stage().close(); return null; });
+        }
+    }
 }

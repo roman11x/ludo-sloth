@@ -20,10 +20,10 @@ class GameSupportedDifficultyTest {
     private final List<Player> players = List.of(new Player("Razi", PlayerColor.GREEN), new Player("Roman", PlayerColor.RED));
 
     @Test
-    void easyAndMediumAreSupportedHardIsNot() {
+    void allThreeDifficultiesAreSupported() {
         assertTrue(Game.isSupported(Difficulty.EASY));
         assertTrue(Game.isSupported(Difficulty.MEDIUM));
-        assertFalse(Game.isSupported(Difficulty.HARD));
+        assertTrue(Game.isSupported(Difficulty.HARD));
         assertThrows(NullPointerException.class, () -> Game.isSupported(null));
     }
 
@@ -40,12 +40,15 @@ class GameSupportedDifficultyTest {
 
     @Test
     void supportedGamesBuildTheirOwnBoardAndAllFourMatchingRoutes() {
-        for (Difficulty difficulty : List.of(Difficulty.EASY, Difficulty.MEDIUM)) {
+        for (Difficulty difficulty : List.of(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD)) {
             Game game = new Game(players, difficulty, () -> 6, () -> 2,
                     new Random(42), new Random(42), Clock.systemUTC(), () -> 0L,
                     new StubQuestionBank());
-            var expectedRoutes = difficulty == Difficulty.EASY
-                    ? PlayerRouteFactory.createEasy() : PlayerRouteFactory.createMedium();
+            var expectedRoutes = switch (difficulty) {
+                case EASY -> PlayerRouteFactory.createEasy();
+                case MEDIUM -> PlayerRouteFactory.createMedium();
+                case HARD -> PlayerRouteFactory.createHard();
+            };
 
             assertEquals(4, game.routes().size());
             for (PlayerColor color : PlayerColor.values()) {
@@ -63,33 +66,36 @@ class GameSupportedDifficultyTest {
             var outerCorner = game.board().squareAt(new Position(1, 1));
             assertEquals(difficulty == Difficulty.EASY ? SquareStatus.INACTIVE : SquareStatus.ACTIVE,
                     outerCorner.status());
-            assertEquals(difficulty == Difficulty.EASY ? SquareType.EMPTY : SquareType.START,
-                    outerCorner.type());
+            if (difficulty != Difficulty.HARD) {
+                assertEquals(difficulty == Difficulty.EASY ? SquareType.EMPTY : SquareType.START,
+                        outerCorner.type());
+            } else {
+                assertEquals(new Position(0, 0), game.board().startFor(PlayerColor.GREEN));
+                assertNotEquals(SquareType.START, outerCorner.type());
+            }
         }
     }
 
     @Test
-    void hardIsRejectedBeforeReadingTheBankInsteadOfFallingBackToAnEasyBoard() {
+    void hardPublicConstructorReadsItsBankOnce() {
         AtomicInteger bankReads = new AtomicInteger();
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                () -> new Game(players, Difficulty.HARD, () -> {
-                    bankReads.incrementAndGet();
-                    return new StubQuestionBank().allQuestions();
-                }));
-        assertTrue(error.getMessage().contains("Unsupported game difficulty: HARD"));
-        assertEquals(0, bankReads.get(), "An unavailable layout must stop game construction first");
-        assertFalse(Game.isSupported(Difficulty.HARD));
+        Game game = new Game(players, Difficulty.HARD, () -> {
+            bankReads.incrementAndGet();
+            return new StubQuestionBank().allQuestions();
+        });
+        assertEquals(Difficulty.HARD, game.difficulty());
+        assertEquals(1, bankReads.get());
     }
 
     @Test
-    void hardCannotStartThroughConstructorsWithoutAQuestionBankEither() {
+    void hardStillRequiresABankForBothQuestionlessConstructors() {
         IllegalArgumentException defaultDice = assertThrows(IllegalArgumentException.class,
                 () -> new Game(players, Difficulty.HARD));
         IllegalArgumentException controlledDice = assertThrows(IllegalArgumentException.class,
                 () -> new Game(players, Difficulty.HARD, () -> 6,
                         new Random(42), new Random(42)));
 
-        assertTrue(defaultDice.getMessage().contains("Unsupported game difficulty: HARD"));
-        assertTrue(controlledDice.getMessage().contains("Unsupported game difficulty: HARD"));
+        assertTrue(defaultDice.getMessage().contains("require a question bank"));
+        assertTrue(controlledDice.getMessage().contains("require a question bank"));
     }
 }
