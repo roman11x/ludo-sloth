@@ -789,6 +789,31 @@
     -fx-fill: white;
 }
 
+.ludo-button:disabled {
+    -fx-opacity: 0.4;
+    -fx-cursor: default;
+}
+
+/* Compact chunky buttons for Question Administration so all actions fit at 500x480 and 800x600. */
+.admin-action-button {
+    -fx-font-size: 15px;
+    -fx-pref-width: -1;
+    -fx-pref-height: 44;
+    -fx-padding: 6 14 6 14;
+}
+
+/* Multi-line question text field sharing the flat white-and-dark-frame look of .ludo-text-field. */
+.admin-text-area {
+    -fx-padding: 2;
+}
+
+.admin-text-area .scroll-pane,
+.admin-text-area .scroll-pane .viewport,
+.admin-text-area .scroll-pane .content {
+    -fx-background-color: white;
+    -fx-background-radius: 0;
+}
+
 /* ---------- Error messages (Setup validation, History file error, admin login) ---------- */
 
 /* Layers: focus ring, white gap, dark frame, white inside. The ring shows when focus moves here. */
