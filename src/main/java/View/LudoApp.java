@@ -81,7 +81,8 @@ public class LudoApp extends Application {
     }
 
     /**
-     * Development only: --dev-setup, --dev-setup-errors, --dev-board, --dev-medium-board, --dev-dice,
+     * Development only: --dev-setup, --dev-setup-errors, --dev-board, --dev-medium-board,
+     * --dev-hard-board, --dev-dice,
      * --dev-question, --dev-surprise, --dev-results,
      * --dev-results-save-error, --dev-history, --dev-history-empty, --dev-history-error,
      * --dev-admin-login or --dev-admin-list (the question list with made-up questions)
@@ -147,6 +148,11 @@ public class LudoApp extends Application {
             // The real Medium board from the Model, special squares included; no game is played
             BoardView board = new BoardView();
             devMediumBoardPreview(board, sampleNames, sampleColours);
+            showScreen.accept(board.getRoot());
+        } else if (launchArgs.contains("--dev-hard-board")) {
+            // The real Hard board from the Model, special squares included; no game is played
+            BoardView board = new BoardView();
+            devHardBoardPreview(board, sampleNames, sampleColours);
             showScreen.accept(board.getRoot());
         } else if (launchArgs.contains("--dev-dice")) {
             showScreen.accept(devDicePreview());
@@ -345,6 +351,18 @@ public class LudoApp extends Application {
         board.showPlayers(colours, names);
         board.getDiceView().setRollEnabled(false);
         board.showMessage("Medium board preview: the board as the Model builds it.");
+    }
+
+    /**
+     * Development only: a real Hard board exactly as the Model builds it, special squares
+     * included, with the sample players' names in their Castles. No game is played; Roll is
+     * unavailable.
+     */
+    private static void devHardBoardPreview(BoardView board, List<String> names, List<String> colours) {
+        BoardSquares.hard().showOn(board);
+        board.showPlayers(colours, names);
+        board.getDiceView().setRollEnabled(false);
+        board.showMessage("Hard board preview: the board as the Model builds it.");
     }
 
     /**

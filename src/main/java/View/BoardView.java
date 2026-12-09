@@ -85,6 +85,8 @@ public class BoardView {
     private static final Map<String, Double> DIRECTIONS = Map.of("right", 0.0, "down", 90.0, "left", 180.0, "up", -90.0);
 
     private static final double CELL = 40;
+    // Smallest square size on screen; a smaller window scrolls rather than shrinking the board further
+    private static final double MIN_CELL = 17;
     private static final int CASTLE_CELLS = 6;
     private static final double CASTLE_INSET = 30;
     private static final double SIDE_WIDTH = 250;
@@ -199,11 +201,28 @@ public class BoardView {
 
         // The group is centred and no wider than the largest square board plus the side panel,
         // so the dice panel always sits right beside the board and the board still grows with the window.
-        root = new StackPane(group);
+        // Below the board's readable minimum (see showBoard) or the side panel's full height, the
+        // screen scrolls instead of shrinking the board further or cutting off the side panel.
+        StackPane centred = new StackPane(group);
+        ScrollPane screenScroll = new ScrollPane(centred);
+        screenScroll.setFitToWidth(true);
+        screenScroll.setFitToHeight(true);
+        // Never takes focus, so arrow keys, Enter and Tab keep reaching the pieces and buttons
+        screenScroll.setFocusTraversable(false);
+        screenScroll.setStyle("-fx-background-color: transparent; -fx-background: white; "
+                + "-fx-background-insets: 0; -fx-padding: 0;");
+        // While the screen scrolls vertically (the side panel is taller than the window), the board
+        // keeps to the top so it stays whole in view with the turn line; otherwise it is centred
+        Runnable alignBoard = () -> boardHolder.setAlignment(
+                centred.getHeight() > screenScroll.getViewportBounds().getHeight() + 0.5 ? Pos.TOP_CENTER : Pos.CENTER);
+        centred.heightProperty().addListener((obs, old, height) -> alignBoard.run());
+        screenScroll.viewportBoundsProperty().addListener((obs, old, bounds) -> alignBoard.run());
+        root = new StackPane(screenScroll);
         root.getStyleClass().addAll("ludo-setup", "ludo-board-screen");
         group.maxWidthProperty().bind(Bindings.createDoubleBinding(
-                () -> Math.max(0, root.getHeight() - 32 - topBar.getHeight() - 12) + 16 + SIDE_WIDTH,
-                root.heightProperty(), topBar.heightProperty()));
+                () -> Math.max(0, screenScroll.getViewportBounds().getHeight() - topBar.getHeight() - 12)
+                        + 16 + SIDE_WIDTH,
+                screenScroll.viewportBoundsProperty(), topBar.heightProperty()));
     }
 
     /**
@@ -298,6 +317,7 @@ public class BoardView {
             }
         }
         boardSize = gridSize * CELL;
+        boardHolder.setMinSize(gridSize * MIN_CELL, gridSize * MIN_CELL);
         Pane board = buildBoard(List.copyOf(byPosition.values()));
         boardHolder.getChildren().setAll(new Group(board));
         DoubleBinding scale = Bindings.createDoubleBinding(
