@@ -72,8 +72,8 @@ public class GameController implements GameListener {
     }
 
     /**
-     * Starts a game with an explicit difficulty. Only Easy works here, because a Medium game needs
-     * a question bank; the app starts Medium games through {@code SetupController}.
+     * Starts a game with an explicit difficulty. Only Easy works here, because Medium and Hard games need
+     * a question bank; the app starts Medium/Hard games through {@code SetupController}.
      */
     public GameController(BoardView boardView, List<String> names, List<String> colours,
                           Difficulty difficulty) {
@@ -314,9 +314,10 @@ public class GameController implements GameListener {
     }
 
     private void configureDiceMode(boolean ultra, boolean twoDice) {
-        int mode = ultra ? 2 : twoDice ? 1 : 0;
+        int mode = ultra ? 2 : game.difficulty() == Difficulty.HARD ? 3 : twoDice ? 1 : 0;
         if (mode == diceMode) return;
         if (mode == 2) diceView.setUltraBoostTurn();
+        else if (mode == 3) diceView.setHardMode();
         else if (mode == 1) diceView.setMediumMode();
         else diceView.setEasyMode();
         diceMode = mode;
