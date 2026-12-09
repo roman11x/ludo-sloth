@@ -92,7 +92,7 @@ class MediumGameTest {
     }
 
     @Test
-    void hardIsStillRejected() {
+    void hardWithoutAQuestionBankIsStillRejected() {
         assertThrows(IllegalArgumentException.class, () -> new Game(players, Difficulty.HARD));
     }
 }

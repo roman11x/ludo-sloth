@@ -23,12 +23,12 @@ import javafx.util.Duration;
  * <p>
  * Easy shows one Standard die. Medium shows the Standard die (1–6) and the Boost die (1–3) with
  * the move they give; during a surprise turn the Boost die is replaced by the UltraBoost die (1–6).
- * The controller chooses the mode with {@link #setEasyMode()}, {@link #setMediumMode()} and
+ * The controller chooses the mode with {@link #setEasyMode()}, {@link #setMediumMode()}, {@link #setHardMode()} and
  * {@link #setUltraBoostTurn()}; the area starts in Easy mode.
  */
 public class DiceView {
 
-    private enum Mode { EASY, MEDIUM, ULTRABOOST }
+    private enum Mode { EASY, MEDIUM, HARD, ULTRABOOST }
 
     private final VBox root;
     private final Button rollButton;
@@ -172,9 +172,16 @@ public class DiceView {
     }
 
     /**
-     * A surprise turn: the Boost die is replaced by the UltraBoost die (1–6) and a "SURPRISE TURN"
-     * label is shown, until {@link #setMediumMode()} is called after that turn. The dice are cleared.
-     *
+     * Ordinary Hard turn: Standard + UltraBoost, without the surprise-turn badge.
+     * @throws IllegalStateException while a roll is animating
+     */
+    public void setHardMode() {
+        applyMode(Mode.HARD);
+    }
+
+    /**
+     * A temporary Standard + UltraBoost turn with a surprise badge.
+     * Restore the ordinary mode afterwards with setMediumMode or setHardMode.
      * @throws IllegalStateException while a roll is animating
      */
     public void setUltraBoostTurn() {
@@ -327,11 +334,11 @@ public class DiceView {
     }
 
     private String specialName() {
-        return mode == Mode.ULTRABOOST ? "UltraBoost" : "Boost";
+        return mode == Mode.ULTRABOOST || mode == Mode.HARD ? "UltraBoost" : "Boost";
     }
 
     private int specialFaces() {
-        return mode == Mode.ULTRABOOST ? STANDARD_FACES : BOOST_FACES;
+        return mode == Mode.ULTRABOOST || mode == Mode.HARD ? STANDARD_FACES : BOOST_FACES;
     }
 
     /** Rolls the Standard die, and in Medium the second die alongside it; {@code special} is ignored in Easy. */
