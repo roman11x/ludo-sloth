@@ -20,7 +20,8 @@ import View.BoardView;
 /**
  * Turns a game board into the plain square values the board screen draws, square by square, so
  * the screen shows exactly what the board contains. The board grid is the smallest square of the
- * Model's storage grid that holds every non-empty square: 15×15 for Easy, 17×17 for Medium.
+ * Model's storage grid that holds every non-empty square: 15×15 for Easy, 17×17 for Medium and
+ * the full 19×19 for Hard.
  */
 public final class BoardSquares {
 
@@ -83,6 +84,14 @@ public final class BoardSquares {
      */
     public static BoardSquares medium() {
         return of(Board.createMedium(), PlayerRouteFactory.createMedium());
+    }
+
+    /**
+     * A new Hard board and its routes from the Model, with the Model's randomly placed special
+     * squares: 12 protected, 9 question (3 per level) and 3 surprise.
+     */
+    public static BoardSquares hard() {
+        return of(Board.createHard(), PlayerRouteFactory.createHard());
     }
 
     /** Rows and columns of the board grid. */
