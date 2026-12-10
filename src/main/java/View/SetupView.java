@@ -29,10 +29,12 @@ import javafx.scene.shape.Circle;
 public class SetupView {
 
     private static final String[] COLOUR_NAMES = {"Red", "Green", "Yellow", "Blue"};
-    private static final String[] DIFFICULTY_NAMES = {"Easy", "Medium"};
+    private static final String[] DIFFICULTY_NAMES = {"Easy", "Medium", "Hard"};
     private static final String EASY_DESCRIPTION = "Classic board, one standard die.";
     private static final String MEDIUM_DESCRIPTION =
             "Bigger board with an outer path, Standard + Boost dice, questions, surprises.";
+    private static final String HARD_DESCRIPTION =
+            "Largest board with three paths, Standard + UltraBoost dice, questions, surprises.";
     private static final int MIN_PLAYERS = 2;
     private static final int MAX_PLAYERS = 4;
     private static final int DEFAULT_PLAYER_COUNT = 2;
@@ -260,7 +262,7 @@ public class SetupView {
     }
 
     /**
-     * Returns the selected difficulty as "Easy" or "Medium" (Easy unless the player chose
+     * Returns the selected difficulty as "Easy", "Medium" or "Hard" (Easy unless the player chose
      * otherwise), or {@code null} if none is selected.
      */
     public String getDifficulty() {
@@ -283,7 +285,11 @@ public class SetupView {
         Label description = new Label(EASY_DESCRIPTION);
         description.getStyleClass().add("ludo-hint");
         difficultyGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
-            description.setText("Medium".equals(getDifficulty()) ? MEDIUM_DESCRIPTION : EASY_DESCRIPTION);
+            description.setText(switch (getDifficulty()) {
+                case "Medium" -> MEDIUM_DESCRIPTION;
+                case "Hard" -> HARD_DESCRIPTION;
+                case null, default -> EASY_DESCRIPTION;
+            });
             refreshSummary();
             if (newToggle != null && onDifficultyChanged != null) {
                 onDifficultyChanged.run();
