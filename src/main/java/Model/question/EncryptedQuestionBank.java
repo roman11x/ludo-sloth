@@ -1,14 +1,16 @@
 package Model.question;
 
+import Model.question.QuestionBankFormat.BankContents;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.GeneralSecurityException;
 import java.util.List;
-
-import Model.question.QuestionBankFormat.BankContents;
+import java.util.Objects;
 
 /**
  * Supplies Ludo's questions and admin password from an encrypted file on the player's device.
@@ -26,6 +28,7 @@ import Model.question.QuestionBankFormat.BankContents;
 public class EncryptedQuestionBank implements QuestionBank {
     private boolean wasRestored = false;
     private BankContents contents;
+    private final Path bankPath;
 
 
     /**
@@ -40,6 +43,8 @@ public class EncryptedQuestionBank implements QuestionBank {
      */
 
     public EncryptedQuestionBank(Path bankPath) throws IOException {
+        this.bankPath = bankPath;
+
         if (Files.notExists(bankPath)) {
             Files.createDirectories(bankPath.getParent()); // create the directory if it doesn't exist
             contents = extractAndLoadFactory(bankPath);
@@ -87,6 +92,36 @@ public class EncryptedQuestionBank implements QuestionBank {
      */
     public boolean wasRestored() {
         return wasRestored;
+    }
+
+    /**
+     * Atomically replaces the bank file with the encrypted contents, then updates the in-memory bank.
+     *
+     * @param contents the non-null bank contents, which the caller must validate before saving.
+     *                 The password must be non-null, nonblank, and free of line breaks. The bank
+     *                 must contain at least 30 questions and at least one per difficulty (DATA-003).
+     * @throws NullPointerException  if {@code contents} is null
+     * @throws IOException           if the temporary file cannot be created, written, or cleaned up,
+     *                               or the bank file cannot be replaced atomically
+     * @throws IllegalStateException if encryption fails
+     */
+    public void saveContents(BankContents contents) throws IOException {
+        Objects.requireNonNull(contents);
+        Path directory = bankPath.getParent(); // the same directory as the bank
+        Path temp = Files.createTempFile(directory, "questions", ".temp");
+        try {
+            var contentBytes = QuestionBankFormat.formatContents(contents).getBytes(StandardCharsets.UTF_8);
+            var encryptedContents = BankCrypto.encrypt(contentBytes);
+            Files.write(temp, encryptedContents);
+            Files.move(temp, bankPath, StandardCopyOption.ATOMIC_MOVE); // replace the existing file atomically
+        } catch (IOException e) {
+            throw new IOException("Failed to save question bank", e);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Failed to encrypt question bank", e);
+        } finally {
+            Files.deleteIfExists(temp); // delete the temporary file if it's still there
+        }
+        this.contents = contents;
     }
 
     /**
