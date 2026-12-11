@@ -44,7 +44,7 @@ import java.util.Random;
 import java.util.function.Consumer;
 
 /**
- * An initialized Easy or Medium game: board occupancy, participants, fixed routes and turns.
+ * An initialized Easy, Medium or Hard game: board occupancy, participants, fixed routes and turns.
  * Uses the participants' existing pieces; it does not create another set of pieces.
  * Coordinates rolling, legal move selection, captures and turn transitions.
  *
@@ -78,9 +78,9 @@ import java.util.function.Consumer;
  * announcements are queued and delivered after the current ones.
  *
  * <h2>Which constructor to use</h2>
- * The app uses {@link #Game(List, Difficulty, QuestionBank)}: a Medium game needs a question bank,
+ * The app uses {@link #Game(List, Difficulty, QuestionBank)}: Medium and Hard games need a question bank,
  * and the constructor checks that it has questions of every difficulty. Easy games have no
- * question squares, so the shorter public constructors are enough for Easy; they reject Medium.
+ * question squares, so the shorter public constructors are enough for Easy; they reject Medium and Hard.
  * The package-private constructors are for tests: they let a test fix the dice, the random
  * sources, the clock, the board and routes, the question picker or the surprise events.
  * {@code boardRandom} only places the special squares and {@code firstPlayerRandom} only picks
@@ -129,23 +129,25 @@ public final class Game {
     }
 
     /**
-     * Whether this difficulty is implemented. Easy and Medium are supported; Hard is not yet.
-     * Medium additionally requires a question bank containing every question difficulty.
+     * Whether this difficulty is implemented in the game model.
+     * Medium and Hard additionally require a bank containing every question difficulty.
      *
      * @param difficulty the difficulty to check
-     * @return true for Easy and Medium
+     * @return true for Easy, Medium and Hard
      */
     public static boolean isSupported(Difficulty difficulty) {
         Objects.requireNonNull(difficulty, "difficulty");
-        return difficulty == Difficulty.EASY || difficulty == Difficulty.MEDIUM;
+        return switch (difficulty) {
+            case EASY, MEDIUM, HARD -> true;
+        };
     }
 
     /**
      * Creates an Easy game without a question bank.
      *
      * @param players two to four participants with unique names and colors
-     * @param difficulty must be Easy in practice; Medium needs a bank
-     * @throws IllegalArgumentException if Medium is requested without a bank, or Hard is requested
+     * @param difficulty must be Easy in practice; Medium and Hard need a bank
+     * @throws IllegalArgumentException if Medium or Hard is requested without a bank
      * @see #Game(List, Difficulty, QuestionBank)
      */
     public Game(List<Player> players, Difficulty difficulty) {
@@ -157,10 +159,10 @@ public final class Game {
      * This is the constructor the app uses.
      *
      * @param players two to four participants with unique names and colors
-     * @param difficulty Easy or Medium
+     * @param difficulty Easy, Medium or Hard
      * @param questionBank the questions; read once, so later bank changes apply from the next game
      * @throws NullPointerException if the bank is null
-     * @throws IllegalArgumentException if a Medium bank lacks any question difficulty
+     * @throws IllegalArgumentException if a Medium or Hard bank lacks any question difficulty
      */
     public Game(List<Player> players, Difficulty difficulty, QuestionBank questionBank) {
         this(players, difficulty, new StandardDie(), new Random(), new Random(),
@@ -184,7 +186,7 @@ public final class Game {
      * Creates an Easy game with controlled Standard dice and random sources.
      *
      * @param players two to four participants with unique names and colors
-     * @param difficulty must be Easy in practice; Medium needs a bank
+     * @param difficulty must be Easy in practice; Medium and Hard need a bank
      * @param standardDie the Standard die
      * @param boardRandom places the special squares
      * @param firstPlayerRandom picks who starts
@@ -202,7 +204,7 @@ public final class Game {
         this(players, Difficulty.EASY, standardDie, boardRandom, firstPlayerRandom, clock, nanoTime);
     }
 
-    /** Clock injection with a chosen difficulty, for tests of Easy games and of Medium's missing-bank error. */
+    /** Clock injection with a chosen difficulty, for tests of Easy games and of Medium/Hard missing-bank errors. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
          Random firstPlayerRandom, Clock clock, LongSupplier nanoTime) {
         this(players, difficulty, standardDie, boardRandom, firstPlayerRandom, clock, nanoTime,
@@ -219,9 +221,17 @@ public final class Game {
     /** Same bank/board construction as Setup, with controlled dice and randomness for tests. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random boardRandom,
          Random firstPlayerRandom, Clock clock, LongSupplier nanoTime, QuestionBank questionBank) {
+        this(players, difficulty, standardDie, boostDie, boardRandom, firstPlayerRandom,
+                clock, nanoTime, questionBank, new UltraBoostStrategy(standardDie, new UltraBoostDie()));
+    }
+
+    /** Real layout/bank construction with controlled UltraBoost dice for Hard and special turns. */
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random boardRandom,
+         Random firstPlayerRandom, Clock clock, LongSupplier nanoTime, QuestionBank questionBank,
+         DiceStrategy ultraBoostStrategy) {
         this(players, difficulty, standardDie, boostDie, firstPlayerRandom,
                 initialBoard(difficulty, boardRandom), initialRoutes(difficulty), clock, nanoTime,
-                new UltraBoostStrategy(standardDie, new UltraBoostDie()), pickerForGame(difficulty, questionBank));
+                ultraBoostStrategy, pickerForGame(difficulty, questionBank));
     }
 
     /** Injected layout for effect tests; normal setup builds the difficulty's own board and routes. */
@@ -246,7 +256,7 @@ public final class Game {
                 new UltraBoostStrategy(standardDie, new UltraBoostDie()));
     }
 
-    /** Game selects the ordinary strategy by difficulty; the special strategy never replaces it. */
+    /** Hard reuses UltraBoost dice ordinarily; temporary turns remain separate TurnManager state. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
          Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
          DiceStrategy ultraBoostStrategy) {
@@ -296,7 +306,7 @@ public final class Game {
         if (board.hasPieces()) throw new IllegalArgumentException("A new game requires an empty board");
         this.routes = Map.copyOf(routes);
         this.moveGenerator = new MoveGenerator(this.routes);
-        DiceStrategy ordinaryStrategy = ordinaryDiceFor(difficulty, standardDie, boostDie);
+        DiceStrategy ordinaryStrategy = ordinaryDiceFor(difficulty, standardDie, boostDie, ultraBoostStrategy);
         this.turnManager = new TurnManager(participants, ordinaryStrategy, firstPlayerRandom, ultraBoostStrategy);
         this.players = turnManager.players();
         placeInitialPieces();
@@ -308,8 +318,8 @@ public final class Game {
 
     private static QuestionBank bankForQuestionlessGame(Difficulty difficulty) {
         requireSupported(difficulty);
-        if (difficulty == Difficulty.MEDIUM) {
-            throw new IllegalArgumentException("Medium games require a question bank");
+        if (difficulty != Difficulty.EASY) {
+            throw new IllegalArgumentException(difficulty + " games require a question bank");
         }
         return NO_QUESTIONS;
     }
@@ -317,39 +327,47 @@ public final class Game {
     private static QuestionPicker pickerForGame(Difficulty difficulty, QuestionBank bank) {
         // Snapshot once: validate exactly the questions that this game's picker will use.
         List<Question> questions = List.copyOf(Objects.requireNonNull(bank, "questionBank").allQuestions());
-        if (difficulty == Difficulty.MEDIUM) {
+        if (difficulty != Difficulty.EASY) {
             for (QuestionDifficulty level : QuestionDifficulty.values()) {
                 if (questions.stream().noneMatch(question -> question.difficulty() == level)) {
-                    throw new IllegalArgumentException("Medium question bank has no questions for " + level);
+                    throw new IllegalArgumentException(difficulty + " question bank has no questions for " + level);
                 }
             }
         }
         return new QuestionPicker(() -> questions);
     }
 
-    private static DiceStrategy ordinaryDiceFor(Difficulty difficulty, Die standardDie, Die boostDie) {
+    private static DiceStrategy ordinaryDiceFor(Difficulty difficulty, Die standardDie, Die boostDie,
+                                               DiceStrategy ultraBoostStrategy) {
         return switch (difficulty) {
             case EASY -> new EasyStrategy(standardDie);
             case MEDIUM -> new MediumStrategy(standardDie, boostDie);
-            case HARD -> throw new IllegalArgumentException("Unsupported game difficulty: " + difficulty);
+            case HARD -> ultraBoostStrategy;
         };
     }
 
     private static Board initialBoard(Difficulty difficulty, Random random) {
         Objects.requireNonNull(random, "boardRandom");
         requireSupported(difficulty);
-        return difficulty == Difficulty.MEDIUM ? Board.createMedium(random) : Board.createEasy(random);
+        return switch (difficulty) {
+            case EASY -> Board.createEasy(random);
+            case MEDIUM -> Board.createMedium(random);
+            case HARD -> Board.createHard(random);
+        };
     }
 
     private static Map<PlayerColor, PlayerRoute> initialRoutes(Difficulty difficulty) {
-        requireSupported(difficulty);
-        return difficulty == Difficulty.MEDIUM ? PlayerRouteFactory.createMedium() : PlayerRouteFactory.createEasy();
+        return switch (difficulty) {
+            case EASY -> PlayerRouteFactory.createEasy();
+            case MEDIUM -> PlayerRouteFactory.createMedium();
+            case HARD -> PlayerRouteFactory.createHard();
+        };
     }
 
     private static void requireSupported(Difficulty difficulty) {
         if (!isSupported(difficulty)) {
             throw new IllegalArgumentException("Unsupported game difficulty: " + difficulty
-                    + "; currently only EASY and MEDIUM are supported");
+                    + "; supported difficulties are EASY, MEDIUM and HARD");
         }
     }
 

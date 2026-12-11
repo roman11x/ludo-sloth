@@ -17,7 +17,7 @@ import View.BoardView;
 import View.SetupView;
 import javafx.scene.Parent;
 
-/** Validates setup input and opens a new Easy or Medium game with its results flow. */
+/** Validates setup input and opens a new Easy, Medium or Hard game with its results flow. */
 public class SetupController {
     private final Consumer<Parent> showScreen;
     private final Runnable onBack;
@@ -100,12 +100,13 @@ public class SetupController {
         return shown.stream().filter(message -> !message.equals(warning)).toList();
     }
 
-    /** "Easy" or "Medium" (any case) as the screen shows it; {@code null} for anything else. */
+    /** "Easy", "Medium" or "Hard" (any case) as the screen shows it; {@code null} for anything else. */
     static Difficulty parseDifficulty(String name) {
         if (name == null) return null;
         return switch (name.strip().toUpperCase(Locale.ROOT)) {
             case "EASY" -> Difficulty.EASY;
             case "MEDIUM" -> Difficulty.MEDIUM;
+            case "HARD" -> Difficulty.HARD;
             default -> null;
         };
     }
@@ -123,7 +124,7 @@ public class SetupController {
     }
 
     /**
-     * @param difficulty a difficulty that {@code Game.isSupported} rejects (today only Hard)
+     * @param difficulty a difficulty that {@code Game.isSupported} rejects (reserved for future unimplemented levels)
      * @return the message shown on the setup screen instead of starting a game
      */
     static String boardNotAvailableMessage(Difficulty difficulty) {

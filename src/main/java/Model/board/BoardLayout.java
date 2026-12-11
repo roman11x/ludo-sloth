@@ -11,7 +11,7 @@ import java.util.Random;
  * <p>{@link #build(Random)} is final and always runs the same steps: fill the 19x19 grid with
  * inactive empty squares, then call {@link #createCommonSquares}, {@link #createStartsAndArrows},
  * {@link #createHomesAndCastles} and {@link #placeSpecialSquares}, in that order. Each difficulty
- * ({@link EasyLayout}, {@link MediumLayout}) implements the four steps. The steps are protected so
+ * ({@link EasyLayout}, {@link MediumLayout}, {@link HardLayout}) implements the four steps. The steps are protected so
  * that callers outside the layouts can only get a finished board, never a half-built one.
  */
 public abstract class BoardLayout {

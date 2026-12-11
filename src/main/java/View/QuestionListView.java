@@ -2,16 +2,22 @@ package View;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Pos;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Parent;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -33,10 +39,16 @@ public class QuestionListView {
     private static final double CONTENT_MAX_WIDTH = 1100;
     private static final double MIN_TABLE_HEIGHT = 160;
     private static final double CELL_SIDE_PADDING = 16;
+    private static final int DELETE_PREVIEW_MAX_LENGTH = 200;
 
     private final StackPane root;
     private final TableView<QuestionRow> table = new TableView<>();
     private final Label counts = new Label();
+    private final HBox statusBox = new HBox(10);
+    private final Button addButton;
+    private final Button editButton;
+    private final Button deleteButton;
+    private final Button passwordButton;
     private final Button backButton;
 
     /** Builds the question list with an empty table. */
@@ -62,13 +74,30 @@ public class QuestionListView {
         table.setAccessibleText("Questions in the bank");
         VBox.setVgrow(table, Priority.ALWAYS);
 
-        backButton = new Button("Back to Main Menu");
-        backButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary");
-        backButton.setMinHeight(Region.USE_PREF_SIZE);
-        HBox buttons = new HBox(16, backButton);
+        statusBox.setAlignment(Pos.CENTER_LEFT);
+        statusBox.setAccessibleRole(AccessibleRole.TEXT);
+        statusBox.setVisible(false);
+        statusBox.setManaged(false);
+
+        addButton = actionButton("Add", true);
+        editButton = actionButton("Edit", false);
+        deleteButton = actionButton("Delete", false);
+        passwordButton = actionButton("Change Password", false);
+        backButton = actionButton("Back to Main Menu", false);
+
+        // Edit and Delete are unavailable until a question is selected
+        editButton.setDisable(true);
+        deleteButton.setDisable(true);
+        table.getSelectionModel().selectedIndexProperty().addListener((obs, oldIdx, newIdx) -> {
+            boolean noneSelected = newIdx == null || newIdx.intValue() < 0;
+            editButton.setDisable(noneSelected);
+            deleteButton.setDisable(noneSelected);
+        });
+
+        FlowPane buttons = new FlowPane(10, 10, addButton, editButton, deleteButton, passwordButton, backButton);
         buttons.setAlignment(Pos.CENTER);
 
-        VBox content = new VBox(12, title, counts, table, buttons);
+        VBox content = new VBox(12, title, counts, table, statusBox, buttons);
         content.setAlignment(Pos.TOP_CENTER);
         content.setMaxWidth(CONTENT_MAX_WIDTH);
         root = new StackPane(content);
@@ -83,10 +112,119 @@ public class QuestionListView {
     }
 
     /**
+     * Sets what happens when Add is pressed. {@code null} means nothing happens.
+     */
+    public void setOnAdd(Runnable action) {
+        addButton.setOnAction(action == null ? null : event -> action.run());
+    }
+
+    /**
+     * Sets what happens when Edit is pressed. {@code null} means nothing happens.
+     */
+    public void setOnEdit(Runnable action) {
+        editButton.setOnAction(action == null ? null : event -> action.run());
+    }
+
+    /**
+     * Sets what happens when Delete is pressed. {@code null} means nothing happens.
+     */
+    public void setOnDelete(Runnable action) {
+        deleteButton.setOnAction(action == null ? null : event -> action.run());
+    }
+
+    /**
+     * Sets what happens when Change Password is pressed. {@code null} means nothing happens.
+     */
+    public void setOnChangePassword(Runnable action) {
+        passwordButton.setOnAction(action == null ? null : event -> action.run());
+    }
+
+    /**
      * Sets what happens when "Back to Main Menu" is pressed. {@code null} means nothing happens.
      */
     public void setOnBack(Runnable action) {
         backButton.setOnAction(action == null ? null : event -> action.run());
+    }
+
+    /**
+     * Shows a confirmation or error banner above the action buttons.
+     *
+     * @param message the text to show
+     * @param error   {@code true} for a rejection or save failure, {@code false} for a confirmation
+     */
+    public void showStatus(String message, boolean error) {
+        Label tag = new Label(error ? "Error" : "Done");
+        tag.getStyleClass().add(error ? "ludo-tag" : "results-tag-outline");
+        tag.setMinWidth(Region.USE_PREF_SIZE);
+        Label text = new Label(message == null ? "" : message);
+        text.getStyleClass().add("results-status-text");
+        text.setWrapText(true);
+        text.setMinHeight(Region.USE_PREF_SIZE);
+        text.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(text, Priority.ALWAYS);
+        statusBox.setMinHeight(Region.USE_PREF_SIZE);
+        statusBox.getChildren().setAll(tag, text);
+        statusBox.getStyleClass().setAll("results-status",
+                error ? "results-status-failed" : "results-status-saved");
+        statusBox.setAccessibleText((error ? "Error: " : "Done: ") + text.getText());
+        statusBox.setVisible(true);
+        statusBox.setManaged(true);
+    }
+
+    /**
+     * Hides any status or error banner.
+     */
+    public void clearStatus() {
+        statusBox.getChildren().clear();
+        statusBox.setAccessibleText(null);
+        statusBox.setVisible(false);
+        statusBox.setManaged(false);
+    }
+
+    /**
+     * Asks the administrator to confirm deleting the selected question.
+     *
+     * @param questionText the text of the question to delete
+     * @return {@code true} if the administrator confirmed deletion, {@code false} otherwise
+     */
+    public boolean confirmDelete(String questionText) {
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        if (root.getScene() != null && root.getScene().getWindow() != null) {
+            alert.initOwner(root.getScene().getWindow());
+        }
+        alert.setTitle("Delete Question");
+        alert.setHeaderText("Delete this question?");
+        String preview = questionText == null ? "" : questionText.strip();
+        if (preview.length() > DELETE_PREVIEW_MAX_LENGTH) {
+            preview = preview.substring(0, DELETE_PREVIEW_MAX_LENGTH - 1) + "\u2026";
+        }
+        Label content = new Label(preview + "\n\nThis cannot be undone.");
+        content.setWrapText(true);
+        content.setMaxWidth(400);
+        alert.getDialogPane().setContent(content);
+        ButtonType deleteType = new ButtonType("Delete", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelType = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        alert.getButtonTypes().setAll(deleteType, cancelType);
+        Button deleteBtn = (Button) alert.getDialogPane().lookupButton(deleteType);
+        Button cancelBtn = (Button) alert.getDialogPane().lookupButton(cancelType);
+        if (deleteBtn != null) {
+            deleteBtn.setDefaultButton(false);
+        }
+        if (cancelBtn != null) {
+            cancelBtn.setDefaultButton(true);
+        }
+        Optional<ButtonType> choice = alert.showAndWait();
+        return choice.isPresent() && choice.get() == deleteType;
+    }
+
+    private static Button actionButton(String label, boolean primary) {
+        Button button = new Button(label);
+        button.getStyleClass().addAll("ludo-button",
+                primary ? "ludo-button-primary" : "ludo-button-secondary",
+                "admin-action-button");
+        button.setMinWidth(Region.USE_PREF_SIZE);
+        button.setMinHeight(Region.USE_PREF_SIZE);
+        return button;
     }
 
     /**

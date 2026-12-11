@@ -1,6 +1,7 @@
 package View;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -81,11 +82,12 @@ public class LudoApp extends Application {
     }
 
     /**
-     * Development only: --dev-setup, --dev-setup-errors, --dev-board, --dev-medium-board, --dev-dice,
+     * Development only: --dev-setup, --dev-setup-errors, --dev-board, --dev-medium-board,
+     * --dev-hard-board, --dev-dice,
      * --dev-question, --dev-surprise, --dev-results,
      * --dev-results-save-error, --dev-history, --dev-history-empty, --dev-history-error,
-     * --dev-admin-login or --dev-admin-list (the question list with made-up questions)
-     * opens that screen directly instead of the Main Menu.
+     * --dev-admin-login, --dev-admin-list (the question list with made-up questions),
+     * --dev-admin-form or --dev-admin-password opens that screen directly instead of the Main Menu.
      * Returns {@code false} for a normal launch.
      */
     private static boolean showDevScreen(List<String> launchArgs, Consumer<Parent> showScreen,
@@ -148,6 +150,11 @@ public class LudoApp extends Application {
             BoardView board = new BoardView();
             devMediumBoardPreview(board, sampleNames, sampleColours);
             showScreen.accept(board.getRoot());
+        } else if (launchArgs.contains("--dev-hard-board")) {
+            // The real Hard board from the Model, special squares included; no game is played
+            BoardView board = new BoardView();
+            devHardBoardPreview(board, sampleNames, sampleColours);
+            showScreen.accept(board.getRoot());
         } else if (launchArgs.contains("--dev-dice")) {
             showScreen.accept(devDicePreview());
         } else if (launchArgs.contains("--dev-setup")) {
@@ -156,7 +163,13 @@ public class LudoApp extends Application {
             mainMenu.openAdministration();
         } else if (launchArgs.contains("--dev-admin-list")) {
             // Made-up questions only; the real bank is reachable only through the login
-            showScreen.accept(devQuestionListPreview(mainMenu::show));
+            showScreen.accept(devQuestionListPreview(showScreen, mainMenu::show));
+        } else if (launchArgs.contains("--dev-admin-form")) {
+            // Made-up question only; never opens or changes the real question bank
+            showScreen.accept(devQuestionFormPreview(mainMenu::show));
+        } else if (launchArgs.contains("--dev-admin-password")) {
+            // Made-up password check only; never opens or changes the real question bank
+            showScreen.accept(devPasswordPreview(mainMenu::show));
         } else {
             return false;
         }
@@ -217,28 +230,169 @@ public class LudoApp extends Application {
 
     /**
      * Development only: the question list with made-up questions, one of them long enough to wrap.
-     * Nothing is read from the question bank. Back to Main Menu works.
+     * Nothing is read from or written to the real question bank. All buttons work on the in-memory
+     * preview list.
      */
-    private static Parent devQuestionListPreview(Runnable onBack) {
-        List<String> texts = List.of(
-                "Preview question: which colour is the sky on a clear day?",
-                "Preview question: how many sides does a square have?",
-                "Preview question: this long made-up question checks that the text wraps inside its "
+    private static Parent devQuestionListPreview(Consumer<Parent> showScreen, Runnable onBack) {
+        record SampleQuestion(String text, List<String> choices, int correctIndex, String difficulty) { }
+        List<SampleQuestion> samples = new ArrayList<>(List.of(
+                new SampleQuestion("Preview question: which colour is the sky on a clear day?",
+                        List.of("Green", "Blue", "Red", "Yellow"), 1, "Easy"),
+                new SampleQuestion("Preview question: how many sides does a square have?",
+                        List.of("Two", "Three", "Five", "Four"), 3, "Easy"),
+                new SampleQuestion("Preview question: this long made-up question checks that the text wraps inside its "
                         + "column instead of being cut off. It goes on for a while, describing nothing in "
                         + "particular, so that the row has to grow to two or three lines at the default "
                         + "window size and stays readable when the window is made narrower.",
-                "Preview question: which planet is closest to the Sun?",
-                "Preview question: what is 7 times 8?");
-        List<String> difficulties = List.of("Easy", "Easy", "Hard", "Medium", "Medium");
-        List<String> correctAnswers = List.of("2. Blue", "4. Four",
-                "1. A made-up answer that is also long enough to wrap onto a second line in its column",
-                "3. Mercury", "1. 56");
+                        List.of("A made-up answer that is also long enough to wrap onto a second line in its column",
+                                "Short choice B", "Short choice C", "Short choice D"), 0, "Hard"),
+                new SampleQuestion("Preview question: which planet is closest to the Sun?",
+                        List.of("Venus", "Mars", "Mercury", "Jupiter"), 2, "Medium"),
+                new SampleQuestion("Preview question: what is 7 times 8?",
+                        List.of("56", "48", "64", "54"), 0, "Medium")));
         QuestionListView list = new QuestionListView();
-        list.showQuestions(texts, difficulties, correctAnswers);
-        list.showCounts(texts.size(), Collections.frequency(difficulties, "Easy"),
-                Collections.frequency(difficulties, "Medium"), Collections.frequency(difficulties, "Hard"));
+        Runnable refresh = () -> {
+            List<String> texts = samples.stream().map(SampleQuestion::text).toList();
+            List<String> difficulties = samples.stream().map(SampleQuestion::difficulty).toList();
+            List<String> correctAnswers = samples.stream()
+                    .map(q -> (q.correctIndex() + 1) + ". " + q.choices().get(q.correctIndex()))
+                    .toList();
+            list.showQuestions(texts, difficulties, correctAnswers);
+            list.showCounts(texts.size(), Collections.frequency(difficulties, "Easy"),
+                    Collections.frequency(difficulties, "Medium"), Collections.frequency(difficulties, "Hard"));
+        };
+        QuestionFormView form = new QuestionFormView();
+        int[] editingIndex = {-1};
+        form.setOnCancel(() -> showScreen.accept(list.getRoot()));
+        form.setOnSave((text, choices, correctIndex, difficulty) -> {
+            if (text == null || text.isBlank() || choices.stream().anyMatch(c -> c == null || c.isBlank())
+                    || correctIndex < 0 || difficulty == null) {
+                form.showError("Preview: fill in the question text, all four choices, the correct answer and difficulty.");
+                return;
+            }
+            SampleQuestion updated = new SampleQuestion(text.strip(),
+                    choices.stream().map(String::strip).toList(), correctIndex, difficulty);
+            if (editingIndex[0] >= 0) {
+                samples.set(editingIndex[0], updated);
+                list.showStatus("Preview: question updated.", false);
+            } else {
+                samples.add(updated);
+                list.showStatus("Preview: question added.", false);
+            }
+            refresh.run();
+            showScreen.accept(list.getRoot());
+        });
+        ChangePasswordView password = new ChangePasswordView();
+        password.setOnCancel(() -> {
+            password.clearPasswords();
+            showScreen.accept(list.getRoot());
+        });
+        password.setOnSave((first, second) -> {
+            if (first == null || first.isBlank() || second == null || second.isBlank()) {
+                password.showError("The password cannot be empty.");
+                return;
+            }
+            if (!first.equals(second)) {
+                password.showError("The new password entries don't match.");
+                return;
+            }
+            password.clearPasswords();
+            list.showStatus("Preview: administrator password changed.", false);
+            showScreen.accept(list.getRoot());
+        });
+        list.setOnAdd(() -> {
+            list.clearStatus();
+            editingIndex[0] = -1;
+            form.showAdd();
+            showScreen.accept(form.getRoot());
+        });
+        list.setOnEdit(() -> {
+            int idx = list.selectedQuestionIndex();
+            if (idx < 0 || idx >= samples.size()) {
+                return;
+            }
+            list.clearStatus();
+            editingIndex[0] = idx;
+            SampleQuestion chosen = samples.get(idx);
+            form.showEdit(chosen.text(), chosen.choices(), chosen.correctIndex(), chosen.difficulty());
+            showScreen.accept(form.getRoot());
+        });
+        list.setOnDelete(() -> {
+            int idx = list.selectedQuestionIndex();
+            if (idx < 0 || idx >= samples.size()) {
+                return;
+            }
+            if (!list.confirmDelete(samples.get(idx).text())) {
+                return;
+            }
+            samples.remove(idx);
+            refresh.run();
+            list.showStatus("Preview: question deleted.", false);
+        });
+        list.setOnChangePassword(() -> {
+            list.clearStatus();
+            password.reset();
+            showScreen.accept(password.getRoot());
+            password.focusNewPassword();
+        });
         list.setOnBack(onBack);
+        refresh.run();
         return list.getRoot();
+    }
+
+    /**
+     * Development only: the Add / Edit Question form filled with a made-up question.
+     * Nothing is read from or written to the real question bank.
+     */
+    private static Parent devQuestionFormPreview(Runnable onBack) {
+        QuestionFormView form = new QuestionFormView();
+        form.showEdit(
+                "Preview question: which colour is the sky on a clear day?",
+                List.of("Green", "Blue", "Red", "Yellow"),
+                1,
+                "Easy");
+        form.setOnSave((text, choices, correctIndex, difficulty) -> {
+            if (text == null || text.isBlank()) {
+                form.showError("Please enter the question text.");
+            } else if (choices.stream().anyMatch(c -> c == null || c.isBlank())) {
+                form.showError("Please enter all four answer choices.");
+            } else if (correctIndex < 0) {
+                form.showError("Please select the correct answer.");
+            } else if (difficulty == null) {
+                form.showError("Please select a difficulty (Easy, Medium or Hard).");
+            } else {
+                form.clearError();
+                onBack.run();
+            }
+        });
+        form.setOnCancel(onBack);
+        return form.getRoot();
+    }
+
+    /**
+     * Development only: the Change Password screen with made-up validation only.
+     * Nothing is read from or written to the real question bank.
+     */
+    private static Parent devPasswordPreview(Runnable onBack) {
+        ChangePasswordView view = new ChangePasswordView();
+        view.setOnSave((first, second) -> {
+            if (first == null || first.isBlank() || second == null || second.isBlank()) {
+                view.showError("The password cannot be empty.");
+                return;
+            }
+            if (!first.equals(second)) {
+                view.showError("The new password entries don't match.");
+                return;
+            }
+            view.clearPasswords();
+            onBack.run();
+        });
+        view.setOnCancel(() -> {
+            view.clearPasswords();
+            onBack.run();
+        });
+        view.focusNewPassword();
+        return view.getRoot();
     }
 
     /**
@@ -345,6 +499,18 @@ public class LudoApp extends Application {
         board.showPlayers(colours, names);
         board.getDiceView().setRollEnabled(false);
         board.showMessage("Medium board preview: the board as the Model builds it.");
+    }
+
+    /**
+     * Development only: a real Hard board exactly as the Model builds it, special squares
+     * included, with the sample players' names in their Castles. No game is played; Roll is
+     * unavailable.
+     */
+    private static void devHardBoardPreview(BoardView board, List<String> names, List<String> colours) {
+        BoardSquares.hard().showOn(board);
+        board.showPlayers(colours, names);
+        board.getDiceView().setRollEnabled(false);
+        board.showMessage("Hard board preview: the board as the Model builds it.");
     }
 
     /**

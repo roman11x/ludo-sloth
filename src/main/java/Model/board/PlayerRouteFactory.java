@@ -18,6 +18,28 @@ public final class PlayerRouteFactory {
 
     /** Outer Start to outer Arrow, one full inner circuit, then Home Path and Finish. */
     public static Map<PlayerColor, PlayerRoute> createMedium() {
+        return routesFromGreen(greenMediumCoordinates());
+    }
+
+    /**
+     * Hard Start through the outer path, a full middle circuit, the inner path and Home/Finish.
+     * Each route has 188 unique coordinates; Castle cells are not part of the route.
+     */
+    public static Map<PlayerColor, PlayerRoute> createHard() {
+        List<Position> green = new ArrayList<>();
+        // Clockwise from (0,0) to the green outer arrow at (7,0): 66 outer cells.
+        for (int column = 0; column <= 18; column++) green.add(new Position(0, column));
+        for (int row = 1; row <= 18; row++) green.add(new Position(row, 18));
+        for (int column = 17; column >= 0; column--) green.add(new Position(18, column));
+        for (int row = 17; row >= 7; row--) green.add(new Position(row, 0));
+        // Enter at (7,1), not the middle arrow (8,1), so no ring is skipped.
+        // Six middle cells lead up to Medium's existing entry at (1,1).
+        for (int row = 7; row >= 2; row--) green.add(new Position(row, 1));
+        green.addAll(greenMediumCoordinates());
+        return routesFromGreen(green);
+    }
+
+    private static List<Position> greenMediumCoordinates() {
         List<Position> green = new ArrayList<>();
         // Clockwise from the green corner (1,1), stopping at its outer arrow (8,1).
         for (int column = 1; column <= 17; column++) green.add(new Position(1, column));
@@ -27,7 +49,7 @@ public final class PlayerRouteFactory {
         // The arrow points right onto the inner ring, before the former Easy Start.
         green.add(new Position(8, 2));
         green.addAll(greenEasyCoordinates());
-        return routesFromGreen(green);
+        return green;
     }
 
     private static Map<PlayerColor, PlayerRoute> routesFromGreen(List<Position> green) {

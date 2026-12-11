@@ -124,7 +124,8 @@ class SetupControllerTest {
         assertEquals(Difficulty.EASY, SetupController.parseDifficulty("Easy"));
         assertEquals(Difficulty.MEDIUM, SetupController.parseDifficulty("Medium"));
         assertEquals(Difficulty.MEDIUM, SetupController.parseDifficulty(" medium "));
-        for (String other : new String[]{null, "", "Hard", "Expert"}) {
+        assertEquals(Difficulty.HARD, SetupController.parseDifficulty(" hard "));
+        for (String other : new String[]{null, "", "Expert"}) {
             assertNull(SetupController.parseDifficulty(other), String.valueOf(other));
         }
         var none = SetupController.parseAndValidateSetup(List.of("Razi", "Roman"), List.of("Green", "Red"),
@@ -158,11 +159,15 @@ class SetupControllerTest {
     }
 
     @Test
-    void hardIsNotAvailableYetSoNoGameIsCreated() {
-        var input = SetupController.parseAndValidateSetup(List.of("Razi", "Roman"), List.of("Blue", "Red"));
-        assertFalse(Game.isSupported(Difficulty.HARD));
-        assertNull(SetupController.createGame(input.players(), Difficulty.HARD, BANK));
-        assertEquals("The Hard board is not available yet", SetupController.boardNotAvailableMessage(Difficulty.HARD));
+    void hardStartsWithItsSelectedDifficultyAndOuterBoard() {
+        var input = SetupController.parseAndValidateSetup(List.of("Razi", "Roman"),
+                List.of("Blue", "Red"), SetupController.parseDifficulty("Hard"));
+        assertTrue(input.errors().isEmpty());
+        Game game = SetupController.createGame(input.players(), Difficulty.HARD, BANK);
+        assertNotNull(game);
+        assertEquals(Difficulty.HARD, game.difficulty());
+        assertEquals(188, game.routes().get(PlayerColor.BLUE).size());
+        assertEquals(new Model.board.Position(18, 18), game.board().startFor(PlayerColor.BLUE));
     }
 
     @Test
