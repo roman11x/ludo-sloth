@@ -6,14 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * In-memory implementation of {@link QuestionBankAdmin} for developing and testing the
- * administration controller while the encrypted admin backend is being developed.
- * Question and password changes are validated by {@link AdminBankValidator} and stored
- * for the lifetime of this instance.
- * <p>
- * SRS 3.2.9 (Question Bank Administration). Nothing is written to disk, so changes are lost when
- * the application closes; persisting successful changes (ADM-006) and storing the password in
- * the encrypted file (SEC-002) come with the encrypted implementation.
+ * In-memory stand-in for {@link PersistentBankAdmin} used by the administration controller tests.
+ * Tests supply the initial questions and password. This bank validates changes with
+ * {@link AdminBankValidator} and keeps them in memory for the lifetime of the instance.
  */
 public class InMemoryBankAdmin implements QuestionBankAdmin {
     private final List<Question> questions;
@@ -112,7 +107,8 @@ public class InMemoryBankAdmin implements QuestionBankAdmin {
      *
      * @param newPassword             the first entry of the new password
      * @param newPasswordConfirmation the second entry of the new password
-     * @throws InvalidPasswordChangeException if either entry is blank or the entries differ
+     * @throws InvalidPasswordChangeException if either entry is blank or contains a tab, line feed,
+     *                                        or carriage return, or if the entries differ
      */
     @Override
     public void changePassword(String newPassword, String newPasswordConfirmation) throws InvalidPasswordChangeException {

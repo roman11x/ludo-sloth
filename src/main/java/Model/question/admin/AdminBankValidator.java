@@ -15,6 +15,9 @@ import java.util.List;
  * is a team decision, not an SRS requirement.
  */
 public final class AdminBankValidator {
+    private static final String TAB = "\t";
+    private static final String LINE_BREAK = "\n";
+    private static final String CARRIAGE_RETURN = "\r";
     /**
      * The minimum total number of questions the bank must retain (DATA-003).
      */
@@ -95,17 +98,28 @@ public final class AdminBankValidator {
 
     /**
      * Validates both entries of the proposed password (ADM-008).
-     * Blank entries are rejected before the entries are compared.
+     * Checks for blank entries, tabs ({@code \t}), line feeds ({@code \n}), and carriage
+     * returns ({@code \r}) before comparing the entries.
      *
      * @param newPassword             the first entry of the new password
      * @param newPasswordConfirmation the second entry of the new password
      * @throws InvalidPasswordChangeException if either entry is {@linkplain String#isBlank() blank}
-     *                                        or the entries differ
+     *                                        or contains a tab, line feed, or carriage return, or if
+     *                                        the entries differ
      */
     static void checkChangePassword(String newPassword, String newPasswordConfirmation)
             throws InvalidPasswordChangeException {
         if (newPassword.isBlank() || newPasswordConfirmation.isBlank()) {
             throw InvalidPasswordChangeException.emptyPassword();
+        }
+        if (newPassword.contains(LINE_BREAK) || newPasswordConfirmation.contains(LINE_BREAK)) {
+            throw InvalidPasswordChangeException.invalidPasswordCharacters();
+        }
+        if (newPassword.contains(TAB) || newPasswordConfirmation.contains(TAB)) {
+            throw InvalidPasswordChangeException.invalidPasswordCharacters();
+        }
+        if (newPassword.contains(CARRIAGE_RETURN) || newPasswordConfirmation.contains(CARRIAGE_RETURN)) {
+            throw InvalidPasswordChangeException.invalidPasswordCharacters();
         }
         if (!newPassword.equals(newPasswordConfirmation)) {
             throw InvalidPasswordChangeException.passwordMismatch();

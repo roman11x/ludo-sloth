@@ -1,12 +1,16 @@
 package Model.question;
 
+import Model.question.QuestionBankFormat.BankContents;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.GeneralSecurityException;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Supplies Ludo's questions and admin password from an encrypted file on the player's device.
@@ -19,16 +23,12 @@ import java.util.List;
  * (DATA-004), and a bank missing any difficulty is treated as broken
  * (part of DATA-003).
  * <p>
- * Decrypted text format: line 1 is the administrator password, then one question per line with
- * seven tab-separated fields: text, answers 1 to 4, the zero-based correct index, and the
- * difficulty name (for example {@code EASY}).
+ * {@link QuestionBankFormat} parses the decrypted text.
  */
 public class EncryptedQuestionBank implements QuestionBank {
-    private static final String DELIMITER = "\t";
-    private static final int NUM_PARTS = 7;
-    private Contents contents;
-    private  boolean wasRestored = false;
-
+    private boolean wasRestored = false;
+    private BankContents contents;
+    private final Path bankPath;
 
 
     /**
@@ -37,12 +37,14 @@ public class EncryptedQuestionBank implements QuestionBank {
      * local file can be read but fails decryption or validation, replaces it with the factory bank.
      *
      * @param bankPath the path to the player's bank file, including a parent directory for first-time setup
-     * @throws IOException if a required directory cannot be created, a bank cannot be read,
-     *                     or the factory bank cannot be written to the player's device
+     * @throws IOException           if a required directory cannot be created, a bank cannot be read,
+     *                               or the factory bank cannot be written to the player's device
      * @throws IllegalStateException if the bundled factory bank is needed and is missing or invalid
      */
 
     public EncryptedQuestionBank(Path bankPath) throws IOException {
+        this.bankPath = bankPath;
+
         if (Files.notExists(bankPath)) {
             Files.createDirectories(bankPath.getParent()); // create the directory if it doesn't exist
             contents = extractAndLoadFactory(bankPath);
@@ -53,61 +55,14 @@ public class EncryptedQuestionBank implements QuestionBank {
         byte[] decryptedPlayerBytes;
         try {
             decryptedPlayerBytes = BankCrypto.decrypt(encryptedPlayerBytes);
-            List<String> lines =  new String(decryptedPlayerBytes, StandardCharsets.UTF_8).lines().toList();
+            List<String> lines = new String(decryptedPlayerBytes, StandardCharsets.UTF_8).lines().toList();
             contents = parseContents(lines);
-        } catch (GeneralSecurityException  | IllegalArgumentException e) {
+        } catch (GeneralSecurityException | IllegalArgumentException e) {
             wasRestored = true;
             contents = extractAndLoadFactory(bankPath);
         }
     }
 
-
-
-    /**
-     * Parses a question-bank line containing exactly seven tab-separated fields into a {@link Question}.
-     * <p>
-     * In this example, each arrow represents a tab in the file.
-     * <pre>{@code
-     * Who owns the backlog? → Scrum Master → Product Owner → Developers → Customer → 1 → EASY
-     * }</pre>
-     *
-     * <table>
-     * <caption>Question line fields in file order</caption>
-     * <tr><th scope="col">Field</th><th scope="col">What it contains</th><th scope="col">Becomes</th></tr>
-     * <tr><td>1</td><td>The question text</td><td>{@link Question#text() text}</td></tr>
-     * <tr><td>2–5</td><td>The four answer options</td><td>{@link Question#answers() answers}, in file order</td></tr>
-     * <tr><td>6</td><td>The zero-based index of the correct answer ({@code 1} selects "Product Owner")</td>
-     *     <td>{@link Question#correctIndex() correctIndex}, an {@code int} from 0 to 3</td></tr>
-     * <tr><td>7</td><td>The difficulty name ({@code EASY}, {@code MEDIUM}, or {@code HARD})</td>
-     *     <td>{@link Question#difficulty() difficulty}, a {@link QuestionDifficulty}</td></tr>
-     * </table>
-     *
-     * @param line one line of question-bank data
-     * @return the question with its answers, correct answer index, and difficulty
-     * @throws IllegalArgumentException if the line is null or blank, has a field count other than seven,
-     *                                  or contains invalid question data
-     */
-    static Question parseLine(String line) {
-        if (line == null) {
-            throw new IllegalArgumentException("Line cannot be null");
-        }
-        if (line.isBlank()) {
-            throw new IllegalArgumentException("Line cannot be empty");
-        }
-
-        String[] parts = line.split(DELIMITER, -1);
-
-        if (parts.length != NUM_PARTS) {
-            throw new IllegalArgumentException("Got: " + parts.length +
-                    ". But, line must contain exactly " + NUM_PARTS + " parts");
-        }
-        var questionText = parts[0];
-        var answers = List.of(parts[1], parts[2], parts[3], parts[4]);
-        var correctIndex = Integer.parseInt(parts[5]);
-        var difficulty = QuestionDifficulty.valueOf(parts[6]);
-
-        return new Question(questionText, answers, correctIndex, difficulty);
-    }
 
     /**
      * Returns the questions in the loaded bank in file order.
@@ -120,7 +75,7 @@ public class EncryptedQuestionBank implements QuestionBank {
     }
 
     /**
-     * Returns the admin password stored on the first line of the loaded bank.
+     * Returns the admin password from the loaded bank.
      *
      * @return the non-blank admin password
      */
@@ -132,11 +87,41 @@ public class EncryptedQuestionBank implements QuestionBank {
      * Reports whether loading an existing local bank triggered a factory restore.
      *
      * @return {@code true} if the factory bank replaced an existing bank that failed decryption
-     *         or validation, or {@code false} if the local bank loaded successfully or the factory
-     *         bank was installed for the first time
+     * or validation, or {@code false} if the local bank loaded successfully or the factory
+     * bank was installed for the first time
      */
     public boolean wasRestored() {
         return wasRestored;
+    }
+
+    /**
+     * Atomically replaces the bank file with the encrypted contents, then updates the in-memory bank.
+     *
+     * @param contents the non-null bank contents, which the caller must validate before saving.
+     *                 The password must be non-null, nonblank, and free of line breaks. The bank
+     *                 must contain at least 30 questions and at least one per difficulty (DATA-003).
+     * @throws NullPointerException  if {@code contents} is null
+     * @throws IOException           if the temporary file cannot be created, written, or cleaned up,
+     *                               or the bank file cannot be replaced atomically
+     * @throws IllegalStateException if encryption fails
+     */
+    public void saveContents(BankContents contents) throws IOException {
+        Objects.requireNonNull(contents);
+        Path directory = bankPath.getParent(); // the same directory as the bank
+        Path temp = Files.createTempFile(directory, "questions", ".temp");
+        try {
+            var contentBytes = QuestionBankFormat.formatContents(contents).getBytes(StandardCharsets.UTF_8);
+            var encryptedContents = BankCrypto.encrypt(contentBytes);
+            Files.write(temp, encryptedContents);
+            Files.move(temp, bankPath, StandardCopyOption.ATOMIC_MOVE); // replace the existing file atomically
+        } catch (IOException e) {
+            throw new IOException("Failed to save question bank", e);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Failed to encrypt question bank", e);
+        } finally {
+            Files.deleteIfExists(temp); // delete the temporary file if it's still there
+        }
+        this.contents = contents;
     }
 
     /**
@@ -144,10 +129,10 @@ public class EncryptedQuestionBank implements QuestionBank {
      *
      * @param bankPath the destination for the encrypted factory bank
      * @return the admin password and questions from the factory bank
-     * @throws IOException if the factory resource cannot be read or the destination cannot be written
+     * @throws IOException           if the factory resource cannot be read or the destination cannot be written
      * @throws IllegalStateException if the factory resource is missing or fails decryption or validation
      */
-    private static Contents extractAndLoadFactory(Path bankPath) throws IOException {
+    private static BankContents extractAndLoadFactory(Path bankPath) throws IOException {
         byte[] factoryBytes;
         try (InputStream in = EncryptedQuestionBank.class.getResourceAsStream("/questions.enc")) {
             if (in == null) {
@@ -158,8 +143,8 @@ public class EncryptedQuestionBank implements QuestionBank {
         byte[] decryptedBytes;
         try {
             decryptedBytes = BankCrypto.decrypt(factoryBytes);
-            List<String> lines =  new String(decryptedBytes, StandardCharsets.UTF_8).lines().toList();
-            var parsedContents =  parseContents(lines);
+            List<String> lines = new String(decryptedBytes, StandardCharsets.UTF_8).lines().toList();
+            var parsedContents = parseContents(lines);
             Files.write(bankPath, factoryBytes); // write the factory bytes to the player's file
             return parsedContents;
         } catch (GeneralSecurityException | IllegalArgumentException e) {
@@ -168,26 +153,17 @@ public class EncryptedQuestionBank implements QuestionBank {
     }
 
     /**
-     * Parses the decrypted bank, using the first line as the admin password and each remaining line
-     * as a question. The bank must contain at least one question for every {@link QuestionDifficulty}.
+     * Parses the decrypted bank with {@link QuestionBankFormat} and checks that the bank contains at
+     * least one question for every {@link QuestionDifficulty}.
      *
      * @param text the decoded lines in file order
      * @return the admin password and questions in file order
-     * @throws IllegalArgumentException if the bank is empty, the password is blank, a question row
-     *                                  is invalid, or any difficulty has no questions
+     * @throws IllegalArgumentException if the decrypted text violates the bank format or any
+     *                                  difficulty has no questions
      */
-    private static Contents parseContents(List<String> text) {
-        if (text.isEmpty()) {
-            throw new IllegalArgumentException("The question bank is empty");
-        }
-        if (text.getFirst().isBlank()) {
-            throw new IllegalArgumentException("The password line cannot be blank");
-        }
-        var password = text.getFirst();
-        var questions = text.stream()
-                .skip(1)
-                .map(EncryptedQuestionBank::parseLine)
-                .toList();
+    private static BankContents parseContents(List<String> text) {
+        var contents = QuestionBankFormat.readContents(text);
+        var questions = contents.questions();
         if (questions.isEmpty()) {
             throw new IllegalArgumentException("No questions found");
         }
@@ -200,11 +176,8 @@ public class EncryptedQuestionBank implements QuestionBank {
             }
         }
 
-        return new Contents(password, questions);
+        return contents;
     }
 
 
-
-
-    private record Contents(String password, List<Question> questions) {}
 }
