@@ -3,8 +3,9 @@
 Educational Ludo game, Software Engineering course project (University of Haifa).
 Built with Java 21 and JavaFX.
 
-Version 0.2.0 (Iteration 2) has the Easy and Medium difficulties. Medium adds an outer path, the Boost die,
-question squares and surprise squares.
+Version 0.3.0 (Iteration 3) has the Easy, Medium and Hard difficulties. Medium adds an outer path, the Boost die,
+question squares and surprise squares. Hard adds the largest board, with three paths and the UltraBoost die.
+An administrator can manage the questions from the main menu.
 
 ## Requirements
 - Java 21 or newer
@@ -12,16 +13,16 @@ question squares and surprise squares.
 - Macs: Apple Silicon only (Intel Macs are not supported in this version)
 
 ## Download
-Get `ludo-0.2.0.jar` from the [Releases](../../releases) page.
+Get `ludo-0.3.0.jar` from the [Releases](../../releases) page.
 
 ## How to start
 | System | How |
 |---|---|
 | Windows | Double-click the JAR |
 | macOS | Double-click the JAR. The first time, macOS blocks it: open System Settings → Privacy & Security and click "Open Anyway" |
-| Linux | Run `java -jar ludo-0.2.0.jar` in the JAR's folder |
+| Linux | Run `java -jar ludo-0.3.0.jar` in the JAR's folder |
 
-`java -jar ludo-0.2.0.jar` works on every system.
+`java -jar ludo-0.3.0.jar` works on every system.
 
 ## Game history
 Finished games are saved to `Ludo Sloth/history.csv` in your home folder
@@ -29,13 +30,22 @@ Finished games are saved to `Ludo Sloth/history.csv` in your home folder
 The folder and file are created automatically.
 
 ## Question bank
-Medium games ask questions from an encrypted file, `Ludo Sloth/questions.enc`, in the same folder.
+Medium and Hard games ask questions from an encrypted file, `Ludo Sloth/questions.enc`, in the same folder.
 The game creates it on first start. If the file is missing it is restored silently; if it is damaged,
 the game restores the original questions and tells you.
 
+Upgrading from 0.2.0: the game keeps your existing `questions.enc` (30 questions). To get the 40-question bank
+of this version, move that file out of the `Ludo Sloth` folder before starting the game.
+
+## Question administration
+Choose **Question Administration** in the main menu and enter the administrator password.
+The initial password is `Sloth-Tree-Claws-2026!`. You can change it with **Change Password** on the administration screen.
+The bank always keeps at least 30 questions and at least one question per difficulty.
+If the question bank file is restored (see above), the initial password is restored with it.
+
 ## Building from source
 ```
-./mvnw package       # builds target/ludo-0.2.0.jar
+./mvnw package       # builds target/ludo-0.3.0.jar
 ./mvnw test          # runs the unit tests
 ./mvnw javafx:run    # runs the game without building a JAR
 ```
