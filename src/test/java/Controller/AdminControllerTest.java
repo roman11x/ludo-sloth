@@ -99,13 +99,13 @@ class AdminControllerTest {
     }
 
     @Test
-    void factoryBankListsThirtyQuestionsWithEveryDifficulty(@TempDir Path tempDir) {
+    void factoryBankListsFortyQuestionsWithEveryDifficulty(@TempDir Path tempDir) {
         BankController bankController = new BankController(tempDir.resolve("Ludo Sloth").resolve("question.enc"));
         assertFalse(bankController.loadingFailed());
         QuestionBankAdmin admin = bankController.getAdminBank();
         AdminController.QuestionRows rows = AdminController.questionRows(admin.allQuestions());
-        assertEquals(30, rows.total());
-        assertEquals(30, rows.easy() + rows.medium() + rows.hard());
+        assertEquals(40, rows.total());
+        assertEquals(40, rows.easy() + rows.medium() + rows.hard());
         assertTrue(rows.easy() > 0 && rows.medium() > 0 && rows.hard() > 0);
         assertEquals(AdminController.LoginOutcome.WRONG, AdminController.checkPassword(admin, "not the password"));
     }

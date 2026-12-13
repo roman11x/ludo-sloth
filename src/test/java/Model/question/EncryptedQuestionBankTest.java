@@ -12,7 +12,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EncryptedQuestionBankTest {
-    private static final int QUESTION_COUNT = 30;
+    private static final int QUESTION_COUNT = 40;
 
 
     void setupQuestionsFile(Path tempDir) throws IOException {
