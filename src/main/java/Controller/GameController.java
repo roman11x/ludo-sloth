@@ -116,6 +116,7 @@ public class GameController implements GameListener {
         configureDiceMode(game.turnManager().isUltraBoostTurn(), game.difficulty() != Difficulty.EASY);
         effects = new SquareEffectController(game, new SquareEffectDialogs(boardView.getRoot()),
                 this::lockForEffect, this::unlockAfterEffect);
+        WindowCloseGuard.register(boardView.getRoot(), this::requestLeaveGame);
     }
 
     /**
@@ -143,10 +144,24 @@ public class GameController implements GameListener {
         Objects.requireNonNull(action, "action");
         if (stopped || game.isFinished()) return;
         boardView.setOnMainMenu(() -> {
-            if (stopped || game.isFinished() || !boardView.confirmLeaveGame()) return;
-            stop();
+            if (stopped || game.isFinished() || !requestLeaveGame()) return;
             action.run();
         });
+    }
+
+    /** One confirmation for window close and Main Menu; abandoning a game never reports completion. */
+    private boolean requestLeaveGame() {
+        if (stopped || game.isFinished()) return true;
+        // A modal confirmation runs a nested JavaFX event loop. Do not let the pending dice
+        // callback move a piece or pass the turn while the player decides whether to leave.
+        boolean resumeDice = diceView.pauseAnimation();
+        try {
+            if (!boardView.confirmLeaveGame()) return false;
+            stop();
+            return true;
+        } finally {
+            if (!stopped && resumeDice) diceView.resumeAnimation();
+        }
     }
 
     /**
