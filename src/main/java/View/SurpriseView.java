@@ -190,6 +190,7 @@ public class SurpriseView {
         requireText(playerName, "player name");
         Label dice = new Label("Standard die 1–6 + UltraBoost die 1–6");
         dice.getStyleClass().add("results-tag-outline");
+        dice.setWrapText(true);
         announce(gameScreen, playerName, "Extra turn with UltraBoost",
                 new VBox(8, text(playerName + " rolls again now, with the Standard die and the UltraBoost die."), dice),
                 onContinue);
@@ -594,17 +595,22 @@ public class SurpriseView {
         }
     }
 
-    /** Fits the content, but never taller than the screen, so Continue is always on screen. */
+    /** Fits the content, but never wider than a narrow window or taller than the screen. */
     private void resize() {
         if (stage == null || !stage.isShowing()) {
             return;
         }
+        Window owner = stage.getOwner();
+        double dialogWidth = Math.min(WIDTH, Math.max(360, owner.getWidth() - 2 * SCREEN_MARGIN));
+        content.setMinWidth(dialogWidth);
+        content.setPrefWidth(dialogWidth);
+        content.setMaxWidth(dialogWidth);
+        double innerWidth = dialogWidth - 2 * 24 - 2 * 4;
         Node scrolled = scroll.getContent();
         // Newly added choices must have their styles before their height is measured
         content.applyCss();
-        scroll.setPrefViewportHeight(scrolled.prefHeight(INNER_WIDTH));
+        scroll.setPrefViewportHeight(scrolled.prefHeight(innerWidth));
         stage.sizeToScene();
-        Window owner = stage.getOwner();
         Rectangle2D area = Screen.getScreensForRectangle(owner.getX(), owner.getY(), owner.getWidth(), owner.getHeight())
                 .stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
         double maxHeight = area.getHeight() - 2 * SCREEN_MARGIN;
@@ -631,6 +637,7 @@ public class SurpriseView {
         Button button = new Button((keyNumber == 0 ? "" : keyNumber + "   ") + label, colourCircle(colour));
         button.setContentDisplay(ContentDisplay.LEFT);
         button.setGraphicTextGap(10);
+        button.setWrapText(true);
         button.getStyleClass().addAll("ludo-button", "surprise-option");
         button.setMaxWidth(Double.MAX_VALUE);
         button.setAccessibleText(label);

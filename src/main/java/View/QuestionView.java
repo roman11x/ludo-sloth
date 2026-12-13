@@ -274,6 +274,7 @@ public class QuestionView {
         text.getStyleClass().add("question-answer-text");
         text.setWrapText(true);
         // A definite width, so a wrapping answer's height is computed for the width it really gets
+        text.setMinWidth(0);
         text.setPrefWidth(ANSWER_TEXT_WIDTH);
         text.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(text, Priority.ALWAYS);
@@ -378,8 +379,15 @@ public class QuestionView {
      * give it less, and it scrolls.
      */
     private void fitQuestionPart() {
+        double dialogWidth = stage == null || stage.getOwner() == null
+                ? WIDTH
+                : Math.min(WIDTH, Math.max(360, stage.getOwner().getWidth() - 2 * SCREEN_MARGIN));
+        content.setMinWidth(dialogWidth);
+        content.setPrefWidth(dialogWidth);
+        content.setMaxWidth(dialogWidth);
+        double innerWidth = dialogWidth - 2 * 24 - 2 * 4;
         Node questionPart = scroll.getContent();
-        scroll.setPrefViewportHeight(questionPart.prefHeight(INNER_WIDTH));
+        scroll.setPrefViewportHeight(questionPart.prefHeight(innerWidth));
     }
 
     /** Fits the content, but never taller than the screen, so Continue is always on screen. */
