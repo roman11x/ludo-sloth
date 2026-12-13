@@ -261,10 +261,10 @@ public class BoardView {
         ButtonType leave = new ButtonType("Leave game", ButtonBar.ButtonData.OK_DONE);
         ButtonType keep = new ButtonType("Keep playing", ButtonBar.ButtonData.CANCEL_CLOSE);
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION,
-                "This game is still in progress. Returning to the main menu will end it without saving a result.",
+                "This game is still in progress. Leaving now will end it without saving a result.",
                 leave, keep);
         alert.setTitle("Leave game");
-        alert.setHeaderText("Return to the main menu?");
+        alert.setHeaderText("Leave the current game?");
         if (root.getScene() != null && root.getScene().getWindow() != null) {
             alert.initOwner(root.getScene().getWindow());
         }
