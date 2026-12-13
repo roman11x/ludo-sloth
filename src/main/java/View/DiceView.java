@@ -2,6 +2,7 @@ package View;
 
 import java.util.Random;
 
+import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.event.EventHandler;
@@ -265,6 +266,18 @@ public class DiceView {
     public void setEffectResolving(boolean resolving) {
         effectResolving = resolving;
         updateRollButton();
+    }
+
+    /** Pauses a running roll while a modal leave-game confirmation is open. */
+    public boolean pauseAnimation() {
+        if (rolling == null || rolling.getStatus() != Animation.Status.RUNNING) return false;
+        rolling.pause();
+        return true;
+    }
+
+    /** Continues the same roll, with its original result and callback, after cancellation. */
+    public void resumeAnimation() {
+        if (rolling != null && rolling.getStatus() == Animation.Status.PAUSED) rolling.play();
     }
 
     /** Cancels pending visual callbacks when the game screen is left. */

@@ -4,26 +4,39 @@ import Model.board.SquareType;
 import Model.player.PlayerColor;
 
 import Controller.GameController;
+import Controller.ResultsController;
+import Controller.WindowCloseGuard;
 import View.BoardView;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.DialogPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
+import javafx.util.Duration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -34,6 +47,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfSystemProperty(named = "sloth.fx.tests", matches = "true")
 class SurpriseUiSmokeTest {
     private static final AtomicReference<Throwable> asyncFailure = new AtomicReference<>();
+    @TempDir Path exitFolder;
     private record Running(SquareEffectIntegrationTest.Fixture f, BoardView board, Stage stage, GameController controller) { }
 
     @BeforeAll static void startFx() throws Exception {
@@ -226,5 +240,254 @@ class SurpriseUiSmokeTest {
         } finally {
             fx(() -> { run.controller().stop(); run.stage().close(); return null; });
         }
+    }
+
+    private static final class ExitBoard extends BoardView {
+        BooleanSupplier answer = () -> false;
+        int confirmations;
+
+        @Override public boolean confirmLeaveGame() {
+            confirmations++;
+            return answer.getAsBoolean();
+        }
+    }
+
+    private record ExitRun(Game game, BoardView board, Stage stage, GameController controller,
+                           Path history, AtomicInteger resultScreens) { }
+
+    /** Real results wiring, isolated history, controlled die and first player. */
+    private ExitRun exitGame(BoardView board, int face, boolean pieceOnTrack) throws Exception {
+        Path history = exitFolder.resolve("history.csv");
+        return fx(() -> {
+            Game game = new Game(List.of(
+                    new Model.player.Player("Green", PlayerColor.GREEN),
+                    new Model.player.Player("Blue", PlayerColor.BLUE)),
+                    () -> face, new Random(42), new Random() {
+                        @Override public int nextInt(int bound) { return 0; }
+                    });
+            if (pieceOnTrack) {
+                var piece = game.players().getFirst().pieces().getFirst();
+                var source = game.board().occupancy().entrySet().stream()
+                        .filter(e -> e.getValue().contains(piece)).findFirst().orElseThrow().getKey();
+                game.board().movePiece(piece, source, game.routes().get(piece.color()).start());
+            }
+            Stage stage = new Stage();
+            Scene scene = new Scene(board.getRoot(), 1080, 850);
+            scene.getStylesheets().add(getClass().getResource("/View/ludo.css").toExternalForm());
+            stage.setScene(scene);
+            // Same dispatch as LudoApp: the currently shown root owns the close decision.
+            stage.setOnCloseRequest(event -> {
+                if (!WindowCloseGuard.canClose(scene.getRoot())) event.consume();
+            });
+            GameController controller = new GameController(board, game);
+            AtomicInteger screens = new AtomicInteger();
+            ResultsController results = new ResultsController(root -> screens.incrementAndGet(),
+                    () -> { }, () -> { }, history);
+            results.showWhenOver(controller);
+            controller.setOnMainMenu(() -> { });
+            stage.show();
+            return new ExitRun(game, board, stage, controller, history, screens);
+        });
+    }
+
+    /** Snapshot mutable occupancy too; elapsed time is intentionally allowed to keep increasing. */
+    private static List<Object> exitState(Game game) {
+        Map<Model.board.Position, List<Model.player.Piece>> occupancy = new HashMap<>();
+        game.board().occupancy().forEach((p, pieces) -> occupancy.put(p, List.copyOf(pieces)));
+        return List.of(Map.copyOf(occupancy), game.turnManager().currentPlayer(),
+                game.turnManager().phase(), List.copyOf(game.legalMoves()), List.copyOf(game.ranking()),
+                game.pendingSquareEffect(), game.pendingQuestion(), game.pendingOpponentMove(), game.isFinished());
+    }
+
+    private static void closeExitRun(ExitRun run) throws Exception {
+        fx(() -> { run.controller().stop(); run.stage().hide(); return null; });
+    }
+
+    @Test
+    void cancellingWindowClosePreservesTheGameAndStillAllowsRolling() throws Exception {
+        ExitBoard board = fx(ExitBoard::new);
+        ExitRun run = exitGame(board, 1, false);
+        try {
+            fx(() -> {
+                List<Object> before = exitState(run.game());
+                assertFalse(WindowCloseGuard.canClose(board.getRoot()));
+                assertEquals(1, board.confirmations);
+                assertEquals(before, exitState(run.game()));
+                assertEquals(0, run.resultScreens().get());
+                assertTrue(button(board.getRoot(), t -> t.startsWith("Roll")).isVisible());
+                button(board.getRoot(), t -> t.startsWith("Roll")).fire();
+                return null;
+            });
+            waitFor(() -> run.game().turnManager().currentPlayer().color() == PlayerColor.BLUE);
+            assertFalse(Files.exists(run.history()));
+        } finally { closeExitRun(run); }
+    }
+
+    @Test
+    void cancellingWindowClosePreservesTheRollAndSelectableMoves() throws Exception {
+        ExitBoard board = fx(ExitBoard::new);
+        ExitRun run = exitGame(board, 6, false);
+        try {
+            fx(() -> { button(board.getRoot(), t -> t.startsWith("Roll")).fire(); return null; });
+            waitFor(() -> !button(board.getRoot(), "Back to Main Menu"::equals).isDisabled());
+            fx(() -> {
+                assertEquals(TurnPhase.WAITING_FOR_MOVE, run.game().turnManager().phase());
+                assertEquals(4, run.game().legalMoves().size());
+                List<Object> before = exitState(run.game());
+                assertFalse(WindowCloseGuard.canClose(board.getRoot()));
+                assertEquals(before, exitState(run.game()));
+                // The original selectable piece still works through the UI/controller callback.
+                Node piece = board.getRoot().lookupAll(".board-piece").stream()
+                        .filter(n -> n.getAccessibleText().startsWith("Green piece 1,"))
+                        .findFirst().orElseThrow();
+                Event.fireEvent(piece, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER,
+                        false, false, false, false));
+                assertTrue(run.game().board().piecesAt(run.game().routes().get(PlayerColor.GREEN).start())
+                        .contains(run.game().players().getFirst().pieces().getFirst()));
+                assertEquals(PlayerColor.GREEN, run.game().turnManager().currentPlayer().color());
+                assertEquals(TurnPhase.WAITING_FOR_ROLL, run.game().turnManager().phase());
+                return null;
+            });
+            assertFalse(Files.exists(run.history()));
+        } finally { closeExitRun(run); }
+    }
+
+    @Test
+    void leavingDuringTheRollCancelsAutomaticMovementAndDoesNotSaveAnUnfinishedGame() throws Exception {
+        ExitBoard board = fx(ExitBoard::new);
+        ExitRun run = exitGame(board, 2, true);
+        try {
+            List<Object> abandoned = fx(() -> {
+                button(board.getRoot(), t -> t.startsWith("Roll")).fire();
+                assertEquals(TurnPhase.WAITING_FOR_MOVE, run.game().turnManager().phase());
+                List<Object> before = exitState(run.game());
+                board.answer = () -> true;
+                assertTrue(WindowCloseGuard.canClose(board.getRoot()));
+                assertEquals(before, exitState(run.game()));
+                return before;
+            });
+            Thread.sleep(1000); // Longer than the dice animation: its callback must be cancelled.
+            fx(() -> {
+                assertEquals(abandoned, exitState(run.game()));
+                assertTrue(button(board.getRoot(), t -> t.startsWith("Roll")).isDisabled());
+                assertTrue(WindowCloseGuard.canClose(board.getRoot()));
+                assertEquals(1, board.confirmations); // An abandoned controller does not ask again.
+                assertEquals(0, run.resultScreens().get());
+                return null;
+            });
+            assertFalse(Files.exists(run.history()));
+        } finally { closeExitRun(run); }
+    }
+
+    @Test
+    void cancellingDuringAModalCloseConfirmationPausesThenResumesTheSameRoll() throws Exception {
+        ExitBoard board = fx(ExitBoard::new);
+        ExitRun run = exitGame(board, 2, true);
+        try {
+            fx(() -> {
+                button(board.getRoot(), t -> t.startsWith("Roll")).fire();
+                List<Object> before = exitState(run.game());
+                board.answer = () -> {
+                    Object loop = new Object();
+                    PauseTransition later = new PauseTransition(Duration.millis(1000));
+                    later.setOnFinished(event -> {
+                        // Simulate the nested event loop of Alert.showAndWait(), after the
+                        // original dice animation would otherwise have auto-moved the piece.
+                        try { assertEquals(before, exitState(run.game())); }
+                        catch (Throwable failure) { asyncFailure.set(failure); }
+                        finally { Platform.exitNestedEventLoop(loop, null); }
+                    });
+                    later.play();
+                    Platform.enterNestedEventLoop(loop);
+                    return false;
+                };
+                assertFalse(WindowCloseGuard.canClose(board.getRoot()));
+                assertNull(asyncFailure.get());
+                assertEquals(before, exitState(run.game()));
+                return null;
+            });
+            waitFor(() -> run.game().turnManager().currentPlayer().color() == PlayerColor.BLUE);
+            fx(() -> {
+                var green = run.game().players().getFirst();
+                var expected = run.game().routes().get(PlayerColor.GREEN).positions().get(2);
+                assertTrue(run.game().board().piecesAt(expected).contains(green.pieces().getFirst()));
+                return null;
+            });
+            assertFalse(Files.exists(run.history()));
+        } finally { closeExitRun(run); }
+    }
+
+    @Test
+    void mainMenuUsesTheSameConfirmationAndDoesNotChangeExistingHistory() throws Exception {
+        ExitBoard board = fx(ExitBoard::new);
+        ExitRun run = exitGame(board, 1, false);
+        new Model.history.HistoryWriter(run.history()).saveRecord(new Model.history.GameRecord(
+                Model.Difficulty.EASY, java.time.LocalDateTime.of(2026, 12, 13, 12, 0),
+                List.of("Earlier winner", "Earlier runner-up"), java.time.Duration.ofMinutes(1)));
+        String history = Files.readString(run.history());
+        try {
+            fx(() -> {
+                AtomicInteger navigation = new AtomicInteger();
+                run.controller().setOnMainMenu(navigation::incrementAndGet);
+                List<Object> before = exitState(run.game());
+                button(board.getRoot(), "Back to Main Menu"::equals).fire();
+                assertEquals(0, navigation.get());
+                assertEquals(before, exitState(run.game()));
+                board.answer = () -> true;
+                button(board.getRoot(), "Back to Main Menu"::equals).fire();
+                assertEquals(1, navigation.get());
+                assertEquals(2, board.confirmations);
+                assertEquals(before, exitState(run.game()));
+                assertEquals(0, run.resultScreens().get());
+                return null;
+            });
+            assertEquals(history, Files.readString(run.history()));
+        } finally { closeExitRun(run); }
+    }
+
+    /** The real Alert has safe defaults, and dismissing it is the same as Keep playing. */
+    private static void answerLeaveDialog(boolean leave, boolean dismiss) {
+        PauseTransition answer = new PauseTransition(Duration.millis(120));
+        answer.setOnFinished(event -> {
+            Window dialog = Window.getWindows().stream().filter(Window::isShowing)
+                    .filter(w -> w.getScene().getRoot() instanceof DialogPane).findFirst().orElseThrow();
+            DialogPane pane = (DialogPane) dialog.getScene().getRoot();
+            try {
+                assertTrue(pane.getContentText().contains("without saving a result"));
+                assertTrue(button(pane, "Keep playing"::equals).isDefaultButton());
+                assertFalse(button(pane, "Leave game"::equals).isDefaultButton());
+                if (dismiss) Event.fireEvent(dialog, new WindowEvent(dialog, WindowEvent.WINDOW_CLOSE_REQUEST));
+                else button(pane, (leave ? "Leave game" : "Keep playing")::equals).fire();
+            } catch (Throwable failure) {
+                asyncFailure.set(failure);
+                dialog.hide();
+            }
+        });
+        answer.play();
+    }
+
+    @Test
+    void realWindowCloseOffersKeepPlayingDialogDismissalAndConfirmedExitWithoutSaving() throws Exception {
+        ExitRun run = exitGame(fx(BoardView::new), 1, false);
+        try {
+            fx(() -> {
+                List<Object> before = exitState(run.game());
+                for (boolean dismiss : new boolean[]{false, true}) {
+                    answerLeaveDialog(false, dismiss);
+                    Event.fireEvent(run.stage(), new WindowEvent(run.stage(), WindowEvent.WINDOW_CLOSE_REQUEST));
+                    assertNull(asyncFailure.get());
+                    assertTrue(run.stage().isShowing());
+                    assertEquals(before, exitState(run.game()));
+                }
+                answerLeaveDialog(true, false);
+                Event.fireEvent(run.stage(), new WindowEvent(run.stage(), WindowEvent.WINDOW_CLOSE_REQUEST));
+                assertNull(asyncFailure.get());
+                assertFalse(run.stage().isShowing());
+                assertEquals(before, exitState(run.game()));
+                assertEquals(0, run.resultScreens().get());
+                return null;
+            });
+            assertFalse(Files.exists(run.history()));
+        } finally { closeExitRun(run); }
     }
 }
