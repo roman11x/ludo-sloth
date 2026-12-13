@@ -126,6 +126,11 @@ public class ResultsView {
 
     /** UI only: the controller performs retries and decides whether navigation proceeds. */
     public LeaveChoice confirmUnsavedResults() {
+        return confirmUnsavedResults(root);
+    }
+
+    /** The warning belongs to the visible board too, while Results are waiting to be displayed. */
+    public LeaveChoice confirmUnsavedResults(Parent ownerScreen) {
         ButtonType retry = new ButtonType("Retry saving", ButtonBar.ButtonData.YES);
         ButtonType stay = new ButtonType("Stay here", ButtonBar.ButtonData.CANCEL_CLOSE);
         ButtonType leave = new ButtonType("Continue without saving", ButtonBar.ButtonData.NO);
@@ -133,8 +138,8 @@ public class ResultsView {
                 "Your game results have not been saved. Leaving now will lose them.", retry, stay, leave);
         alert.setTitle("Unsaved game results");
         alert.setHeaderText("Save results before leaving?");
-        if (root.getScene() != null && root.getScene().getWindow() != null) {
-            alert.initOwner(root.getScene().getWindow());
+        if (ownerScreen.getScene() != null && ownerScreen.getScene().getWindow() != null) {
+            alert.initOwner(ownerScreen.getScene().getWindow());
         }
         ButtonType chosen = alert.showAndWait().orElse(stay);
         if (chosen == retry) return LeaveChoice.RETRY;

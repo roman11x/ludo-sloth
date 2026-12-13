@@ -22,6 +22,16 @@ public final class WindowCloseGuard {
                 .put(KEY, Objects.requireNonNull(guard, "guard"));
     }
 
+    /** Overrides the current guard only in a particular state, preserving its other decisions. */
+    static void registerWhen(Parent screen, BooleanSupplier condition, BooleanSupplier guard) {
+        Objects.requireNonNull(screen, "screen");
+        Objects.requireNonNull(condition, "condition");
+        Objects.requireNonNull(guard, "guard");
+        BooleanSupplier previous = (BooleanSupplier) screen.getProperties().get(KEY);
+        register(screen, () -> condition.getAsBoolean()
+                ? guard.getAsBoolean() : previous == null || previous.getAsBoolean());
+    }
+
     /** Screens without unsaved data allow closing immediately. */
     public static boolean canClose(Parent screen) {
         Object guard = Objects.requireNonNull(screen, "screen").getProperties().get(KEY);
