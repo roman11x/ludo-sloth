@@ -30,7 +30,10 @@ import javafx.scene.text.Text;
 public class HistoryView {
 
     private static final double ROW_HEIGHT = 34;
+    private static final double CELL_VERTICAL_PADDING = 10;
     private static final double HEADER_HEIGHT = 40;
+    private static final double HORIZONTAL_SCROLLBAR_ALLOWANCE = 18;
+    private static final int EXACT_HEIGHT_ROW_LIMIT = 40;
     private static final double MIN_TABLE_HEIGHT = 120;
     private static final double CONTENT_MAX_WIDTH = 900;
     private static final double HEADER_FONT_SIZE = 14;
@@ -51,8 +54,8 @@ public class HistoryView {
         title.getStyleClass().add("ludo-screen-title");
         title.setMinHeight(Region.USE_PREF_SIZE);
 
-        // Completed games table; virtualised so long histories scroll smoothly, fills the full
-        // table width when columns fit, and scrolls horizontally when the window is narrower
+        // Completed games table: TableView builds cells only for visible rows so large histories
+        // stay responsive, fills the table width when columns fit, and scrolls horizontally when narrower
         List<TableColumn<GameRow, String>> columns = List.of(
                 column("Game no.", GameRow::number, 64, false),
                 column("Date and time", GameRow::dateTime, 140, false),
@@ -79,7 +82,9 @@ public class HistoryView {
         });
         table.getStyleClass().add("history-table");
         table.setMinHeight(MIN_TABLE_HEIGHT);
-        table.prefHeightProperty().bind(Bindings.size(table.getItems()).multiply(ROW_HEIGHT).add(HEADER_HEIGHT));
+        table.prefHeightProperty().bind(Bindings.createDoubleBinding(
+                () -> estimatedTableHeight(columns, minTableWidth),
+                table.getItems(), table.widthProperty(), columns.get(3).widthProperty()));
         table.setAccessibleText("Completed games, newest first");
         listArea = new StackPane(table);
 
@@ -201,13 +206,56 @@ public class HistoryView {
     }
 
     /**
+     * Estimates the table's preferred height so short histories with wrapped player names grow to
+     * fit without an unnecessary vertical scrollbar, while large histories short-circuit in O(1).
+     */
+    private double estimatedTableHeight(List<TableColumn<GameRow, String>> columns, double minTableWidth) {
+        List<GameRow> items = table.getItems();
+        double extra = table.getWidth() > 0 && table.getWidth() < minTableWidth ? HORIZONTAL_SCROLLBAR_ALLOWANCE : 0;
+        if (items.size() > EXACT_HEIGHT_ROW_LIMIT) {
+            return items.size() * ROW_HEIGHT + HEADER_HEIGHT + extra;
+        }
+        double[] placeWidths = {
+                Math.max(40, columns.get(3).getWidth() - CELL_SIDE_PADDING),
+                Math.max(40, columns.get(4).getWidth() - CELL_SIDE_PADDING),
+                Math.max(40, columns.get(5).getWidth() - CELL_SIDE_PADDING),
+                Math.max(40, columns.get(6).getWidth() - CELL_SIDE_PADDING)
+        };
+        if (columns.get(3).getWidth() <= 0) {
+            for (int i = 0; i < placeWidths.length; i++) {
+                placeWidths[i] = Math.max(40, columns.get(3 + i).getPrefWidth() - CELL_SIDE_PADDING);
+            }
+        }
+        Text probe = new Text();
+        probe.setFont(Font.font(Font.getDefault().getFamily(), HEADER_FONT_SIZE));
+        double totalHeight = HEADER_HEIGHT + extra;
+        for (GameRow row : items) {
+            String[] names = {row.first(), row.second(), row.third(), row.fourth()};
+            double rowHeight = ROW_HEIGHT;
+            for (int i = 0; i < names.length; i++) {
+                if (names[i] == null || names[i].isEmpty()) {
+                    continue;
+                }
+                probe.setText(names[i]);
+                probe.setWrappingWidth(placeWidths[i]);
+                double needed = Math.ceil(probe.getLayoutBounds().getHeight()) + CELL_VERTICAL_PADDING;
+                if (needed > rowHeight) {
+                    rowHeight = needed;
+                }
+            }
+            totalHeight += rowHeight;
+        }
+        return totalHeight;
+    }
+
+    /**
      * Wraps long player names inside the column width while keeping normal rows at {@link #ROW_HEIGHT}.
      */
     private static final class WrappingCell extends TableCell<GameRow, String> {
         private final Text text = new Text();
 
         WrappingCell(TableColumn<GameRow, String> column) {
-            text.getStyleClass().add("question-table-text");
+            text.getStyleClass().add("history-table-text");
             text.wrappingWidthProperty().bind(column.widthProperty().subtract(CELL_SIDE_PADDING));
             setMinHeight(ROW_HEIGHT);
             setPrefHeight(Region.USE_COMPUTED_SIZE);

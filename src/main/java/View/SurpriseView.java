@@ -644,18 +644,21 @@ public class SurpriseView {
         return button;
     }
 
-    private static Node pieceLine(String colour, String sentence) {
-        HBox line = new HBox(10, colourCircle(colour), text(sentence));
+    private Node pieceLine(String colour, String sentence) {
+        Label label = text(sentence);
+        HBox.setHgrow(label, Priority.ALWAYS);
+        HBox line = new HBox(10, colourCircle(colour), label);
         line.setAlignment(Pos.CENTER_LEFT);
         return line;
     }
 
-    private static Label text(String sentence) {
+    private Label text(String sentence) {
         Label label = new Label(sentence);
         label.getStyleClass().add("surprise-text");
         label.setWrapText(true);
-        // A definite width, so a wrapping line's height is computed for the width it really gets
-        label.setPrefWidth(INNER_WIDTH - 40);
+        // Track the dialog's actual width so wrapped text fits even when narrower than 520px
+        label.setMinWidth(0);
+        label.prefWidthProperty().bind(content.prefWidthProperty().subtract(2 * 24 + 2 * 4 + 40));
         label.setMaxWidth(Double.MAX_VALUE);
         return label;
     }

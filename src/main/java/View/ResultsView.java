@@ -5,6 +5,7 @@ import java.util.Locale;
 
 import javafx.application.Platform;
 import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
@@ -15,6 +16,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -35,7 +37,7 @@ public class ResultsView {
     private final VBox ranking = new VBox(6);
     private final Label durationValue = text("", "results-info-value");
     private final Label difficultyValue = text("", "results-info-value");
-    private final FlowPane saveStatus = new FlowPane(10, 8);
+    private final StatusBanner saveStatus = new StatusBanner();
     private final Button retryButton = new Button("Retry saving");
 
     /** The player's answer when leaving with unsaved results (HIST-015). */
@@ -56,7 +58,6 @@ public class ResultsView {
         info.setAlignment(Pos.CENTER);
 
         // Save line, hidden until the save outcome is known
-        saveStatus.setAlignment(Pos.CENTER_LEFT);
         saveStatus.setVisible(false);
         saveStatus.setManaged(false);
         retryButton.getStyleClass().addAll("ludo-button", "ludo-button-compact");
@@ -87,7 +88,6 @@ public class ResultsView {
         content.setMaxHeight(Region.USE_PREF_SIZE);
         ranking.setPrefWidth(CONTENT_WIDTH);
         saveStatus.setPrefWidth(CONTENT_WIDTH);
-        saveStatus.setPrefWrapLength(704);
         saveStatus.setMinHeight(Region.USE_PREF_SIZE);
 
         // One centred group at any window size; scrollbars appear only if the window is smaller than the content
@@ -184,11 +184,11 @@ public class ResultsView {
         HBox.setHgrow(message, Priority.ALWAYS);
         HBox messageGroup = new HBox(10, tag, message);
         messageGroup.setAlignment(Pos.CENTER_LEFT);
-        messageGroup.setPrefWidth(saved ? CONTENT_WIDTH : 430);
+        messageGroup.setMinWidth(0);
         messageGroup.setMaxWidth(Double.MAX_VALUE);
         retryButton.setVisible(!saved);
         retryButton.setManaged(!saved);
-        saveStatus.getChildren().setAll(messageGroup, retryButton);
+        saveStatus.setContent(messageGroup, saved ? null : retryButton);
         saveStatus.getStyleClass().setAll("results-status", saved ? "results-status-saved" : "results-status-failed");
         saveStatus.setAccessibleText(message.getText());
     }
@@ -246,5 +246,103 @@ public class ResultsView {
         Label label = new Label(value);
         label.getStyleClass().add(styleClass);
         return label;
+    }
+
+    /**
+     * Lays out the save-status message and optional Retry button side by side when there is room
+     * (800x600 and larger) and stacks Retry below the message when narrow, shrinking the message
+     * to fit the available width with no horizontal overflow.
+     */
+    private static final class StatusBanner extends Pane {
+
+        private static final double HGAP = 10;
+        private static final double VGAP = 8;
+        private static final double MIN_SIDE_BY_SIDE_MESSAGE = 280;
+
+        private Region messageNode;
+        private Region actionNode;
+
+        private void setContent(Region messageNode, Region actionNode) {
+            this.messageNode = messageNode;
+            this.actionNode = actionNode;
+            if (actionNode == null) {
+                getChildren().setAll(messageNode);
+            } else {
+                getChildren().setAll(messageNode, actionNode);
+            }
+            requestLayout();
+        }
+
+        private boolean sideBySide(double innerWidth) {
+            if (actionNode == null) {
+                return true;
+            }
+            return innerWidth <= 0 || innerWidth >= MIN_SIDE_BY_SIDE_MESSAGE + HGAP + actionNode.prefWidth(-1);
+        }
+
+        @Override
+        public Orientation getContentBias() {
+            return Orientation.HORIZONTAL;
+        }
+
+        @Override
+        protected double computeMinWidth(double height) {
+            Insets insets = getInsets();
+            double contentMin = actionNode == null ? 0 : actionNode.prefWidth(-1);
+            return insets.getLeft() + contentMin + insets.getRight();
+        }
+
+        @Override
+        protected double computeMinHeight(double width) {
+            return computePrefHeight(width);
+        }
+
+        @Override
+        protected double computePrefHeight(double width) {
+            if (messageNode == null) {
+                return 0;
+            }
+            Insets insets = getInsets();
+            double innerW = width <= 0 ? CONTENT_WIDTH : Math.max(1, width - insets.getLeft() - insets.getRight());
+            if (actionNode == null) {
+                return insets.getTop() + messageNode.prefHeight(innerW) + insets.getBottom();
+            }
+            double actW = actionNode.prefWidth(-1);
+            double actH = actionNode.prefHeight(actW);
+            if (sideBySide(innerW)) {
+                double msgW = Math.max(1, innerW - HGAP - actW);
+                return insets.getTop() + Math.max(messageNode.prefHeight(msgW), actH) + insets.getBottom();
+            }
+            return insets.getTop() + messageNode.prefHeight(innerW) + VGAP + actH + insets.getBottom();
+        }
+
+        @Override
+        protected void layoutChildren() {
+            if (messageNode == null) {
+                return;
+            }
+            Insets insets = getInsets();
+            double x = insets.getLeft();
+            double y = insets.getTop();
+            double innerW = Math.max(1, getWidth() - insets.getLeft() - insets.getRight());
+            if (actionNode == null) {
+                double msgH = messageNode.prefHeight(innerW);
+                messageNode.resizeRelocate(x, y, innerW, msgH);
+                return;
+            }
+            double actW = Math.min(innerW, actionNode.prefWidth(-1));
+            double actH = actionNode.prefHeight(actW);
+            if (sideBySide(innerW)) {
+                double msgW = Math.max(1, innerW - HGAP - actW);
+                double msgH = messageNode.prefHeight(msgW);
+                double rowH = Math.max(msgH, actH);
+                messageNode.resizeRelocate(x, y + (rowH - msgH) / 2, msgW, msgH);
+                actionNode.resizeRelocate(x + innerW - actW, y + (rowH - actH) / 2, actW, actH);
+            } else {
+                double msgH = messageNode.prefHeight(innerW);
+                messageNode.resizeRelocate(x, y, innerW, msgH);
+                actionNode.resizeRelocate(x, y + msgH + VGAP, actW, actH);
+            }
+        }
     }
 }
