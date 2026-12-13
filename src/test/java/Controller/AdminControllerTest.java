@@ -99,7 +99,7 @@ class AdminControllerTest {
     }
 
     @Test
-    void factoryBankListsThirtyQuestionsWithEveryDifficulty(@TempDir Path tempDir) {
+    void factoryBankListsFortyQuestionsWithEveryDifficulty(@TempDir Path tempDir) {
         BankController bankController = new BankController(tempDir.resolve("Ludo Sloth").resolve("question.enc"));
         assertFalse(bankController.loadingFailed());
         QuestionBankAdmin admin = bankController.getAdminBank();
