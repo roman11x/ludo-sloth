@@ -29,8 +29,9 @@ public class ResultsController {
     private final Consumer<Parent> showScreen;
     private final Path historyFile;
     private final ResultsView view = new ResultsView();
-    private Game shownGame;
+    private Game preparedGame;
     private ResultSave pendingSave;
+    private Parent waitingScreen;
 
     /**
      * Saves to the standard history file, {@link HistoryFile#path()}.
@@ -59,10 +60,14 @@ public class ResultsController {
     }
 
     /**
-     * Opens the Results screen when the game played by {@code gameController} ends.
+     * Saves immediately on completion, guards the waiting board, then opens Results after its delay.
      */
     public void showWhenOver(GameController gameController) {
-        gameController.setOnGameOver(this::show);
+        Objects.requireNonNull(gameController, "gameController");
+        waitingScreen = gameController.gameScreen();
+        gameController.setOnFinishedClose(this::requestLeave);
+        gameController.setOnGameOver(this::prepare);
+        gameController.setOnResultsReady(this::show);
     }
 
     /**
@@ -72,12 +77,18 @@ public class ResultsController {
      * @throws IllegalStateException if the game has not ended
      */
     public void show(Game game) {
+        prepare(game);
+        showScreen.accept(view.getRoot());
+    }
+
+    /** Creates and attempts to save one result without replacing the currently visible screen. */
+    private void prepare(Game game) {
         Objects.requireNonNull(game, "game");
         if (!game.isFinished()) {
             throw new IllegalStateException("The game has not ended yet");
         }
-        if (shownGame == null) {
-            shownGame = game;
+        if (preparedGame == null) {
+            preparedGame = game;
             List<String> names = new ArrayList<>();
             List<String> colours = new ArrayList<>();
             for (Player player : game.ranking()) {
@@ -88,10 +99,9 @@ public class ResultsController {
             pendingSave = new ResultSave(
                     new GameRecord(game.difficulty(), game.startTime(), names, game.duration()), historyFile);
             retrySave();
-        } else if (shownGame != game) {
+        } else if (preparedGame != game) {
             throw new IllegalStateException("These results already show another game");
         }
-        showScreen.accept(view.getRoot());
     }
 
     /**
@@ -131,7 +141,8 @@ public class ResultsController {
     private boolean requestLeave() {
         if (pendingSave == null || pendingSave.isSaved()) return true;
         while (true) {
-            switch (view.confirmUnsavedResults()) {
+            Parent owner = view.getRoot().getScene() != null ? view.getRoot() : waitingScreen;
+            switch (owner == null ? view.confirmUnsavedResults() : view.confirmUnsavedResults(owner)) {
                 case STAY: return false;
                 case LEAVE: return true;
                 case RETRY:

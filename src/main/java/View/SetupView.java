@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Parent;
@@ -16,7 +17,9 @@ import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -69,18 +72,18 @@ public class SetupView {
         BorderPane.setAlignment(title, Pos.CENTER);
         BorderPane.setMargin(title, TITLE_MARGIN);
 
-        // Form on the left, live summary on the right
+        // Form on the left, live summary on the right; wraps onto the next line only when too narrow
         VBox form = new VBox(16, buildPlayerCountRow(), buildPlayerRows(), buildDifficulty());
-        HBox.setHgrow(form, Priority.ALWAYS);
-        HBox middle = new HBox(24, form, buildSummary());
+        Pane middle = new WrappingSideBySide(form, buildSummary(), 24, 16);
 
-        // Secondary action on the left, primary action on the right
+        // Secondary action on the left, primary action on the right; wraps when narrow
         backButton = new Button("Back to Main Menu");
         backButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary");
         startButton = new Button("Start Game");
         startButton.getStyleClass().addAll("ludo-button", "ludo-button-primary");
-        HBox buttons = new HBox(24, backButton, startButton);
+        FlowPane buttons = new FlowPane(24, 12, backButton, startButton);
         buttons.setAlignment(Pos.CENTER);
+        buttons.setPrefWrapLength(720);
 
         // Validation messages sit right above the buttons; hidden and taking no space until shown
         messageLines.setFillWidth(true);
@@ -138,9 +141,11 @@ public class SetupView {
             Label line = new Label(message);
             line.getStyleClass().add("setup-message-text");
             line.setWrapText(true);
+            line.setMinHeight(Region.USE_PREF_SIZE);
             line.setMaxWidth(Double.MAX_VALUE);
             messageLines.getChildren().add(line);
         }
+        messagesBox.setMinHeight(Region.USE_PREF_SIZE);
         messagesBox.setAccessibleText("Please fix: " + String.join(" ", messages));
         messagesBox.setVisible(true);
         messagesBox.setManaged(true);
@@ -284,6 +289,10 @@ public class SetupView {
         keepOneSelected(difficultyGroup);
         Label description = new Label(EASY_DESCRIPTION);
         description.getStyleClass().add("ludo-hint");
+        description.setWrapText(true);
+        description.setPrefWidth(420);
+        description.setMinHeight(Region.USE_PREF_SIZE);
+        description.setMaxWidth(Double.MAX_VALUE);
         difficultyGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
             description.setText(switch (getDifficulty()) {
                 case "Medium" -> MEDIUM_DESCRIPTION;
@@ -471,6 +480,77 @@ public class SetupView {
         private void setShown(boolean shown) {
             node.setVisible(shown);
             node.setManaged(shown);
+        }
+    }
+
+    /**
+     * Places the form and the summary side by side (stretching the form so the summary stays at
+     * the right edge) whenever both fit, and wraps the summary underneath when narrower.
+     */
+    private static final class WrappingSideBySide extends Pane {
+
+        private final Region primary;
+        private final Region secondary;
+        private final double hgap;
+        private final double vgap;
+
+        private WrappingSideBySide(Region primary, Region secondary, double hgap, double vgap) {
+            this.primary = primary;
+            this.secondary = secondary;
+            this.hgap = hgap;
+            this.vgap = vgap;
+            getChildren().addAll(primary, secondary);
+        }
+
+        private boolean fitsSideBySide(double width) {
+            return width <= 0 || width >= primary.minWidth(-1) + hgap + secondary.prefWidth(-1);
+        }
+
+        @Override
+        public Orientation getContentBias() {
+            return Orientation.HORIZONTAL;
+        }
+
+        @Override
+        protected double computeMinWidth(double height) {
+            return Math.max(primary.minWidth(height), secondary.minWidth(height));
+        }
+
+        @Override
+        protected double computeMinHeight(double width) {
+            return computePrefHeight(width);
+        }
+
+        @Override
+        protected double computePrefWidth(double height) {
+            return primary.prefWidth(height) + hgap + secondary.prefWidth(height);
+        }
+
+        @Override
+        protected double computePrefHeight(double width) {
+            double secW = secondary.prefWidth(-1);
+            if (fitsSideBySide(width)) {
+                double primW = width <= 0 ? primary.prefWidth(-1) : Math.max(primary.minWidth(-1), width - hgap - secW);
+                return Math.max(primary.prefHeight(primW), secondary.prefHeight(secW));
+            }
+            return primary.prefHeight(width) + vgap + secondary.prefHeight(secW);
+        }
+
+        @Override
+        protected void layoutChildren() {
+            double width = getWidth();
+            double secW = secondary.prefWidth(-1);
+            if (fitsSideBySide(width)) {
+                double primW = Math.max(primary.minWidth(-1), width - hgap - secW);
+                double height = Math.max(primary.prefHeight(primW), secondary.prefHeight(secW));
+                primary.resizeRelocate(0, 0, primW, height);
+                secondary.resizeRelocate(width - secW, 0, secW, height);
+            } else {
+                double primH = primary.prefHeight(width);
+                double secH = secondary.prefHeight(secW);
+                primary.resizeRelocate(0, 0, width, primH);
+                secondary.resizeRelocate(0, primH + vgap, secW, secH);
+            }
         }
     }
 }

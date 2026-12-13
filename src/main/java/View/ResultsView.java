@@ -5,6 +5,7 @@ import java.util.Locale;
 
 import javafx.application.Platform;
 import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
@@ -13,7 +14,9 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -34,7 +37,7 @@ public class ResultsView {
     private final VBox ranking = new VBox(6);
     private final Label durationValue = text("", "results-info-value");
     private final Label difficultyValue = text("", "results-info-value");
-    private final HBox saveStatus = new HBox(10);
+    private final StatusBanner saveStatus = new StatusBanner();
     private final Button retryButton = new Button("Retry saving");
 
     /** The player's answer when leaving with unsaved results (HIST-015). */
@@ -55,7 +58,6 @@ public class ResultsView {
         info.setAlignment(Pos.CENTER);
 
         // Save line, hidden until the save outcome is known
-        saveStatus.setAlignment(Pos.CENTER_LEFT);
         saveStatus.setVisible(false);
         saveStatus.setManaged(false);
         retryButton.getStyleClass().addAll("ludo-button", "ludo-button-compact");
@@ -63,7 +65,7 @@ public class ResultsView {
         retryButton.setVisible(false);
         retryButton.setManaged(false);
 
-        // Secondary action on the left, primary action on the right
+        // Secondary action on the left, primary action on the right; wraps when narrow
         menuButton = new Button("Main Menu");
         menuButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary");
         newGameButton = new Button("New Game");
@@ -74,16 +76,19 @@ public class ResultsView {
                 Platform.runLater(newGameButton::requestFocus);
             }
         });
-        HBox buttons = new HBox(24, menuButton, newGameButton);
+        FlowPane buttons = new FlowPane(24, 12, menuButton, newGameButton);
         buttons.setAlignment(Pos.CENTER);
+        buttons.setPrefWrapLength(720);
         VBox.setMargin(buttons, new Insets(4, 0, 0, 0));
 
         VBox content = new VBox(10, titleBox, ranking, info, saveStatus, buttons);
         content.setAlignment(Pos.TOP_CENTER);
         content.getStyleClass().add("ludo-setup-page");
-        content.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        content.setMaxWidth(752);
+        content.setMaxHeight(Region.USE_PREF_SIZE);
         ranking.setPrefWidth(CONTENT_WIDTH);
         saveStatus.setPrefWidth(CONTENT_WIDTH);
+        saveStatus.setMinHeight(Region.USE_PREF_SIZE);
 
         // One centred group at any window size; scrollbars appear only if the window is smaller than the content
         root = new ScrollPane(new StackPane(content));
@@ -121,6 +126,11 @@ public class ResultsView {
 
     /** UI only: the controller performs retries and decides whether navigation proceeds. */
     public LeaveChoice confirmUnsavedResults() {
+        return confirmUnsavedResults(root);
+    }
+
+    /** The warning belongs to the visible board too, while Results are waiting to be displayed. */
+    public LeaveChoice confirmUnsavedResults(Parent ownerScreen) {
         ButtonType retry = new ButtonType("Retry saving", ButtonBar.ButtonData.YES);
         ButtonType stay = new ButtonType("Stay here", ButtonBar.ButtonData.CANCEL_CLOSE);
         ButtonType leave = new ButtonType("Continue without saving", ButtonBar.ButtonData.NO);
@@ -128,8 +138,8 @@ public class ResultsView {
                 "Your game results have not been saved. Leaving now will lose them.", retry, stay, leave);
         alert.setTitle("Unsaved game results");
         alert.setHeaderText("Save results before leaving?");
-        if (root.getScene() != null && root.getScene().getWindow() != null) {
-            alert.initOwner(root.getScene().getWindow());
+        if (ownerScreen.getScene() != null && ownerScreen.getScene().getWindow() != null) {
+            alert.initOwner(ownerScreen.getScene().getWindow());
         }
         ButtonType chosen = alert.showAndWait().orElse(stay);
         if (chosen == retry) return LeaveChoice.RETRY;
@@ -148,8 +158,10 @@ public class ResultsView {
             throw new IllegalArgumentException("Need 1 to 4 players, each with exactly one colour");
         }
         int winnerColour = colourIndex(colours.getFirst());
-        winnerLine.getChildren().setAll(colourCircle(winnerColour, 12),
-                text(names.getFirst() + " wins!", "results-winner-line"));
+        Label winnerText = text(names.getFirst() + " wins!", "results-winner-line");
+        winnerText.setWrapText(true);
+        winnerText.setMinHeight(Region.USE_PREF_SIZE);
+        winnerLine.getChildren().setAll(colourCircle(winnerColour, 12), winnerText);
         ranking.getChildren().clear();
         for (int place = 0; place < names.size(); place++) {
             ranking.getChildren().add(rankingRow(place, names.get(place), colourIndex(colours.get(place))));
@@ -173,10 +185,15 @@ public class ResultsView {
                 : "This game could not be saved to the game history. Your results are still shown above.",
                 "results-status-text");
         message.setWrapText(true);
+        message.setMinHeight(Region.USE_PREF_SIZE);
         HBox.setHgrow(message, Priority.ALWAYS);
+        HBox messageGroup = new HBox(10, tag, message);
+        messageGroup.setAlignment(Pos.CENTER_LEFT);
+        messageGroup.setMinWidth(0);
+        messageGroup.setMaxWidth(Double.MAX_VALUE);
         retryButton.setVisible(!saved);
         retryButton.setManaged(!saved);
-        saveStatus.getChildren().setAll(tag, message, retryButton);
+        saveStatus.setContent(messageGroup, saved ? null : retryButton);
         saveStatus.getStyleClass().setAll("results-status", saved ? "results-status-saved" : "results-status-failed");
         saveStatus.setAccessibleText(message.getText());
     }
@@ -192,12 +209,16 @@ public class ResultsView {
         Label colourLabel = text(COLOUR_NAMES[colour], "results-colour");
         colourLabel.setMinWidth(64);
         Label nameLabel = text(name, winner ? "results-name-winner" : "results-name");
+        nameLabel.setWrapText(true);
+        nameLabel.setMinHeight(Region.USE_PREF_SIZE);
         nameLabel.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(nameLabel, Priority.ALWAYS);
 
         HBox row = new HBox(12, placeLabel, colourCircle(colour, winner ? 13 : 10), colourLabel, nameLabel);
         if (winner) {
-            row.getChildren().add(text("Winner", "ludo-tag"));
+            Label winnerTag = text("Winner", "ludo-tag");
+            winnerTag.setMinWidth(Region.USE_PREF_SIZE);
+            row.getChildren().add(winnerTag);
         }
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().addAll("results-row", winner ? "results-row-winner" : "results-row-other");
@@ -230,5 +251,103 @@ public class ResultsView {
         Label label = new Label(value);
         label.getStyleClass().add(styleClass);
         return label;
+    }
+
+    /**
+     * Lays out the save-status message and optional Retry button side by side when there is room
+     * (800x600 and larger) and stacks Retry below the message when narrow, shrinking the message
+     * to fit the available width with no horizontal overflow.
+     */
+    private static final class StatusBanner extends Pane {
+
+        private static final double HGAP = 10;
+        private static final double VGAP = 8;
+        private static final double MIN_SIDE_BY_SIDE_MESSAGE = 280;
+
+        private Region messageNode;
+        private Region actionNode;
+
+        private void setContent(Region messageNode, Region actionNode) {
+            this.messageNode = messageNode;
+            this.actionNode = actionNode;
+            if (actionNode == null) {
+                getChildren().setAll(messageNode);
+            } else {
+                getChildren().setAll(messageNode, actionNode);
+            }
+            requestLayout();
+        }
+
+        private boolean sideBySide(double innerWidth) {
+            if (actionNode == null) {
+                return true;
+            }
+            return innerWidth <= 0 || innerWidth >= MIN_SIDE_BY_SIDE_MESSAGE + HGAP + actionNode.prefWidth(-1);
+        }
+
+        @Override
+        public Orientation getContentBias() {
+            return Orientation.HORIZONTAL;
+        }
+
+        @Override
+        protected double computeMinWidth(double height) {
+            Insets insets = getInsets();
+            double contentMin = actionNode == null ? 0 : actionNode.prefWidth(-1);
+            return insets.getLeft() + contentMin + insets.getRight();
+        }
+
+        @Override
+        protected double computeMinHeight(double width) {
+            return computePrefHeight(width);
+        }
+
+        @Override
+        protected double computePrefHeight(double width) {
+            if (messageNode == null) {
+                return 0;
+            }
+            Insets insets = getInsets();
+            double innerW = width <= 0 ? CONTENT_WIDTH : Math.max(1, width - insets.getLeft() - insets.getRight());
+            if (actionNode == null) {
+                return insets.getTop() + messageNode.prefHeight(innerW) + insets.getBottom();
+            }
+            double actW = actionNode.prefWidth(-1);
+            double actH = actionNode.prefHeight(actW);
+            if (sideBySide(innerW)) {
+                double msgW = Math.max(1, innerW - HGAP - actW);
+                return insets.getTop() + Math.max(messageNode.prefHeight(msgW), actH) + insets.getBottom();
+            }
+            return insets.getTop() + messageNode.prefHeight(innerW) + VGAP + actH + insets.getBottom();
+        }
+
+        @Override
+        protected void layoutChildren() {
+            if (messageNode == null) {
+                return;
+            }
+            Insets insets = getInsets();
+            double x = insets.getLeft();
+            double y = insets.getTop();
+            double innerW = Math.max(1, getWidth() - insets.getLeft() - insets.getRight());
+            if (actionNode == null) {
+                double msgH = messageNode.prefHeight(innerW);
+                messageNode.resizeRelocate(x, y, innerW, msgH);
+                return;
+            }
+            double actW = Math.min(innerW, actionNode.prefWidth(-1));
+            double actH = actionNode.prefHeight(actW);
+            if (sideBySide(innerW)) {
+                double msgW = Math.max(1, innerW - HGAP - actW);
+                double msgH = messageNode.prefHeight(msgW);
+                double rowH = Math.max(msgH, actH);
+                messageNode.resizeRelocate(x, y + (rowH - msgH) / 2, msgW, msgH);
+                actionNode.resizeRelocate(x + innerW - actW, y + (rowH - actH) / 2, actW, actH);
+            } else {
+                double msgH = messageNode.prefHeight(innerW);
+                messageNode.resizeRelocate(x, y, innerW, msgH);
+                actionNode.resizeRelocate(x, y + msgH + VGAP, actW, actH);
+            }
+        }
     }
 }

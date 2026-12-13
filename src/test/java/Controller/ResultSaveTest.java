@@ -91,4 +91,32 @@ class ResultSaveTest {
         assertThrows(IllegalArgumentException.class, save::save);
         assertFalse(save.isSaved());
     }
+
+    @Test
+    void savesWithTenThousandExistingRecordsWithinOneSecondWithoutDuplicates() throws Exception {
+        Path file = folder.resolve("history.csv");
+        new HistoryWriter(file).createFileIfNotExists();
+        StringBuilder contents = new StringBuilder(Files.readString(file));
+        for (int id = 1; id <= 10_000; id++) {
+            contents.append(id).append(",easy,13/12/2026; 12:00:00,Earlier winner,Earlier runner-up,,,00:01:00\n");
+        }
+        String original = contents.toString();
+        Files.writeString(file, original);
+        ResultSave save = new ResultSave(record(), file);
+
+        long began = System.nanoTime();
+        assertTimeout(Duration.ofSeconds(1), () -> assertTrue(save.save()));
+        long milliseconds = (System.nanoTime() - began) / 1_000_000;
+        System.out.println("T02: save with 10000 existing records completed in " + milliseconds + " ms");
+
+        assertTrue(save.isSaved());
+        String saved = Files.readString(file);
+        assertTrue(saved.startsWith(original), "Existing records must remain byte-for-byte unchanged");
+        var records = new HistoryReader(file).readAll();
+        assertEquals(10_001, records.size());
+        var appended = records.stream().filter(r -> r.gameID() == 10_001).findFirst().orElseThrow();
+        assertEquals(record().rankedNames(), appended.rankedNames());
+        assertTrue(save.save());
+        assertEquals(saved, Files.readString(file), "Later presentation/retry must not duplicate a saved result");
+    }
 }

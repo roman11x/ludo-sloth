@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 import Model.Difficulty;
@@ -20,6 +21,7 @@ import Model.player.Player;
 import Model.player.PlayerColor;
 import View.BoardView;
 import View.DiceView;
+import javafx.scene.Parent;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
@@ -49,6 +51,8 @@ public class GameController implements GameListener {
     private final PauseTransition resultsDelay = new PauseTransition(Duration.seconds(3));
     private Consumer<Game> onGameOver;
     private boolean gameOverReported;
+    private Consumer<Game> onResultsReady;
+    private boolean resultsScheduled;
     private boolean stopped;
     private Player choosingPlayer;
     private List<MoveCandidate> choosingMoves = List.of();
@@ -116,6 +120,7 @@ public class GameController implements GameListener {
         configureDiceMode(game.turnManager().isUltraBoostTurn(), game.difficulty() != Difficulty.EASY);
         effects = new SquareEffectController(game, new SquareEffectDialogs(boardView.getRoot()),
                 this::lockForEffect, this::unlockAfterEffect);
+        WindowCloseGuard.register(boardView.getRoot(), this::requestLeaveGame);
     }
 
     /**
@@ -143,30 +148,73 @@ public class GameController implements GameListener {
         Objects.requireNonNull(action, "action");
         if (stopped || game.isFinished()) return;
         boardView.setOnMainMenu(() -> {
-            if (stopped || game.isFinished() || !boardView.confirmLeaveGame()) return;
-            stop();
+            if (stopped || game.isFinished() || !requestLeaveGame()) return;
             action.run();
         });
     }
 
-    /**
-     * Sets what happens once the game has ended: it receives the finished game, after the board
-     * has shown its final message for a moment. Runs once per game.
-     */
-    public void setOnGameOver(Consumer<Game> action) {
-        onGameOver = action;
-        if (game.isFinished() && !gameOverReported) {
-            reportGameOver();
+    /** One confirmation for window close and Main Menu; abandoning a game never reports completion. */
+    private boolean requestLeaveGame() {
+        if (stopped || game.isFinished()) return true;
+        // A modal confirmation runs a nested JavaFX event loop. Do not let the pending dice
+        // callback move a piece or pass the turn while the player decides whether to leave.
+        boolean resumeDice = diceView.pauseAnimation();
+        try {
+            if (!boardView.confirmLeaveGame()) return false;
+            stop();
+            return true;
+        } finally {
+            if (!stopped && resumeDice) diceView.resumeAnimation();
         }
     }
 
+    /**
+     * Receives the finished game immediately, so persistence does not wait for the results screen.
+     * Runs once per game, including when attached to a game that has already ended.
+     */
+    public void setOnGameOver(Consumer<Game> action) {
+        onGameOver = action;
+        if (game.isFinished()) reportGameOver();
+    }
+
+    /** Receives the game after the board has shown its final message for three seconds. */
+    public void setOnResultsReady(Consumer<Game> action) {
+        onResultsReady = action;
+        if (game.isFinished()) reportGameOver();
+    }
+
+    /** Screen that remains visible between completion and the results presentation. */
+    Parent gameScreen() {
+        return boardView.getRoot();
+    }
+
+    /** Results own unsaved-result decisions once finished; an active-game guard still applies before then. */
+    void setOnFinishedClose(BooleanSupplier guard) {
+        Objects.requireNonNull(guard, "guard");
+        WindowCloseGuard.registerWhen(boardView.getRoot(), game::isFinished, () -> {
+            boolean resume = resultsDelay.getStatus() == Animation.Status.RUNNING;
+            resultsDelay.pause();
+            try {
+                if (!guard.getAsBoolean()) return false;
+                stop();
+                return true;
+            } finally {
+                if (resume && !stopped) resultsDelay.play();
+            }
+        });
+    }
+
     private void reportGameOver() {
-        if (stopped || onGameOver == null || gameOverReported) {
-            return;
+        if (stopped) return;
+        if (onGameOver != null && !gameOverReported) {
+            gameOverReported = true;
+            onGameOver.accept(game);
         }
-        gameOverReported = true;
-        resultsDelay.setOnFinished(event -> onGameOver.accept(game));
-        resultsDelay.playFromStart();
+        if (!stopped && onResultsReady != null && !resultsScheduled) {
+            resultsScheduled = true;
+            resultsDelay.setOnFinished(event -> onResultsReady.accept(game));
+            resultsDelay.playFromStart();
+        }
     }
 
     /**

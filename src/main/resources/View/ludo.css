@@ -745,6 +745,20 @@
     -fx-alignment: center-left;
 }
 
+.history-table-text {
+    -fx-font-size: 14px;
+    -fx-fill: #1a1a1a;
+}
+
+/* The selected row is dark while the table has focus and light grey otherwise. */
+.history-table:focused .table-row-cell:filled:selected .table-cell {
+    -fx-text-fill: white;
+}
+
+.history-table:focused .table-row-cell:filled:selected .history-table-text {
+    -fx-fill: white;
+}
+
 /* Filler rows below the last game: no background and no grid lines, so they never look like records. */
 .history-table .table-row-cell:empty {
     -fx-background-color: white;
