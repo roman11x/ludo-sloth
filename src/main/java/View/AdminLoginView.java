@@ -9,6 +9,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -20,7 +21,7 @@ public class AdminLoginView {
 
     private static final double FIELD_WIDTH = 340;
 
-    private final StackPane root;
+    private final ScrollPane root;
     private final PasswordField passwordField = new PasswordField();
     private final Button logInButton;
     private final Button backButton;
@@ -52,9 +53,11 @@ public class AdminLoginView {
         // Failure message, hidden until a login attempt fails
         messageText.getStyleClass().add("setup-message-text");
         messageText.setWrapText(true);
+        messageText.setMinHeight(Region.USE_PREF_SIZE);
         messageBox = new VBox(messageText);
         messageBox.getStyleClass().add("setup-messages");
         messageBox.setMaxWidth(FIELD_WIDTH);
+        messageBox.setMinHeight(Region.USE_PREF_SIZE);
         messageBox.setAccessibleRole(AccessibleRole.TEXT);
         messageBox.setVisible(false);
         messageBox.setManaged(false);
@@ -69,9 +72,13 @@ public class AdminLoginView {
 
         VBox content = new VBox(20, title, hint, field, messageBox, buttons);
         content.setAlignment(Pos.CENTER);
-        content.setMaxWidth(Region.USE_PREF_SIZE);
-        root = new StackPane(content);
-        root.getStyleClass().addAll("ludo-root", "ludo-setup");
+        content.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        content.getStyleClass().add("ludo-root");
+        root = new ScrollPane(new StackPane(content));
+        root.setFitToWidth(true);
+        root.setFitToHeight(true);
+        root.setFocusTraversable(false);
+        root.getStyleClass().addAll("ludo-setup", "ludo-setup-scroll");
     }
 
     /**
