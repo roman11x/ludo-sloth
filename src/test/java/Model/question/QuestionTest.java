@@ -6,8 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class QuestionTest {
     private static final int ANSWER_COUNT = 4;
@@ -172,5 +171,47 @@ public class QuestionTest {
 
         assertThrows(UnsupportedOperationException.class, () -> question.answers().set(0, "answer5"));
         assertThrows(UnsupportedOperationException.class, () -> question.answers().add("answer8"));
+    }
+
+    @Test
+    void rejectsTabsInQuestionText() {
+        var e = assertThrows(IllegalArgumentException.class, () -> new Question("Question text\t",
+                List.of("answer1", "answer2", "answer3", "answer4"), MAX_INDEX, QuestionDifficulty.EASY));
+        assertEquals("Question text must not contain tabs or line breaks", e.getMessage());
+    }
+
+    @Test
+    void rejectsTabsInAnswers() {
+        var e = assertThrows(IllegalArgumentException.class, () -> new Question("Question text",
+                List.of("answer1", "answer2", "answer3\t", "answer4"), MAX_INDEX, QuestionDifficulty.EASY));
+        assertEquals("Answer 3 must not contain tabs or line breaks", e.getMessage());
+    }
+
+    @Test
+    void rejectsLineBreaksInQuestionText() {
+        var e = assertThrows(IllegalArgumentException.class, () -> new Question("Question text\n",
+                List.of("answer1", "answer2", "answer3", "answer4"), MAX_INDEX, QuestionDifficulty.EASY));
+        assertEquals("Question text must not contain tabs or line breaks", e.getMessage());
+    }
+
+    @Test
+    void rejectsLineBreaksInAnswers() {
+        var e = assertThrows(IllegalArgumentException.class, () -> new Question("Question text",
+                List.of("answer1", "answer2", "answer3\n", "answer4"), MAX_INDEX, QuestionDifficulty.EASY));
+        assertEquals("Answer 3 must not contain tabs or line breaks", e.getMessage());
+    }
+
+    @Test
+    void rejectsCarriageReturnsInQuestionText() {
+        var e = assertThrows(IllegalArgumentException.class, () -> new Question("Question text\r",
+                List.of("answer1", "answer2", "answer3", "answer4"), MAX_INDEX, QuestionDifficulty.EASY));
+        assertEquals("Question text must not contain tabs or line breaks", e.getMessage());
+    }
+
+    @Test
+    void rejectsCarriageReturnsInAnswers() {
+        var e = assertThrows(IllegalArgumentException.class, () -> new Question("Question text",
+                List.of("answer1", "answer2", "answer3\r", "answer4"), MAX_INDEX, QuestionDifficulty.EASY));
+        assertEquals("Answer 3 must not contain tabs or line breaks", e.getMessage());
     }
 }
