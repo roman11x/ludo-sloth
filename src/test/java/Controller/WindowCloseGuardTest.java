@@ -25,4 +25,22 @@ class WindowCloseGuardTest {
         saved.set(true);
         assertTrue(WindowCloseGuard.canClose(results));
     }
+
+    @Test
+    void completedGameGuardPreservesTheActiveGameGuardUntilCompletion() {
+        Pane board = new Pane();
+        AtomicBoolean completed = new AtomicBoolean();
+        AtomicBoolean saved = new AtomicBoolean();
+        AtomicInteger activeConfirmations = new AtomicInteger();
+        WindowCloseGuard.register(board, () -> { activeConfirmations.incrementAndGet(); return false; });
+        WindowCloseGuard.registerWhen(board, completed::get, saved::get);
+
+        assertFalse(WindowCloseGuard.canClose(board));
+        assertEquals(1, activeConfirmations.get());
+        completed.set(true);
+        assertFalse(WindowCloseGuard.canClose(board));
+        saved.set(true);
+        assertTrue(WindowCloseGuard.canClose(board));
+        assertEquals(1, activeConfirmations.get(), "Completed results must not ask to abandon an active game");
+    }
 }
