@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -13,41 +14,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class EncryptedQuestionBankTest {
     private static final int QUESTION_COUNT = 30;
 
-    @Test
-    void testLineParser() {
-        var correctQuestion = "Question\tA\tB\tC\tD\t1\tEASY";
-        var expectedQuestion = new Question(
-                "Question",
-                List.of("A", "B", "C", "D"),
-                1,
-                QuestionDifficulty.EASY
-        );
-        assertEquals(expectedQuestion, EncryptedQuestionBank.parseLine(correctQuestion));
-    }
-
-    @Test
-    void lessThanSevenPiecesIsInvalid() {
-        var invalidQuestion = "Question\tA\tB\tC\tD\t1";
-        assertThrows(IllegalArgumentException.class, () -> EncryptedQuestionBank.parseLine(invalidQuestion));
-    }
-
-    @Test
-    void moreThanSevenPiecesIsInvalid() {
-        var invalidQuestion = "Question\tA\tB\tC\tD\t1\tEASY\tExtra";
-        assertThrows(IllegalArgumentException.class, () -> EncryptedQuestionBank.parseLine(invalidQuestion));
-    }
-
-    @Test
-    void invalidIndexIsRejected() {
-        var invalidQuestion = "Question\tA\tB\tC\tD\tABCD\tEASY";
-        assertThrows(IllegalArgumentException.class, () -> EncryptedQuestionBank.parseLine(invalidQuestion));
-    }
-
-    @Test
-    void invalidDifficultyIsRejected() {
-        var invalidQuestion = "Question\tA\tB\tC\tD\t1\tINVALID";
-        assertThrows(IllegalArgumentException.class, () -> EncryptedQuestionBank.parseLine(invalidQuestion));
-    }
 
     void setupQuestionsFile(Path tempDir) throws IOException {
         Path bankFile = tempDir.resolve("questions.enc");
@@ -82,5 +48,42 @@ class EncryptedQuestionBankTest {
         var bank = new EncryptedQuestionBank(bankFile);
         assertTrue(bank.wasRestored());
         assertEquals(QUESTION_COUNT, bank.allQuestions().size());
+    }
+
+    @Test
+    void savedContentsLoadBack(@TempDir Path tempDir) throws IOException {
+        Path bankFile = tempDir.resolve("questions.enc");
+        var bank = new EncryptedQuestionBank(bankFile);
+        var expectedContents = contentsWithAddedQuestion(bank, "newPassword");
+
+        bank.saveContents(expectedContents);
+        var reloaded = new EncryptedQuestionBank(bankFile);
+        assertEquals(expectedContents.questions(), reloaded.allQuestions());
+        assertEquals(expectedContents.password(), reloaded.adminPassword());
+        assertFalse(reloaded.wasRestored());
+    }
+
+    @Test
+    void savingUpdatesCurrentBank(@TempDir Path tempDir) throws IOException {
+        Path bankFile = tempDir.resolve("questions.enc");
+        var bank = new EncryptedQuestionBank(bankFile);
+        var expectedContents = contentsWithAddedQuestion(bank, "New Password");
+
+        bank.saveContents(expectedContents);
+        assertEquals(expectedContents.questions(), bank.allQuestions());
+        assertEquals(expectedContents.password(), bank.adminPassword());
+    }
+
+    private static QuestionBankFormat.BankContents contentsWithAddedQuestion(EncryptedQuestionBank bank,
+                                                                             String password) {
+        var currentQuestions = new ArrayList<>(bank.allQuestions());
+        var newQuestion = new Question(
+                "Question4",
+                List.of("A", "B", "C", "D"),
+                1,
+                QuestionDifficulty.EASY
+        );
+        currentQuestions.add(newQuestion);
+        return new QuestionBankFormat.BankContents(password, currentQuestions);
     }
 }

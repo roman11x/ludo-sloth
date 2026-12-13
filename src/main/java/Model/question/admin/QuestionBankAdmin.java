@@ -85,15 +85,15 @@ public interface QuestionBankAdmin {
             QuestionMinimumException, IllegalArgumentException, IOException;
 
     /**
-     * Checks that both new password entries are nonempty and match, then saves the new
-     * administrator password.
+     * Validates both new password entries and saves the new administrator password.
      * <p>
      * SRS: ADM-008 (two matching, nonempty entries; the password is saved in the question-bank
      * file) and SEC-002 (the password is stored only in the encrypted file).
      *
      * @param newPassword             the first entry of the new password
      * @param newPasswordConfirmation the second entry of the new password
-     * @throws InvalidPasswordChangeException if either entry is empty or the entries do not match
+     * @throws InvalidPasswordChangeException if either entry is blank or contains a tab, line feed,
+     *                                        or carriage return, or if the entries differ
      * @throws IOException                    if the new password cannot be saved
      */
     void changePassword(String newPassword, String newPasswordConfirmation) throws
