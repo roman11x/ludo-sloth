@@ -4,6 +4,8 @@ import Model.board.Board;
 import Model.board.PlayerRouteFactory;
 import Model.board.Position;
 import Model.board.SquareType;
+import Model.player.Piece;
+import Model.player.PlayerColor;
 import View.BoardView.BoardSquare;
 import org.junit.jupiter.api.Test;
 
@@ -121,5 +123,49 @@ class HardBoardSquaresTest {
                     .map(s -> List.of(s.row(), s.column())).collect(Collectors.toSet()));
         }
         assertTrue(layouts.size() > 1, "different seeds give different protected squares");
+    }
+
+    @Test
+    void everySquareHasItsOwnCoordinateInsideTheGrid() {
+        // The screen draws one square per (row, column): no coordinate may be given twice
+        BoardSquares hard = BoardSquares.of(Board.createHard(new Random(42)), PlayerRouteFactory.createHard());
+        Set<List<Integer>> coordinates = new java.util.HashSet<>();
+        for (BoardSquare square : hard.squares()) {
+            assertTrue(square.row() >= 0 && square.row() < hard.gridSize()
+                    && square.column() >= 0 && square.column() < hard.gridSize(), "inside the grid: " + square);
+            assertTrue(coordinates.add(List.of(square.row(), square.column())), "given twice: " + square);
+        }
+        assertEquals(hard.squares().size(), coordinates.size());
+    }
+
+    @Test
+    void convertingTheSameBoardTwiceGivesTheSameSquaresInTheSameOrder() {
+        // The conversion depends only on the board and its routes, so it is repeatable
+        Board board = Board.createHard(new Random(42));
+        var routes = PlayerRouteFactory.createHard();
+        BoardSquares first = BoardSquares.of(board, routes);
+        BoardSquares second = BoardSquares.of(board, routes);
+        assertEquals(first.gridSize(), second.gridSize());
+        assertEquals(first.squares(), second.squares());
+    }
+
+    @Test
+    void convertingTheBoardLeavesItsPiecesWhereTheyWere() {
+        // BoardSquares only reads the board: pieces placed before the conversion stay on their squares
+        Board board = Board.createHard(new Random(42));
+        Piece green = new Piece(PlayerColor.GREEN, 1);
+        Piece red = new Piece(PlayerColor.RED, 2);
+        Piece blue = new Piece(PlayerColor.BLUE, 3);
+        board.placePiece(green, new Position(0, 0));
+        board.placePiece(red, new Position(18, 0));
+        board.placePiece(blue, new Position(0, 5));
+        Map<Position, List<Piece>> before = board.occupancy();
+
+        BoardSquares.of(board, PlayerRouteFactory.createHard());
+
+        assertEquals(before, board.occupancy());
+        assertEquals(List.of(green), board.piecesAt(new Position(0, 0)));
+        assertEquals(List.of(red), board.piecesAt(new Position(18, 0)));
+        assertEquals(List.of(blue), board.piecesAt(new Position(0, 5)));
     }
 }
