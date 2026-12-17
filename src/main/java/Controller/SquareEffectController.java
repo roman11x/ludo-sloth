@@ -113,11 +113,21 @@ public final class SquareEffectController implements GameListener {
      * @param unlock called when no effect is pending any more
      */
     public SquareEffectController(Game game, Screen screen, Runnable lock, Runnable unlock) {
+        this(game, screen, lock, unlock, true);
+    }
+
+    /**
+     * When {@code listenToGame} is {@code false}, the caller forwards {@link GameListener} events
+     * after any preceding movement animations have completed (PER-003).
+     */
+    SquareEffectController(Game game, Screen screen, Runnable lock, Runnable unlock, boolean listenToGame) {
         this.game = Objects.requireNonNull(game, "game");
         this.screen = Objects.requireNonNull(screen, "screen");
         this.lock = Objects.requireNonNull(lock, "lock");
         this.unlock = Objects.requireNonNull(unlock, "unlock");
-        game.addListener(this);
+        if (listenToGame) {
+            game.addListener(this);
+        }
         // Reopening a controller uses the same cached selection, not another random event.
         game.pendingSquareEffect().ifPresent(effect -> {
             if (effect.square().type() == SquareType.QUESTION) {

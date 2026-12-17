@@ -14,11 +14,14 @@ import Model.board.Position;
 import Model.game.Game;
 import Model.game.GameListener;
 import Model.game.MoveCandidate;
+import Model.game.PendingOpponentMove;
+import Model.game.PendingSquareEffect;
 import Model.game.TurnPhase;
 import Model.game.TurnRoll;
 import Model.player.Piece;
 import Model.player.Player;
 import Model.player.PlayerColor;
+import Model.question.Question;
 import View.BoardView;
 import View.DiceView;
 import javafx.scene.Parent;
@@ -45,6 +48,8 @@ public class GameController implements GameListener {
     private final DiceView diceView;
     private final Timeline clock;
     private final SquareEffectController effects;
+    private final MoveStepQueue moveQueue = new MoveStepQueue();
+    private boolean pieceMoving;
     private boolean effectResolving;
     private int diceMode = -1;
     // How long the board shows its final message before the game end is reported
@@ -119,7 +124,7 @@ public class GameController implements GameListener {
         }
         configureDiceMode(game.turnManager().isUltraBoostTurn(), game.difficulty() != Difficulty.EASY);
         effects = new SquareEffectController(game, new SquareEffectDialogs(boardView.getRoot()),
-                this::lockForEffect, this::unlockAfterEffect);
+                this::lockForEffect, this::unlockAfterEffect, false);
         WindowCloseGuard.register(boardView.getRoot(), this::requestLeaveGame);
     }
 
@@ -129,11 +134,14 @@ public class GameController implements GameListener {
     public void stop() {
         if (stopped) return;
         stopped = true;
+        pieceMoving = false;
+        moveQueue.stop();
         game.removeListener(this);
         effects.stop();
         clock.stop();
         resultsDelay.stop();
         diceView.stopAnimation();
+        boardView.stopAnimation();
         diceView.setRollEnabled(false);
         diceView.setOnRoll(null);
         boardView.clearSelectablePieces();
@@ -156,15 +164,19 @@ public class GameController implements GameListener {
     /** One confirmation for window close and Main Menu; abandoning a game never reports completion. */
     private boolean requestLeaveGame() {
         if (stopped || game.isFinished()) return true;
-        // A modal confirmation runs a nested JavaFX event loop. Do not let the pending dice
-        // callback move a piece or pass the turn while the player decides whether to leave.
+        // A modal confirmation runs a nested JavaFX event loop. Do not let a pending dice
+        // callback or piece animation advance the turn while the player decides whether to leave.
         boolean resumeDice = diceView.pauseAnimation();
+        boolean resumeMove = boardView.pauseAnimation();
         try {
             if (!boardView.confirmLeaveGame()) return false;
             stop();
             return true;
         } finally {
-            if (!stopped && resumeDice) diceView.resumeAnimation();
+            if (!stopped) {
+                if (resumeDice) diceView.resumeAnimation();
+                if (resumeMove) boardView.resumeAnimation();
+            }
         }
     }
 
@@ -245,7 +257,8 @@ public class GameController implements GameListener {
      * animation; the outcome is shown once the animation has finished.
      */
     private void roll() {
-        if (stopped || effectResolving || game.isFinished() || game.turnManager().phase() != TurnPhase.WAITING_FOR_ROLL) {
+        if (stopped || pieceMoving || moveQueue.isRunning() || effectResolving
+                || game.isFinished() || game.turnManager().phase() != TurnPhase.WAITING_FOR_ROLL) {
             return;
         }
         boardView.setMainMenuEnabled(false);
@@ -279,6 +292,7 @@ public class GameController implements GameListener {
             turnText.append(" No piece can move.");
             showNextTurn(nextAfterRoll);
         } else if (rolledMoves.size() == 1) {
+            diceView.setRollEnabled(false);
             game.play(rolledMoves.getFirst().piece());
         } else {
             choosingPlayer = roller;
@@ -291,7 +305,8 @@ public class GameController implements GameListener {
     }
 
     private void pieceChosen(String colour, int number) {
-        if (stopped || effectResolving || choosingPlayer == null || !colourName(choosingPlayer.color()).equalsIgnoreCase(colour)) {
+        if (stopped || pieceMoving || moveQueue.isRunning() || effectResolving
+                || choosingPlayer == null || !colourName(choosingPlayer.color()).equalsIgnoreCase(colour)) {
             return;
         }
         MoveCandidate chosen = choosingMoves.stream()
@@ -302,47 +317,140 @@ public class GameController implements GameListener {
         }
         choosingPlayer = null;
         choosingMoves = List.of();
+        boardView.clearSelectablePieces();
+        diceView.setRollEnabled(false);
         game.play(chosen.piece());
     }
 
     @Override
     public void pieceMoved(Player player, MoveCandidate move) {
         if (stopped) return;
-        boardView.clearSelectablePieces();
-        showPiece(move.piece(), move.destination());
-        turnText.append(' ').append(player.name()).append(" moved piece ").append(move.piece().number()).append('.');
+        List<BoardView.GridStep> path = gridPath(boardSquares, move.path());
+        String colour = colourName(move.piece().color());
+        int number = move.piece().number();
+        String movedSentence = " " + player.name() + " moved piece " + number + ".";
+        moveQueue.enqueue(next -> {
+            if (stopped) return;
+            pieceMoving = true;
+            boardView.clearSelectablePieces();
+            diceView.setRollEnabled(false);
+            boardView.setMainMenuEnabled(!game.isFinished());
+            boardView.animatePiece(colour, number, path, () -> {
+                pieceMoving = false;
+                if (stopped) return;
+                turnText.append(movedSentence);
+                boardView.showMessage(turnText.toString().stripLeading());
+                next.run();
+            });
+        });
     }
 
     @Override
     public void pieceCaptured(Player owner, Piece piece, Position castleSlot) {
         if (stopped) return;
-        showPiece(piece, castleSlot);
-        turnText.append(" It captured ").append(owner.name()).append("'s piece ")
-                .append(piece.number()).append(", which goes back to the Castle.");
+        List<BoardView.GridStep> path = relocationPath(boardSquares, castleSlot);
+        String colour = colourName(piece.color());
+        int number = piece.number();
+        String capturedSentence = " It captured " + owner.name() + "'s piece "
+                + number + ", which goes back to the Castle.";
+        moveQueue.enqueue(next -> {
+            if (stopped) return;
+            pieceMoving = true;
+            boardView.clearSelectablePieces();
+            diceView.setRollEnabled(false);
+            boardView.setMainMenuEnabled(!game.isFinished());
+            boardView.animatePiece(colour, number, path, () -> {
+                pieceMoving = false;
+                if (stopped) return;
+                turnText.append(capturedSentence);
+                boardView.showMessage(turnText.toString().stripLeading());
+                next.run();
+            });
+        });
     }
 
     @Override
     public void playerFinished(Player player, int place) {
         if (stopped) return;
-        turnText.append(' ').append(player.name()).append(" has all four pieces home: ")
-                .append(PLACES[place - 1]).append(" place!");
+        String finishedSentence = " " + player.name() + " has all four pieces home: "
+                + PLACES[place - 1] + " place!";
+        moveQueue.enqueue(next -> {
+            if (stopped) return;
+            turnText.append(finishedSentence);
+            next.run();
+        });
+    }
+
+    @Override
+    public void questionRequired(long effectId, Player player, Piece piece, Question question) {
+        if (stopped) return;
+        moveQueue.enqueue(next -> {
+            if (stopped) return;
+            effects.questionRequired(effectId, player, piece, question);
+            next.run();
+        });
+    }
+
+    @Override
+    public void squareEffectRequired(PendingSquareEffect effect) {
+        if (stopped) return;
+        moveQueue.enqueue(next -> {
+            if (stopped) return;
+            effects.squareEffectRequired(effect);
+            next.run();
+        });
+    }
+
+    @Override
+    public void opponentMoveRequired(PendingOpponentMove choice) {
+        if (stopped) return;
+        moveQueue.enqueue(next -> {
+            if (stopped) return;
+            effects.opponentMoveRequired(choice);
+            next.run();
+        });
+    }
+
+    @Override
+    public void opponentMoveCancelled(PendingSquareEffect effect, int roll) {
+        if (stopped) return;
+        moveQueue.enqueue(next -> {
+            if (stopped) return;
+            effects.opponentMoveCancelled(effect, roll);
+            next.run();
+        });
     }
 
     @Override
     public void turnPassed(Player next) {
         if (stopped) return;
-        if (diceRolling) {
+        if (diceRolling && !moveQueue.isRunning()) {
             // Shown once the die animation has finished
             nextAfterRoll = next;
-        } else {
-            showNextTurn(next);
+            return;
         }
+        moveQueue.enqueue(done -> {
+            if (stopped) return;
+            effects.turnPassed(next);
+            boardView.setMainMenuEnabled(!game.isFinished());
+            showNextTurn(next);
+            done.run();
+        });
     }
 
     @Override
     public void gameOver(List<Player> ranking) {
         if (stopped) return;
-        showGameOver(turnText.toString());
+        if (onGameOver != null && !gameOverReported) {
+            gameOverReported = true;
+            onGameOver.accept(game);
+        }
+        moveQueue.enqueue(done -> {
+            if (stopped) return;
+            effects.gameOver(ranking);
+            showGameOver(turnText.toString());
+            done.run();
+        });
     }
 
     /**
@@ -386,7 +494,8 @@ public class GameController implements GameListener {
         if (stopped) return;
         diceView.setEffectResolving(false);
         boardView.setMainMenuEnabled(!game.isFinished());
-        diceView.setRollEnabled(!game.isFinished() && game.turnManager().phase() == TurnPhase.WAITING_FOR_ROLL);
+        diceView.setRollEnabled(!game.isFinished() && !pieceMoving && !moveQueue.isRunning()
+                && game.turnManager().phase() == TurnPhase.WAITING_FOR_ROLL);
     }
 
     private void showGameOver(String text) {
@@ -428,6 +537,34 @@ public class GameController implements GameListener {
     private void showPiece(Piece piece, Position position) {
         boardView.showPiece(colourName(piece.color()), piece.number(),
                 boardSquares.gridRow(position), boardSquares.gridColumn(position));
+    }
+
+    /**
+     * Converts a Model move path into plain board-grid steps in the exact order visited (forward,
+     * backward or single-square relocation), so the View never touches Model types (PER-003).
+     */
+    static List<BoardView.GridStep> gridPath(BoardSquares boardSquares, List<Position> path) {
+        Objects.requireNonNull(boardSquares, "boardSquares");
+        Objects.requireNonNull(path, "path");
+        if (path.isEmpty()) {
+            throw new IllegalArgumentException("Move path must contain at least one square");
+        }
+        List<BoardView.GridStep> steps = new ArrayList<>(path.size());
+        for (Position position : path) {
+            steps.add(new BoardView.GridStep(
+                    boardSquares.gridRow(position),
+                    boardSquares.gridColumn(position)));
+        }
+        return List.copyOf(steps);
+    }
+
+    /**
+     * Single-square relocation path (e.g. a captured piece returning to its Castle slot), without
+     * inventing intermediate squares (PER-003).
+     */
+    static List<BoardView.GridStep> relocationPath(BoardSquares boardSquares, Position destination) {
+        Objects.requireNonNull(destination, "destination");
+        return gridPath(boardSquares, List.of(destination));
     }
 
     private Map<Piece, Position> piecePositions() {
