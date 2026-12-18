@@ -9,6 +9,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
+import javafx.animation.Animation;
+import javafx.animation.Interpolator;
+import javafx.animation.Transition;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.DoubleBinding;
 import javafx.geometry.Insets;
@@ -34,6 +37,7 @@ import javafx.scene.shape.Circle;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
+import javafx.util.Duration;
 
 /**
  * Displays the game board screen.
@@ -73,6 +77,15 @@ public class BoardView {
                 throw new IllegalArgumentException("An arrow, and only an arrow, has a direction: up, down, left or right");
             }
         }
+    }
+
+    /** Duration in milliseconds of each square step during piece movement (PER-003). */
+    public static final int STEP_MILLIS = 200;
+
+    /**
+     * One square along a piece's movement path, in board grid coordinates (0 to gridSize - 1).
+     */
+    public record GridStep(int row, int column) {
     }
 
     private static final List<String> KINDS = List.of(
@@ -136,6 +149,10 @@ public class BoardView {
     private final Map<String, PieceNode> pieces = new LinkedHashMap<>();
     private BiConsumer<String, Integer> onPieceChosen;
     private double boardSize;
+    private Transition pieceAnimation;
+    private PieceNode movingNode;
+    private int movingDestinationRow;
+    private int movingDestinationColumn;
 
     /** Builds the game screen: turn line, board, dice panel and message line. Empty until {@code showBoard}. */
     public BoardView() {
@@ -282,6 +299,7 @@ public class BoardView {
         if (colours.size() != names.size()) {
             throw new IllegalArgumentException("Each colour needs exactly one name");
         }
+        stopAnimation();
         Arrays.fill(playerNames, null);
         for (int i = 0; i < colours.size(); i++) {
             playerNames[colourIndex(colours.get(i))] = names.get(i);
@@ -346,6 +364,9 @@ public class BoardView {
         int colourIndex = colourIndex(colour);
         String key = pieceKey(colourIndex, number);
         PieceNode node = pieces.get(key);
+        if (node != null && node == movingNode) {
+            stopAnimation();
+        }
         if (node == null) {
             node = new PieceNode(colourIndex, number);
             pieces.put(key, node);
@@ -354,6 +375,152 @@ public class BoardView {
         node.row = row;
         node.column = column;
         layoutPieces();
+    }
+
+    /**
+     * Moves a piece along {@code path} at {@value #STEP_MILLIS} ms per square, regardless of cause
+     * or direction (PER-003), then runs {@code onFinished}. A single-square path is animated as one
+     * {@value #STEP_MILLIS} ms relocation step without inventing intermediate squares.
+     *
+     * @param colour     "Red", "Green", "Yellow" or "Blue"
+     * @param number     the piece number (1 to 4)
+     * @param path       ordered grid squares visited after the departure square (non-empty)
+     * @param onFinished called once after the piece has arrived on the final square (may be {@code null})
+     */
+    public void animatePiece(String colour, int number, List<GridStep> path, Runnable onFinished) {
+        if (path == null || path.isEmpty()) {
+            throw new IllegalArgumentException("Movement path must contain at least one square");
+        }
+        stopAnimation();
+        int colourIndex = colourIndex(colour);
+        String key = pieceKey(colourIndex, number);
+        PieceNode node = pieces.get(key);
+        GridStep destination = path.getLast();
+        if (node == null) {
+            showPiece(colour, number, destination.row(), destination.column());
+            if (onFinished != null) {
+                onFinished.run();
+            }
+            return;
+        }
+
+        int steps = path.size();
+        double[] xs = new double[steps + 1];
+        double[] ys = new double[steps + 1];
+        double[] radii = new double[steps + 1];
+        if (node.getWidth() > 0 && node.getHeight() > 0) {
+            xs[0] = node.getLayoutX() + node.getWidth() / 2;
+            ys[0] = node.getLayoutY() + node.getHeight() / 2;
+            radii[0] = node.disc.getRadius();
+        } else {
+            double[] startPoint = squareCentreAndRadius(node.row, node.column);
+            xs[0] = startPoint[0];
+            ys[0] = startPoint[1];
+            radii[0] = startPoint[2];
+        }
+        for (int i = 0; i < steps; i++) {
+            GridStep step = path.get(i);
+            double[] point = squareCentreAndRadius(step.row(), step.column());
+            xs[i + 1] = point[0];
+            ys[i + 1] = point[1];
+            radii[i + 1] = point[2];
+        }
+
+        int startRow = node.row;
+        int startCol = node.column;
+        movingNode = node;
+        movingDestinationRow = destination.row();
+        movingDestinationColumn = destination.column();
+        node.toFront();
+        layoutPieces();
+
+        PieceNode target = node;
+        List<GridStep> stepsCopy = List.copyOf(path);
+        Transition transition = new Transition() {
+            {
+                setCycleDuration(Duration.millis((double) STEP_MILLIS * steps));
+                setInterpolator(Interpolator.LINEAR);
+            }
+
+            @Override
+            protected void interpolate(double frac) {
+                double progress = Math.max(0.0, Math.min(1.0, frac)) * steps;
+                int seg = Math.min(steps - 1, (int) progress);
+                double local = progress - seg;
+                if (seg == 0 && local < 1.0) {
+                    target.row = startRow;
+                    target.column = startCol;
+                } else {
+                    GridStep reached = stepsCopy.get(Math.min(steps - 1, local >= 1.0 ? seg : Math.max(0, seg - 1)));
+                    target.row = reached.row();
+                    target.column = reached.column();
+                }
+                double x = xs[seg] + (xs[seg + 1] - xs[seg]) * local;
+                double y = ys[seg] + (ys[seg + 1] - ys[seg]) * local;
+                double r = radii[seg] + (radii[seg + 1] - radii[seg]) * local;
+                double gap = Math.abs(r - CASTLE_PIECE_RADIUS) < 0.5 ? CASTLE_RING_GAP : RING_GAP;
+                target.place(x, y, r, gap);
+            }
+        };
+        transition.setOnFinished(event -> {
+            target.row = destination.row();
+            target.column = destination.column();
+            movingNode = null;
+            pieceAnimation = null;
+            layoutPieces();
+            if (onFinished != null) {
+                onFinished.run();
+            }
+        });
+        pieceAnimation = transition;
+        transition.play();
+    }
+
+    /** Pauses a running piece movement while a modal leave-game confirmation is open. */
+    public boolean pauseAnimation() {
+        if (pieceAnimation == null || pieceAnimation.getStatus() != Animation.Status.RUNNING) {
+            return false;
+        }
+        pieceAnimation.pause();
+        return true;
+    }
+
+    /** Resumes a paused piece movement after the leave-game confirmation is cancelled. */
+    public void resumeAnimation() {
+        if (pieceAnimation != null && pieceAnimation.getStatus() == Animation.Status.PAUSED) {
+            pieceAnimation.play();
+        }
+    }
+
+    /** Stops any running piece movement without firing its completion callback. */
+    public void stopAnimation() {
+        if (pieceAnimation != null) {
+            pieceAnimation.setOnFinished(null);
+            pieceAnimation.stop();
+            pieceAnimation = null;
+        }
+        if (movingNode != null) {
+            movingNode.row = movingDestinationRow;
+            movingNode.column = movingDestinationColumn;
+            movingNode = null;
+            layoutPieces();
+        }
+    }
+
+    private double[] squareCentreAndRadius(int row, int column) {
+        int castle = castleAt(row, column);
+        if (castle >= 0) {
+            int originRow = castleOrigins[castle][0];
+            int originColumn = castleOrigins[castle][1];
+            boolean right = column - originColumn >= CASTLE_CELLS / 2;
+            boolean bottom = row - originRow >= CASTLE_CELLS / 2;
+            return new double[]{
+                    originColumn * CELL + CASTLE_SLOT_X[right ? 1 : 0],
+                    originRow * CELL + CASTLE_SLOT_Y[bottom ? 1 : 0],
+                    CASTLE_PIECE_RADIUS
+            };
+        }
+        return new double[]{column * CELL + CELL / 2, row * CELL + CELL / 2, SQUARE_PIECE_RADIUS};
     }
 
     /**
@@ -454,11 +621,17 @@ public class BoardView {
     private void layoutPieces() {
         Map<String, List<PieceNode>> bySquare = new HashMap<>();
         for (PieceNode node : pieces.values()) {
+            if (node == movingNode) {
+                continue;
+            }
             if (castleAt(node.row, node.column) < 0) {
                 bySquare.computeIfAbsent(node.row + "," + node.column, k -> new ArrayList<>()).add(node);
             }
         }
         for (PieceNode node : pieces.values()) {
+            if (node == movingNode) {
+                continue;
+            }
             int castle = castleAt(node.row, node.column);
             if (castle >= 0) {
                 int originRow = castleOrigins[castle][0];
