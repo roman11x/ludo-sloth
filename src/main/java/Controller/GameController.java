@@ -168,12 +168,14 @@ public class GameController implements GameListener {
         // callback or piece animation advance the turn while the player decides whether to leave.
         boolean resumeDice = diceView.pauseAnimation();
         boolean resumeMove = boardView.pauseAnimation();
+        boolean resumeQueue = moveQueue.pause();
         try {
             if (!boardView.confirmLeaveGame()) return false;
             stop();
             return true;
         } finally {
             if (!stopped) {
+                if (resumeQueue) moveQueue.resume();
                 if (resumeDice) diceView.resumeAnimation();
                 if (resumeMove) boardView.resumeAnimation();
             }
@@ -203,17 +205,44 @@ public class GameController implements GameListener {
     /** Results own unsaved-result decisions once finished; an active-game guard still applies before then. */
     void setOnFinishedClose(BooleanSupplier guard) {
         Objects.requireNonNull(guard, "guard");
-        WindowCloseGuard.registerWhen(boardView.getRoot(), game::isFinished, () -> {
-            boolean resume = resultsDelay.getStatus() == Animation.Status.RUNNING;
-            resultsDelay.pause();
-            try {
-                if (!guard.getAsBoolean()) return false;
-                stop();
-                return true;
-            } finally {
-                if (resume && !stopped) resultsDelay.play();
+        WindowCloseGuard.registerWhen(boardView.getRoot(), game::isFinished, () -> confirmFinishedClose(
+                guard,
+                () -> stopped,
+                this::stop,
+                boardView::pauseAnimation,
+                boardView::resumeAnimation,
+                moveQueue,
+                () -> {
+                    boolean running = resultsDelay.getStatus() == Animation.Status.RUNNING;
+                    resultsDelay.pause();
+                    return running;
+                },
+                resultsDelay::play));
+    }
+
+    /**
+     * Runs the finished-game close confirmation while pausing any still-running final move
+     * animation, queued post-move steps (including {@code showGameOver}) and the 3-second results
+     * delay so the Results screen never opens underneath the dialog.
+     */
+    static boolean confirmFinishedClose(BooleanSupplier guard, BooleanSupplier isStopped, Runnable stopGame,
+                                        BooleanSupplier pauseMove, Runnable resumeMove, MoveStepQueue moveQueue,
+                                        BooleanSupplier pauseDelay, Runnable resumeDelay) {
+        if (isStopped.getAsBoolean()) return true;
+        boolean movePaused = pauseMove.getAsBoolean();
+        boolean queuePaused = moveQueue.pause();
+        boolean delayPaused = pauseDelay.getAsBoolean();
+        try {
+            if (!guard.getAsBoolean()) return false;
+            stopGame.run();
+            return true;
+        } finally {
+            if (!isStopped.getAsBoolean()) {
+                if (queuePaused) moveQueue.resume();
+                if (movePaused) resumeMove.run();
+                if (delayPaused) resumeDelay.run();
             }
-        });
+        }
     }
 
     private void reportGameOver() {
@@ -284,7 +313,7 @@ public class GameController implements GameListener {
     private void afterRoll() {
         diceRolling = false;
         if (stopped) return;
-        boardView.setMainMenuEnabled(!game.isFinished() && !effectResolving);
+        boardView.setMainMenuEnabled(canUseMainMenu());
         if (roll.cancelled()) {
             turnText.append(" That is a third 6 in a row, so it is cancelled.");
             showNextTurn(nextAfterRoll);
@@ -334,14 +363,22 @@ public class GameController implements GameListener {
             pieceMoving = true;
             boardView.clearSelectablePieces();
             diceView.setRollEnabled(false);
-            boardView.setMainMenuEnabled(!game.isFinished());
-            boardView.animatePiece(colour, number, path, () -> {
-                pieceMoving = false;
-                if (stopped) return;
-                turnText.append(movedSentence);
-                boardView.showMessage(turnText.toString().stripLeading());
-                next.run();
-            });
+            boardView.setMainMenuEnabled(canUseMainMenu());
+            boolean started = false;
+            try {
+                boardView.animatePiece(colour, number, path, () -> {
+                    pieceMoving = false;
+                    if (stopped) return;
+                    turnText.append(movedSentence);
+                    boardView.showMessage(turnText.toString().stripLeading());
+                    next.run();
+                });
+                started = true;
+            } finally {
+                if (!started) {
+                    pieceMoving = false;
+                }
+            }
         });
     }
 
@@ -358,14 +395,22 @@ public class GameController implements GameListener {
             pieceMoving = true;
             boardView.clearSelectablePieces();
             diceView.setRollEnabled(false);
-            boardView.setMainMenuEnabled(!game.isFinished());
-            boardView.animatePiece(colour, number, path, () -> {
-                pieceMoving = false;
-                if (stopped) return;
-                turnText.append(capturedSentence);
-                boardView.showMessage(turnText.toString().stripLeading());
-                next.run();
-            });
+            boardView.setMainMenuEnabled(canUseMainMenu());
+            boolean started = false;
+            try {
+                boardView.animatePiece(colour, number, path, () -> {
+                    pieceMoving = false;
+                    if (stopped) return;
+                    turnText.append(capturedSentence);
+                    boardView.showMessage(turnText.toString().stripLeading());
+                    next.run();
+                });
+                started = true;
+            } finally {
+                if (!started) {
+                    pieceMoving = false;
+                }
+            }
         });
     }
 
@@ -425,14 +470,17 @@ public class GameController implements GameListener {
     public void turnPassed(Player next) {
         if (stopped) return;
         if (diceRolling && !moveQueue.isRunning()) {
-            // Shown once the die animation has finished
+            // Safe not to forward to effects: rolling only starts in WAITING_FOR_ROLL when no
+            // square effect is pending or active, and this branch only runs when the roll ends
+            // the turn immediately without moving a piece (a third 6 or no legal moves). Shown
+            // once the die animation has finished.
             nextAfterRoll = next;
             return;
         }
         moveQueue.enqueue(done -> {
             if (stopped) return;
             effects.turnPassed(next);
-            boardView.setMainMenuEnabled(!game.isFinished());
+            boardView.setMainMenuEnabled(canUseMainMenu());
             showNextTurn(next);
             done.run();
         });
@@ -493,9 +541,18 @@ public class GameController implements GameListener {
         effectResolving = false;
         if (stopped) return;
         diceView.setEffectResolving(false);
-        boardView.setMainMenuEnabled(!game.isFinished());
+        boardView.setMainMenuEnabled(canUseMainMenu());
         diceView.setRollEnabled(!game.isFinished() && !pieceMoving && !moveQueue.isRunning()
                 && game.turnManager().phase() == TurnPhase.WAITING_FOR_ROLL);
+    }
+
+    private boolean canUseMainMenu() {
+        return canUseMainMenu(game, effectResolving);
+    }
+
+    /** Main Menu is enabled on the board only while the game is still running and no square effect is resolving. */
+    static boolean canUseMainMenu(Game game, boolean effectResolving) {
+        return !game.isFinished() && !effectResolving;
     }
 
     private void showGameOver(String text) {
