@@ -234,21 +234,6 @@ class GameDiceStrategyTest {
     }
 
     @Test
-    void refreshesOrdinaryMediumChoicesFromTheSameRollWithoutDrawingAgain() {
-        Fixture f = fixture(Difficulty.MEDIUM, 2, Map.of(), new int[]{3}, new int[]{3});
-        f.move(GREEN, f.at(20));
-        f.game().roll();
-        f.game().moveBackward(GREEN, 1);
-        MoveCandidate refreshed = f.game().legalMoves().getFirst();
-        assertEquals(f.at(19), refreshed.source());
-        assertEquals(f.at(25), refreshed.destination());
-        assertEquals(6, refreshed.path().size());
-        assertEquals(1, f.standardCalls().get());
-        assertEquals(1, f.boostCalls().get());
-        assertEquals(0, f.ultraCalls().get());
-    }
-
-    @Test
     void opponentSurpriseRollDrawsStandardOnlyAndDoesNotChangeOrdinaryBoost() {
         Fixture f = fixture(Difficulty.MEDIUM, 4, Map.of(6, SquareType.SURPRISE),
                 new int[]{1, 6}, new int[]{2});

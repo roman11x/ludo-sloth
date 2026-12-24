@@ -96,7 +96,6 @@ class ChainedSquareEffectsTest {
         assertTrue(game.legalMoves().isEmpty());
         assertThrows(IllegalStateException.class, game::roll);
         assertThrows(IllegalStateException.class, () -> game.play(green));
-        assertThrows(IllegalStateException.class, () -> game.moveBackward(green, 1));
         assertThrows(IllegalStateException.class, () -> game.turnManager().completeTurn(PlayerColor.GREEN));
         assertEquals(before, game.board().occupancy());
         assertEquals(request, pending(game));

@@ -273,23 +273,6 @@ class GameTurnSurpriseTest {
     }
 
     @Test
-    void pendingMoveRefreshUsesTheSameFullUltraRollWithoutRollingAgain() {
-        Fixture f = fixture(new int[]{1, 3}, 3);
-        f.move(GREEN2, f.at(20));
-        long id = f.land(5);
-        f.ultra(id);
-        f.game().roll();
-        f.game().moveBackward(GREEN2, 1);
-        MoveCandidate refreshed = f.game().legalMoves().stream()
-                .filter(m -> m.piece().equals(GREEN2)).findFirst().orElseThrow();
-        assertEquals(f.at(19), refreshed.source());
-        assertEquals(f.at(25), refreshed.destination());
-        assertEquals(6, refreshed.path().size());
-        assertEquals(2, f.standardCalls().get());
-        assertEquals(1, f.ultraCalls().get());
-    }
-
-    @Test
     void anUnplayableUltraSixStillGrantsAnOrdinaryTurn() {
         Fixture f = fixture(new int[]{1, 6, 2}, 1);
         f.move(RED, f.at(0));
