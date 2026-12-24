@@ -91,10 +91,7 @@ public final class Game {
     private final MoveRules moveRules = new MoveRules();
     private List<MoveCandidate> legalMoves = List.of();
     private final List<Player> ranking = new ArrayList<>();
-    private final LocalDateTime startTime;
-    private final LongSupplier nanoTime;
-    private final long startedAtNanos;
-    private Duration finalDuration;
+    private final GameClock gameClock;
     private final GameEvents gameEvents = new GameEvents();
     private PendingSquareEffect pendingSquareEffect;
     private Question pendingQuestion;
@@ -141,7 +138,7 @@ public final class Game {
         this.surpriseEventSelector = Objects.requireNonNull(surpriseEventSelector, "surpriseEventSelector");
         this.difficulty = Objects.requireNonNull(difficulty, "difficulty");
         Objects.requireNonNull(clock, "clock");
-        this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
+        Objects.requireNonNull(nanoTime, "nanoTime");
         List<Player> participants = List.copyOf(players);
         this.standardDie = Objects.requireNonNull(standardDie, "standardDie");
         Objects.requireNonNull(firstPlayerRandom, "firstPlayerRandom");
@@ -162,8 +159,7 @@ public final class Game {
         this.players = turnManager.players();
         placeInitialPieces();
         // Start only when setup, piece placement and first-player selection are complete.
-        this.startTime = LocalDateTime.now(clock);
-        this.startedAtNanos = this.nanoTime.getAsLong();
+        this.gameClock = new GameClock(clock, nanoTime);
         this.questionPicker = Objects.requireNonNull(questionPicker, "questionPicker");
     }
 
@@ -331,7 +327,7 @@ public final class Game {
         recordPlayerCompletion(activePlayer, events);
         turnManager.completeTurn(activePlayer.color(), hasFinished(activePlayer));
         if (isFinished()) {
-            finalDuration = elapsedDuration();
+            gameClock.stop();
             // The remaining participant is last, without moving their pieces
             // or claiming that all four of them reached Finish.
             Player last = players.stream().filter(participant -> !ranking.contains(participant))
@@ -825,17 +821,12 @@ public final class Game {
 
     /** Wall-clock timestamp for display/history; it is not used to measure elapsed time. */
     public LocalDateTime startTime() {
-        return startTime;
+        return gameClock.startTime();
     }
 
     /** Live elapsed duration while playing; a fixed value after game completion. */
     public Duration duration() {
-        return finalDuration == null ? elapsedDuration() : finalDuration;
-    }
-
-    private Duration elapsedDuration() {
-        // Subtract nanoTime readings: their absolute values are not timestamps.
-        return Duration.ofNanos(nanoTime.getAsLong() - startedAtNanos);
+        return gameClock.duration();
     }
 
     /** Derives completion from board occupancy rather than a second piece-state flag. */
