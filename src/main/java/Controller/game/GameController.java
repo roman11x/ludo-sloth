@@ -51,7 +51,7 @@ public class GameController implements GameListener {
     private final MoveStepQueue moveQueue = new MoveStepQueue();
     private boolean pieceMoving;
     private boolean effectResolving;
-    private int diceMode = -1;
+    private DiceView.Mode diceMode; // null until the first configureDiceMode
     // How long the board shows its final message before the game end is reported
     private final PauseTransition resultsDelay = new PauseTransition(Duration.seconds(3));
     private Consumer<Game> onGameOver;
@@ -500,13 +500,15 @@ public class GameController implements GameListener {
         diceView.setRollEnabled(true);
     }
 
-    private void configureDiceMode(boolean ultra, boolean twoDice) {
-        int mode = ultra ? 2 : game.difficulty() == Difficulty.HARD ? 3 : twoDice ? 1 : 0;
+    /** Shows the dice of the coming turn; keeps the last result on screen if the dice stay the same. */
+    private void configureDiceMode(boolean ultraBoostTurn, boolean twoDice) {
+        DiceView.Mode mode;
+        if (ultraBoostTurn) mode = DiceView.Mode.ULTRABOOST;
+        else if (game.difficulty() == Difficulty.HARD) mode = DiceView.Mode.HARD;
+        else if (twoDice) mode = DiceView.Mode.MEDIUM;
+        else mode = DiceView.Mode.EASY;
         if (mode == diceMode) return;
-        if (mode == 2) diceView.setUltraBoostTurn();
-        else if (mode == 3) diceView.setHardMode();
-        else if (mode == 1) diceView.setMediumMode();
-        else diceView.setEasyMode();
+        diceView.setMode(mode);
         diceMode = mode;
     }
 

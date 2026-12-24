@@ -24,12 +24,22 @@ import javafx.util.Duration;
  * <p>
  * Easy shows one Standard die. Medium shows the Standard die (1–6) and the Boost die (1–3) with
  * the move they give; during a surprise turn the Boost die is replaced by the UltraBoost die (1–6).
- * The controller chooses the mode with {@link #setEasyMode()}, {@link #setMediumMode()}, {@link #setHardMode()} and
- * {@link #setUltraBoostTurn()}; the area starts in Easy mode.
+ * Hard always shows the Standard and UltraBoost dice. The controller chooses the mode with
+ * {@link #setMode(Mode)}; the area starts in Easy mode.
  */
 public class DiceView {
 
-    private enum Mode { EASY, MEDIUM, HARD, ULTRABOOST }
+    /** Which dice the area shows. */
+    public enum Mode {
+        /** One Standard die (1–6). */
+        EASY,
+        /** The Standard die (1–6) and the Boost die (1–3). */
+        MEDIUM,
+        /** An ordinary Hard turn: Standard and UltraBoost dice, without the surprise-turn badge. */
+        HARD,
+        /** A temporary Standard and UltraBoost turn from a surprise, with its badge. */
+        ULTRABOOST
+    }
 
     private final VBox root;
     private final Button rollButton;
@@ -131,7 +141,7 @@ public class DiceView {
         root = new VBox(SPACING, heading, available, surpriseTag, resultCaption, diceRow, moveLabel, noteLabel, rollButton);
         root.setAlignment(Pos.TOP_CENTER);
         root.getStyleClass().add("ludo-panel");
-        applyMode(Mode.EASY);
+        setMode(Mode.EASY);
     }
 
     /**
@@ -151,42 +161,6 @@ public class DiceView {
                 action.run();
             }
         });
-    }
-
-    /**
-     * Easy: one Standard die (1–6). The dice are cleared.
-     *
-     * @throws IllegalStateException while a roll is animating
-     */
-    public void setEasyMode() {
-        applyMode(Mode.EASY);
-    }
-
-    /**
-     * Medium: the Standard die (1–6) and the Boost die (1–3). Also ends a surprise turn's
-     * UltraBoost mode. The dice are cleared.
-     *
-     * @throws IllegalStateException while a roll is animating
-     */
-    public void setMediumMode() {
-        applyMode(Mode.MEDIUM);
-    }
-
-    /**
-     * Ordinary Hard turn: Standard + UltraBoost, without the surprise-turn badge.
-     * @throws IllegalStateException while a roll is animating
-     */
-    public void setHardMode() {
-        applyMode(Mode.HARD);
-    }
-
-    /**
-     * A temporary Standard + UltraBoost turn with a surprise badge.
-     * Restore the ordinary mode afterwards with setMediumMode or setHardMode.
-     * @throws IllegalStateException while a roll is animating
-     */
-    public void setUltraBoostTurn() {
-        applyMode(Mode.ULTRABOOST);
     }
 
     /**
@@ -301,7 +275,13 @@ public class DiceView {
         }
     }
 
-    private void applyMode(Mode newMode) {
+    /**
+     * Switches to the dice of {@code newMode} and clears them. After a surprise turn, set the
+     * ordinary mode again.
+     *
+     * @throws IllegalStateException while a roll is animating
+     */
+    public void setMode(Mode newMode) {
         if (rolling != null) {
             throw new IllegalStateException("The dice mode cannot change while a roll is animating");
         }

@@ -7,6 +7,7 @@ import Controller.game.GameController;
 import Controller.game.ResultsController;
 import Controller.game.WindowCloseGuard;
 import View.game.BoardView;
+import View.game.DiceView;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.event.Event;
@@ -228,12 +229,12 @@ class SurpriseUiSmokeTest {
                 assertEquals(HardGameIntegrationTest.at(game, 10),
                         HardGameIntegrationTest.location(game, HardGameIntegrationTest.GREEN));
                 var dice = run.board().getDiceView();
-                dice.setUltraBoostTurn();
+                dice.setMode(DiceView.Mode.ULTRABOOST);
                 assertTrue(dice.getRoot().lookupAll(".label").stream()
                         .filter(javafx.scene.control.Label.class::isInstance)
                         .map(javafx.scene.control.Label.class::cast)
                         .anyMatch(l -> l.isVisible() && l.getText().startsWith("SURPRISE TURN")));
-                dice.setHardMode();
+                dice.setMode(DiceView.Mode.HARD);
                 assertFalse(dice.getRoot().lookupAll(".label").stream()
                         .filter(javafx.scene.control.Label.class::isInstance)
                         .map(javafx.scene.control.Label.class::cast)

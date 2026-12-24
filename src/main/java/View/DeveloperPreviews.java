@@ -372,11 +372,11 @@ final class DeveloperPreviews {
                 "Case 6 of 6: Medium again, 2 and 2, 2 steps on the shared path. End of preview.");
         List<Runnable> cases = List.of(
                 () -> dice.showResult(4),
-                () -> { dice.setMediumMode(); dice.showMediumResult(6, 3, 12); },
+                () -> { dice.setMode(DiceView.Mode.MEDIUM); dice.showMediumResult(6, 3, 12); },
                 () -> dice.showMediumResult(5, 1, 0),
                 () -> dice.showMediumResult(6, 1, 0),
-                () -> { dice.setUltraBoostTurn(); dice.showMediumResult(4, 6, 20); },
-                () -> { dice.setMediumMode(); dice.showMediumResult(2, 2, 2, () -> dice.setRollEnabled(false)); });
+                () -> { dice.setMode(DiceView.Mode.ULTRABOOST); dice.showMediumResult(4, 6, 20); },
+                () -> { dice.setMode(DiceView.Mode.MEDIUM); dice.showMediumResult(2, 2, 2, () -> dice.setRollEnabled(false)); });
         int[] next = {0};
         dice.setOnRoll(() -> {
             if (next[0] >= cases.size()) return;
