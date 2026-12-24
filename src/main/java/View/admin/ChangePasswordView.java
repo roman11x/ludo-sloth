@@ -1,4 +1,4 @@
-package View;
+package View.admin;
 
 import java.util.function.BiConsumer;
 

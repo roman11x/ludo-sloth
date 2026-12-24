@@ -1,4 +1,4 @@
-package View;
+package View.history;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;

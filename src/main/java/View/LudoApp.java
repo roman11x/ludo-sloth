@@ -10,6 +10,15 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.ObjIntConsumer;
 
+import View.admin.ChangePasswordView;
+import View.admin.QuestionFormView;
+import View.admin.QuestionListView;
+import View.game.BoardView;
+import View.game.DiceView;
+import View.game.QuestionView;
+import View.game.SurpriseView;
+import View.history.HistoryView;
+import View.menu.SetupView;
 import Controller.game.BoardSquares;
 import Controller.game.GameController;
 import Controller.history.HistoryController;

@@ -16,7 +16,7 @@ import Model.player.Player;
 import Model.player.PlayerColor;
 import Model.question.Question;
 import Model.question.StubQuestionBank;
-import View.BoardView.GridStep;
+import View.game.BoardView.GridStep;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

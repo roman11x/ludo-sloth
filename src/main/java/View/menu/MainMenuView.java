@@ -1,4 +1,4 @@
-package View;
+package View.menu;
 
 import javafx.geometry.Pos;
 import javafx.scene.Parent;

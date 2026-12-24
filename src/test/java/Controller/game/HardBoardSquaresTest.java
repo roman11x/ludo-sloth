@@ -6,7 +6,7 @@ import Model.board.Position;
 import Model.board.SquareType;
 import Model.player.Piece;
 import Model.player.PlayerColor;
-import View.BoardView.BoardSquare;
+import View.game.BoardView.BoardSquare;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 
 import Model.history.GameRecord;
 import Model.history.HistoryReader;
-import View.HistoryView;
+import View.history.HistoryView;
 import javafx.scene.Parent;
 
 /**

@@ -14,7 +14,7 @@ import Model.game.Game;
 import Model.game.MoveCandidate;
 import Model.history.GameRecord;
 import Model.player.Player;
-import View.ResultsView;
+import View.game.ResultsView;
 import javafx.scene.Parent;
 
 /**

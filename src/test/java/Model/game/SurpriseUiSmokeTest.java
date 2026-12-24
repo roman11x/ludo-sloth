@@ -6,7 +6,7 @@ import Model.player.PlayerColor;
 import Controller.game.GameController;
 import Controller.game.ResultsController;
 import Controller.game.WindowCloseGuard;
-import View.BoardView;
+import View.game.BoardView;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.event.Event;
@@ -193,7 +193,7 @@ class SurpriseUiSmokeTest {
         HardGameIntegrationTest.move(game, HardGameIntegrationTest.GREEN, HardGameIntegrationTest.at(game, 0));
         record HardWindow(BoardView board, Stage stage, GameController controller) { }
         HardWindow run = fx(() -> {
-            View.SetupView setup = new View.SetupView();
+            View.menu.SetupView setup = new View.menu.SetupView();
             Scene setupScene = new Scene(setup.getRoot(), 1080, 850);
             setupScene.getRoot().applyCss();
             setupScene.getRoot().layout();

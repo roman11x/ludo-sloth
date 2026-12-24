@@ -15,7 +15,7 @@ import Model.board.SquareColor;
 import Model.board.SquareType;
 import Model.player.PlayerColor;
 import Model.question.QuestionDifficulty;
-import View.BoardView;
+import View.game.BoardView;
 
 /**
  * Turns a game board into the plain square values the board screen draws, square by square, so

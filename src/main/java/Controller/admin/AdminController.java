@@ -13,10 +13,10 @@ import Model.question.admin.DuplicateQuestionException;
 import Model.question.admin.InvalidPasswordChangeException;
 import Model.question.admin.QuestionBankAdmin;
 import Model.question.admin.QuestionMinimumException;
-import View.AdminLoginView;
-import View.ChangePasswordView;
-import View.QuestionFormView;
-import View.QuestionListView;
+import View.admin.AdminLoginView;
+import View.admin.ChangePasswordView;
+import View.admin.QuestionFormView;
+import View.admin.QuestionListView;
 import javafx.scene.Parent;
 
 /**

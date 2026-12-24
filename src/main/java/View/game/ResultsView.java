@@ -1,4 +1,4 @@
-package View;
+package View.game;
 
 import java.util.List;
 import java.util.Locale;

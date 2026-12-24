@@ -7,7 +7,7 @@ import Controller.admin.AdminController;
 import Controller.admin.BankController;
 import Controller.history.HistoryController;
 import Model.question.QuestionBank;
-import View.MainMenuView;
+import View.menu.MainMenuView;
 import javafx.scene.Parent;
 
 /**

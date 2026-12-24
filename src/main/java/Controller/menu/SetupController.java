@@ -15,8 +15,8 @@ import Model.player.PlayerColor;
 import Model.player.PlayerSetup;
 import Model.player.SetupValidator;
 import Model.question.QuestionBank;
-import View.BoardView;
-import View.SetupView;
+import View.game.BoardView;
+import View.menu.SetupView;
 import javafx.scene.Parent;
 
 /** Validates setup input and opens a new Easy, Medium or Hard game with its results flow. */
