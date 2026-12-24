@@ -50,7 +50,7 @@ import java.util.function.Consumer;
  *   <li><b>Move.</b> The UI calls {@link #play(Piece)} with one of those pieces. Game moves it
  *       along its route and captures a lone opponent on an unprotected square (FR-041, FR-043).</li>
  *   <li><b>Landing effect.</b> If the piece lands on a question or surprise square, the turn
- *       pauses ({@link TurnPhase#WAITING_FOR_EFFECT}) and Game creates a
+ *       pauses ({@link TurnPhase#WAITING_FOR_EFFECT}) and {@link SquareEffects} creates a
  *       {@link PendingSquareEffect} with an id. A question square announces
  *       {@link GameListener#questionRequired}; a surprise square announces
  *       {@link GameListener#squareEffectRequired}. The UI resolves it with that id:
@@ -363,7 +363,7 @@ public final class Game {
      */
     public MoveCandidate playSurpriseOpponentPiece(long requestId, Piece piece) {
         squareEffects.requireOpponentEvent(requestId);
-        return playOpponentPiece(requestId, piece);
+        return carryOut(squareEffects.moveOpponentPiece(requestId, piece)).orElseThrow();
     }
 
     /** @return the question waiting for an answer, or empty if none is */
