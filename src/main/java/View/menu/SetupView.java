@@ -202,15 +202,8 @@ public class SetupView {
     }
 
     /**
-     * Returns the selected number of players (2, 3 or 4).
-     */
-    public int getPlayerCount() {
-        return playerCount;
-    }
-
-    /**
      * Returns each player's name exactly as typed (possibly empty), Player 1 first.
-     * The list has {@link #getPlayerCount()} entries and cannot be modified.
+     * The list has one entry per selected player and cannot be modified.
      */
     public List<String> getPlayerNames() {
         List<String> names = new ArrayList<>();
