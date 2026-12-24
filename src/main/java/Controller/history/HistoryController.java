@@ -3,10 +3,10 @@ package Controller.history;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Consumer;
 
+import Controller.DisplayNames;
 import Model.history.GameRecord;
 import Model.history.HistoryReader;
 import View.history.HistoryView;
@@ -74,13 +74,8 @@ public class HistoryController {
             return;
         }
         for (GameRecord game : games) {
-            view.addGame(game.gameID(), game.startTime(), difficultyName(game),
+            view.addGame(game.gameID(), game.startTime(), DisplayNames.of(game.difficulty()),
                     game.rankedNames(), game.duration().toSeconds());
         }
-    }
-
-    private static String difficultyName(GameRecord game) {
-        String name = game.difficulty().name();
-        return name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT);
     }
 }

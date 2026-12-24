@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
+import Controller.DisplayNames;
 import Model.Difficulty;
 import Model.board.Position;
 import Model.game.Game;
@@ -103,7 +104,7 @@ public class GameController implements GameListener {
         List<String> colours = new ArrayList<>();
         List<String> names = new ArrayList<>();
         for (Player player : game.players()) {
-            colours.add(colourName(player.color()));
+            colours.add(DisplayNames.of(player.color()));
             names.add(player.name());
         }
         boardSquares.showOn(boardView);
@@ -328,14 +329,14 @@ public class GameController implements GameListener {
             choosingMoves = rolledMoves;
             List<Integer> numbers = rolledMoves.stream().map(move -> move.piece().number()).toList();
             diceView.setRollEnabled(false);
-            boardView.setSelectablePieces(colourName(roller.color()), numbers);
+            boardView.setSelectablePieces(DisplayNames.of(roller.color()), numbers);
             boardView.showMessage(turnText + " Choose a piece to move: " + joinNumbers(numbers) + ".");
         }
     }
 
     private void pieceChosen(String colour, int number) {
         if (stopped || pieceMoving || moveQueue.isRunning() || effectResolving
-                || choosingPlayer == null || !colourName(choosingPlayer.color()).equalsIgnoreCase(colour)) {
+                || choosingPlayer == null || !DisplayNames.of(choosingPlayer.color()).equalsIgnoreCase(colour)) {
             return;
         }
         MoveCandidate chosen = choosingMoves.stream()
@@ -371,7 +372,7 @@ public class GameController implements GameListener {
      * queued step starts.
      */
     private void enqueuePieceAnimation(Piece piece, List<BoardView.GridStep> path, String sentence) {
-        String colour = colourName(piece.color());
+        String colour = DisplayNames.of(piece.color());
         int number = piece.number();
         moveQueue.enqueue(next -> {
             if (stopped) return;
@@ -495,7 +496,7 @@ public class GameController implements GameListener {
                 : next == roller && roll != null && roll.value() == 6
                 ? " Rolled a 6: " + roller.name() + " rolls again."
                 : " Now it's " + next.name() + "'s turn.";
-        boardView.showTurn(next.name(), colourName(next.color()));
+        boardView.showTurn(next.name(), DisplayNames.of(next.color()));
         boardView.showMessage(turnText + nextText);
         diceView.setRollEnabled(true);
     }
@@ -547,7 +548,7 @@ public class GameController implements GameListener {
         showElapsedTime();
         List<Player> ranking = game.ranking();
         Player winner = ranking.getFirst();
-        boardView.showWinner(winner.name(), colourName(winner.color()));
+        boardView.showWinner(winner.name(), DisplayNames.of(winner.color()));
         StringBuilder order = new StringBuilder();
         for (int i = 0; i < ranking.size(); i++) {
             order.append(i == 0 ? "" : ", ").append(PLACES[i]).append(' ').append(ranking.get(i).name());
@@ -560,7 +561,7 @@ public class GameController implements GameListener {
 
     private void showTurn() {
         Player player = currentPlayer();
-        boardView.showTurn(player.name(), colourName(player.color()));
+        boardView.showTurn(player.name(), DisplayNames.of(player.color()));
     }
 
     private void showElapsedTime() {
@@ -577,7 +578,7 @@ public class GameController implements GameListener {
     }
 
     private void showPiece(Piece piece, Position position) {
-        boardView.showPiece(colourName(piece.color()), piece.number(),
+        boardView.showPiece(DisplayNames.of(piece.color()), piece.number(),
                 boardSquares.gridRow(position), boardSquares.gridColumn(position));
     }
 
@@ -621,15 +622,6 @@ public class GameController implements GameListener {
 
     private Player currentPlayer() {
         return game.turnManager().currentPlayer();
-    }
-
-    /**
-     * @param color a player color
-     * @return its name as the View shows it, for example "Green"
-     */
-    static String colourName(PlayerColor color) {
-        String name = color.name();
-        return name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT);
     }
 
     private static String joinNumbers(List<Integer> numbers) {
