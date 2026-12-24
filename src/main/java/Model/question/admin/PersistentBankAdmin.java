@@ -63,8 +63,7 @@ public class PersistentBankAdmin implements QuestionBankAdmin {
         var questions = new ArrayList<>(bank.allQuestions());
         AdminBankValidator.checkAddedQuestion(questions, question);
         questions.add(question);
-        var newContents = new QuestionBankFormat.BankContents(bank.adminPassword(), questions);
-        bank.saveContents(newContents);
+        saveQuestions(questions);
     }
 
     /**
@@ -89,8 +88,7 @@ public class PersistentBankAdmin implements QuestionBankAdmin {
                 break;
             }
         }
-        var newContents = new QuestionBankFormat.BankContents(bank.adminPassword(), questions);
-        bank.saveContents(newContents);
+        saveQuestions(questions);
     }
 
     /**
@@ -108,8 +106,7 @@ public class PersistentBankAdmin implements QuestionBankAdmin {
         var questions = new ArrayList<>(bank.allQuestions());
         AdminBankValidator.checkDeleteQuestion(questions, question);
         questions.remove(question);
-        var newContents = new QuestionBankFormat.BankContents(bank.adminPassword(), questions);
-        bank.saveContents(newContents);
+        saveQuestions(questions);
     }
 
     /**
@@ -127,5 +124,16 @@ public class PersistentBankAdmin implements QuestionBankAdmin {
         AdminBankValidator.checkChangePassword(newPassword, newPasswordConfirmation);
         var questions = bank.allQuestions();
         bank.saveContents(new QuestionBankFormat.BankContents(newPassword, questions));
+    }
+
+    /**
+     * Saves the updated questions and the current administrator password to the encrypted bank.
+     *
+     * @param questions the complete list of questions in the order to save them
+     * @throws IOException if the updated bank cannot be saved
+     */
+    private void saveQuestions(List<Question> questions) throws IOException {
+        var newContents = new QuestionBankFormat.BankContents(bank.adminPassword(), questions);
+        bank.saveContents(newContents);
     }
 }
