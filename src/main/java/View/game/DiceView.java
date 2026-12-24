@@ -1,5 +1,6 @@
 package View.game;
 
+import java.util.Objects;
 import java.util.Random;
 
 import javafx.animation.Animation;
@@ -279,9 +280,11 @@ public class DiceView {
      * Switches to the dice of {@code newMode} and clears them. After a surprise turn, set the
      * ordinary mode again.
      *
+     * @throws NullPointerException if {@code newMode} is null
      * @throws IllegalStateException while a roll is animating
      */
     public void setMode(Mode newMode) {
+        Objects.requireNonNull(newMode, "newMode");
         if (rolling != null) {
             throw new IllegalStateException("The dice mode cannot change while a roll is animating");
         }
