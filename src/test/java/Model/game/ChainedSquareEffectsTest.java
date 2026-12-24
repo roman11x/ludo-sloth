@@ -151,6 +151,20 @@ class ChainedSquareEffectsTest {
     }
 
     @Test
+    void aPieceOfAColorThatIsNotPlayingIsRejectedBeforeAnythingChanges() {
+        Game game = game(1, Map.of(3, SquareType.SURPRISE));
+        Piece blue = new Piece(PlayerColor.BLUE, 1);
+        game.board().placePiece(blue, at(game, 10));
+        playFrom(game, 2);
+        var request = pending(game);
+        var before = game.board().occupancy();
+        assertThrows(IllegalArgumentException.class, () -> game.resolveSquareEffect(request.id(), blue, -1));
+        assertEquals(before, game.board().occupancy());
+        assertEquals(request, pending(game));
+        assertEquals(TurnPhase.WAITING_FOR_EFFECT, game.turnManager().phase());
+    }
+
+    @Test
     void zeroStepsDoNotTriggerTheSameSquareAgainAndBlockedMovementCanEndTheChain() {
         Game game = game(1, Map.of(6, SquareType.QUESTION));
         AtomicInteger requests = new AtomicInteger();

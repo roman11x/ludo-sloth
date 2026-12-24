@@ -463,6 +463,7 @@ public final class Game {
     }
 
     Optional<MoveCandidate> resolveSquareEffect(long requestId, Piece affectedPiece, int steps) {
+        pieceOwner(affectedPiece); // Rejects a piece of a color that isn't playing before anything moves.
         return carryOut(squareEffects.moveBySteps(requestId, affectedPiece, steps));
     }
 

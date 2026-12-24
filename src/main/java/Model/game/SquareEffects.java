@@ -227,7 +227,8 @@ final class SquareEffects {
      * Moves a piece as far as the rules allow, forward for positive steps and backward for negative.
      * A piece that can't move stays, and the effect still ends, so its square isn't triggered again.
      *
-     * @param piece the landing piece, or for a surprise also an opponent's piece moving backward
+     * @param piece the landing piece, or for a surprise also an opponent's piece moving backward; the
+     *              caller checks that it belongs to a player in this game
      */
     Completed moveBySteps(long id, Piece piece, int steps) {
         PendingSquareEffect effect = requirePending(id);
@@ -239,9 +240,6 @@ final class SquareEffects {
         }
         if (steps > 0 && !piece.equals(effect.piece())) {
             throw new IllegalArgumentException("Only the landing piece can move forward for this effect");
-        }
-        if (board.occupancy().values().stream().noneMatch(pieces -> pieces.contains(piece))) {
-            throw new IllegalArgumentException("Piece does not belong to a participant");
         }
         requireStillLanded(effect);
         return move(piece, legalMove(piece, steps));
