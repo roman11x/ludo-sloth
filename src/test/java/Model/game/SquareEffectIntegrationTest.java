@@ -215,6 +215,22 @@ class SquareEffectIntegrationTest {
     }
 
     @Test
+    void aCancelledSurpriseDoesNotCancelTheNextOne() {
+        Fixture f = new Fixture(2, Map.of(6, SquareType.SURPRISE), new int[]{6, 6, 1}, 10, 20);
+        f.land(0);
+        f.screen.choose.accept(0);
+        assertEquals("cancelled", f.screen.page);
+        f.screen.next.run();
+        assertTrue(f.game.opponentCancellationRoll().isEmpty());
+
+        f.land(5); // Green plays again after the six and lands on the surprise a second time.
+        assertEquals("event", f.screen.page);
+        assertEquals(SurpriseEvent.RETURN_TO_CASTLE, f.screen.selected.event());
+        f.screen.next.run();
+        assertEquals(SquareType.CASTLE, f.game.board().squareAt(f.location(GREEN)).type());
+    }
+
+    @Test
     void surpriseQuestionSurpriseChainWaitsForFeedbackAndCapturesBeforeTheQuestion() {
         Fixture f = new Fixture(2, Map.of(6, SquareType.SURPRISE, 3, SquareType.QUESTION, 4, SquareType.SURPRISE),
                 new int[]{1}, 30, 20);
