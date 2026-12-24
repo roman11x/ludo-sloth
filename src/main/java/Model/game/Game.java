@@ -6,8 +6,6 @@ import Model.board.PlayerRoute;
 import Model.board.PlayerRouteFactory;
 import Model.board.Position;
 import Model.board.Square;
-import Model.board.SquareColor;
-import Model.board.SquareStatus;
 import Model.board.SquareType;
 import Model.dice.BoostDie;
 import Model.dice.DiceStrategy;
@@ -89,6 +87,7 @@ public final class Game {
     private final MoveGenerator moveGenerator;
     private final Die standardDie;
     private final MoveRules moveRules = new MoveRules();
+    private final PieceMover pieceMover;
     private List<MoveCandidate> legalMoves = List.of();
     private final List<Player> ranking = new ArrayList<>();
     private final GameClock gameClock;
@@ -157,7 +156,8 @@ public final class Game {
         DiceStrategy ordinaryStrategy = ordinaryDiceFor(difficulty, standardDie, boostDie, ultraBoostStrategy);
         this.turnManager = new TurnManager(participants, ordinaryStrategy, firstPlayerRandom, ultraBoostStrategy);
         this.players = turnManager.players();
-        placeInitialPieces();
+        this.pieceMover = new PieceMover(board, moveRules);
+        pieceMover.placeInCastles(this.players);
         // Start only when setup, piece placement and first-player selection are complete.
         this.gameClock = new GameClock(clock, nanoTime);
         this.questionPicker = Objects.requireNonNull(questionPicker, "questionPicker");
@@ -199,35 +199,6 @@ public final class Game {
             case MEDIUM -> PlayerRouteFactory.createMedium();
             case HARD -> PlayerRouteFactory.createHard();
         };
-    }
-
-    private void placeInitialPieces() {
-        for (Player player : players) {
-            List<Position> slots = activeCastleSlots(player.color());
-            if (slots.size() != player.pieces().size()) {
-                throw new IllegalStateException("Castle must have one active slot per piece");
-            }
-            for (int i = 0; i < player.pieces().size(); i++) {
-                board.placePiece(player.pieces().get(i), slots.get(i));
-            }
-        }
-    }
-
-    /** Derives starting locations from square definitions, in row/column order. */
-    private List<Position> activeCastleSlots(PlayerColor color) {
-        List<Position> slots = new ArrayList<>();
-        SquareColor castleColor = SquareColor.fromPlayerColor(color);
-        for (int row = 0; row < Board.STORAGE_SIZE; row++) {
-            for (int column = 0; column < Board.STORAGE_SIZE; column++) {
-                Square square = board.squareAt(new Position(row, column));
-                if (square.type() == SquareType.CASTLE
-                        && square.status() == SquareStatus.ACTIVE
-                        && square.associatedColor() == castleColor) {
-                    slots.add(square.position());
-                }
-            }
-        }
-        return slots;
     }
 
     /**
@@ -302,7 +273,7 @@ public final class Game {
 
     /** Request one effect at a time; continuing with a new landing imposes no chain-length cap. */
     private void continueAfterLanding(Piece piece, List<Consumer<GameListener>> events) {
-        Position position = piecePosition(piece);
+        Position position = pieceMover.positionOf(piece);
         Square destination = board.squareAt(position);
         if (destination.type() == SquareType.QUESTION || destination.type() == SquareType.SURPRISE) {
             pendingSquareEffect = new PendingSquareEffect(++nextEffectId,
@@ -465,7 +436,7 @@ public final class Game {
         return switch (event) {
             case MOVE_BACK_THREE -> resolveSquareEffect(requestId, -3);
             case MOVE_TO_FINISH -> transferSurprisePiece(request, routes.get(request.piece().color()).finish());
-            case RETURN_TO_CASTLE -> transferSurprisePiece(request, surpriseCastleSlot(request.piece()));
+            case RETURN_TO_CASTLE -> transferSurprisePiece(request, pieceMover.castleSlotFor(request.piece()));
             case MOVE_OPPONENT_BACKWARD -> {
                 beginOpponentBackward(requestId);
                 yield Optional.empty();
@@ -567,7 +538,7 @@ public final class Game {
     private List<MoveCandidate> opponentBackwardMoves(Player opponent, int steps) {
         List<MoveCandidate> moves = new ArrayList<>();
         for (Piece piece : opponent.pieces()) {
-            Square square = board.squareAt(piecePosition(piece));
+            Square square = board.squareAt(pieceMover.positionOf(piece));
             if (square.type() == SquareType.CASTLE || square.type() == SquareType.HOME_PATH
                     || square.type() == SquareType.FINISHING) continue;
             moveGenerator.generateBackward(board, piece, steps)
@@ -592,19 +563,13 @@ public final class Game {
         }
     }
 
-    private Position surpriseCastleSlot(Piece piece) {
-        Position originalSlot = activeCastleSlots(piece.color()).get(piece.number() - 1);
-        // Captures use any free Castle slot, so the original numbered slot may already be occupied.
-        return board.piecesAt(originalSlot).isEmpty() ? originalSlot : emptyCastleSlot(piece.color());
-    }
-
     private Optional<MoveCandidate> transferSurprisePiece(PendingSquareEffect request, Position destination) {
         requirePendingLanding(request);
         MoveCandidate transfer = new MoveCandidate(request.piece(), request.square().position(), List.of(destination));
         List<Consumer<GameListener>> events = new ArrayList<>();
         // FR-065: a direct Finish transfer ignores intervening blocks and remaining distance.
         // Both destinations belong to the piece; this is relocation, never a capture en route.
-        board.movePiece(transfer.piece(), transfer.source(), transfer.destination());
+        pieceMover.transfer(transfer);
         Player owner = pieceOwner(transfer.piece());
         events.add(listener -> listener.pieceMoved(owner, transfer));
         return finishResolvedEffect(request.piece(), Optional.of(transfer), events);
@@ -731,12 +696,6 @@ public final class Game {
                 .orElseThrow(() -> new IllegalArgumentException("Piece does not belong to a participant"));
     }
 
-    private Position piecePosition(Piece piece) {
-        return board.occupancy().entrySet().stream().filter(entry -> entry.getValue().contains(piece))
-                .map(Map.Entry::getKey).findFirst()
-                .orElseThrow(() -> new IllegalStateException("Piece is not on this board: " + piece));
-    }
-
     /**
      * Executes a backward movement requested by a question/surprise effect.
      * The piece may belong to any participant, including an opponent. The caller
@@ -781,42 +740,14 @@ public final class Game {
         gameEvents.remove(listener);
     }
 
-    /** FR-041/043: capture a lone opponent only on an unprotected destination. */
+    /** Makes the move, then adds its events: the move first, then the capture if there was one. */
     private void applyMove(Player mover, MoveCandidate move, List<Consumer<GameListener>> events) {
-        Square destination = board.squareAt(move.destination());
-        List<Piece> opponents = destination.pieces().stream()
-                .filter(piece -> piece.color() != move.piece().color()).toList();
-        Piece captured = null;
-        Position castleSlot = null;
-        if (!moveRules.isProtectedFromCapture(destination) && !opponents.isEmpty()) {
-            if (opponents.size() != 1) {
-                throw new IllegalStateException("Unprotected capture requires exactly one opponent");
-            }
-            captured = opponents.getFirst();
-            castleSlot = emptyCastleSlot(captured.color());
-            board.movePiece(captured, move.destination(), castleSlot);
-        }
-        try {
-            board.movePiece(move.piece(), move.source(), move.destination());
-        } catch (RuntimeException failure) {
-            if (captured != null) board.movePiece(captured, castleSlot, move.destination());
-            throw failure;
-        }
+        Optional<PieceMover.Capture> capture = pieceMover.move(move);
         events.add(listener -> listener.pieceMoved(mover, move));
-        if (captured != null) {
-            Piece capturedPiece = captured;
-            Position capturedSlot = castleSlot;
-            Player owner = players.stream().filter(participant -> participant.color() == capturedPiece.color())
-                    .findFirst().orElseThrow();
-            events.add(listener -> listener.pieceCaptured(owner, capturedPiece, capturedSlot));
-        }
-    }
-
-    private Position emptyCastleSlot(PlayerColor color) {
-        return activeCastleSlots(color).stream()
-                .filter(position -> board.piecesAt(position).isEmpty())
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("No empty Castle slot for " + color));
+        capture.ifPresent(taken -> {
+            Player owner = pieceOwner(taken.piece());
+            events.add(listener -> listener.pieceCaptured(owner, taken.piece(), taken.castleSlot()));
+        });
     }
 
     /** Wall-clock timestamp for display/history; it is not used to measure elapsed time. */
