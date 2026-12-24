@@ -32,8 +32,6 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.function.LongSupplier;
 import java.util.ArrayList;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -97,7 +95,7 @@ public final class Game {
     private final LongSupplier nanoTime;
     private final long startedAtNanos;
     private Duration finalDuration;
-    private final List<GameListener> listeners = new ArrayList<>();
+    private final GameEvents gameEvents = new GameEvents();
     private PendingSquareEffect pendingSquareEffect;
     private Question pendingQuestion;
     private PendingSurpriseEffect pendingSurpriseEffect;
@@ -105,12 +103,7 @@ public final class Game {
     private final SurpriseEventSelector surpriseEventSelector;
     private PendingOpponentMove pendingOpponentMove;
     private long nextEffectId;
-    private final Deque<NotificationBatch> notificationQueue = new ArrayDeque<>();
-    private boolean notifying;
     private final QuestionPicker questionPicker;
-
-    private record NotificationBatch(List<Consumer<GameListener>> events, List<GameListener> recipients) { }
-
 
     /**
      * Creates a game with real dice, a new board and questions from the supplied bank.
@@ -271,7 +264,7 @@ public final class Game {
             Player next = turnManager.currentPlayer();
             events.add(listener -> listener.turnPassed(next));
         }
-        notifyListeners(events);
+        gameEvents.publish(events);
         return result;
     }
 
@@ -307,7 +300,7 @@ public final class Game {
         applyMove(activePlayer, move, events);
         legalMoves = List.of();
         continueAfterLanding(piece, events);
-        notifyListeners(events);
+        gameEvents.publish(events);
         return move;
     }
 
@@ -505,7 +498,7 @@ public final class Game {
                 .filter(player -> player.color() != request.player().color() && !hasFinished(player)).toList();
         pendingOpponentMove = new PendingOpponentMove(requestId, opponents, null, 0, Map.of());
         PendingOpponentMove choice = pendingOpponentMove;
-        notifyListeners(List.of(listener -> listener.opponentMoveRequired(choice)));
+        gameEvents.publish(List.of(listener -> listener.opponentMoveRequired(choice)));
         return choice;
     }
 
@@ -548,7 +541,7 @@ public final class Game {
             if (waitForContinue) {
                 pendingOpponentMove = new PendingOpponentMove(requestId, choice.opponents(), opponent, roll, options);
                 pendingOpponentCancellation = roll;
-                notifyListeners(events);
+                gameEvents.publish(events);
             } else {
                 finishResolvedEffect(request.piece(), Optional.empty(), events);
             }
@@ -556,7 +549,7 @@ public final class Game {
         }
         pendingOpponentMove = new PendingOpponentMove(requestId, choice.opponents(), opponent, roll, options);
         PendingOpponentMove updated = pendingOpponentMove;
-        notifyListeners(List.of(listener -> listener.opponentMoveRequired(updated)));
+        gameEvents.publish(List.of(listener -> listener.opponentMoveRequired(updated)));
         return Optional.of(updated);
     }
 
@@ -719,7 +712,7 @@ public final class Game {
         recordPlayerCompletion(pieceOwner(affectedPiece), events);
         if (move.isPresent()) continueAfterLanding(affectedPiece, events);
         else finishTurn(events);
-        notifyListeners(events);
+        gameEvents.publish(events);
         return move;
     }
 
@@ -778,40 +771,18 @@ public final class Game {
             legalMoves = moveRules.legalMoves(board, moveGenerator.generate(board,
                     turnManager.currentPlayer().color(), turnManager.pendingDiceRoll()));
         }
-        notifyListeners(events);
+        gameEvents.publish(events);
         return move;
     }
 
     /** Registers {@code listener} to be notified after each accepted change; adding it twice has no effect. */
     public void addListener(GameListener listener) {
-        Objects.requireNonNull(listener, "listener");
-        if (!listeners.contains(listener)) {
-            listeners.add(listener);
-        }
+        gameEvents.add(listener);
     }
 
     /** Stops notifying {@code listener}; does nothing if it is not registered. */
     public void removeListener(GameListener listener) {
-        listeners.remove(listener);
-    }
-
-    /** Delivers each event to every listener in registration order, against a snapshot of the listeners. */
-    private void notifyListeners(List<Consumer<GameListener>> events) {
-        notificationQueue.addLast(new NotificationBatch(List.copyOf(events), List.copyOf(listeners)));
-        if (notifying) return;
-        notifying = true;
-        try {
-            // An automatic effect may resume synchronously in a listener. Queue it instead of recursing.
-            while (!notificationQueue.isEmpty()) {
-                NotificationBatch batch = notificationQueue.removeFirst();
-                for (Consumer<GameListener> event : batch.events()) {
-                    for (GameListener listener : batch.recipients()) event.accept(listener);
-                }
-            }
-        } finally {
-            notifying = false;
-            notificationQueue.clear();
-        }
+        gameEvents.remove(listener);
     }
 
     /** FR-041/043: capture a lone opponent only on an unprotected destination. */
