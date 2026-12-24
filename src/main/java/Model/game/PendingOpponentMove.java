@@ -30,7 +30,9 @@ public record PendingOpponentMove(long effectId, List<Player> opponents, Player 
     }
 
     /** Half the Standard result, rounded up; zero before the event roll. */
-    public int steps() { return (roll + 1) / 2; }
+    public int steps() { return stepsFor(roll); }
+
+    static int stepsFor(int roll) { return (roll + 1) / 2; }
 
     /** The selected opponent's choices, in piece-number order; empty before selection or if blocked. */
     public List<MoveCandidate> moves() {

@@ -30,7 +30,6 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.function.LongSupplier;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -86,7 +85,6 @@ public final class Game {
     private final Map<PlayerColor, PlayerRoute> routes;
     private final TurnManager turnManager;
     private final MoveGenerator moveGenerator;
-    private final Die standardDie;
     private final MoveRules moveRules = new MoveRules();
     private final PieceMover pieceMover;
     private List<MoveCandidate> legalMoves = List.of();
@@ -96,9 +94,8 @@ public final class Game {
     private PendingSquareEffect pendingSquareEffect;
     private Question pendingQuestion;
     private PendingSurpriseEffect pendingSurpriseEffect;
-    private Integer pendingOpponentCancellation;
     private final SurpriseEventSelector surpriseEventSelector;
-    private PendingOpponentMove pendingOpponentMove;
+    private final OpponentChoice opponentChoice;
     private long nextEffectId;
     private final QuestionPicker questionPicker;
 
@@ -140,7 +137,7 @@ public final class Game {
         Objects.requireNonNull(clock, "clock");
         Objects.requireNonNull(nanoTime, "nanoTime");
         List<Player> participants = List.copyOf(players);
-        this.standardDie = Objects.requireNonNull(standardDie, "standardDie");
+        Objects.requireNonNull(standardDie, "standardDie");
         Objects.requireNonNull(firstPlayerRandom, "firstPlayerRandom");
         List<PlayerSetup> setups = participants.stream()
                 .map(player -> new PlayerSetup(player.name(), player.color())).toList();
@@ -159,6 +156,7 @@ public final class Game {
         this.players = turnManager.players();
         this.pieceMover = new PieceMover(board, moveRules);
         pieceMover.placeInCastles(this.players);
+        this.opponentChoice = new OpponentChoice(board, moveGenerator, moveRules, pieceMover, standardDie);
         // Start only when setup, piece placement and first-player selection are complete.
         this.gameClock = new GameClock(clock, nanoTime);
         this.questionPicker = Objects.requireNonNull(questionPicker, "questionPicker");
@@ -364,7 +362,7 @@ public final class Game {
      */
     public Optional<MoveCandidate> confirmSurpriseEffect(long requestId) {
         PendingSurpriseEffect selected = requireSelectedSurprise(requestId);
-        if (pendingOpponentCancellation != null) {
+        if (opponentChoice.cancelledRoll().isPresent()) {
             return finishResolvedEffect(selected.effect().piece(), Optional.empty(), new ArrayList<>());
         }
         return resolveSurpriseEffect(requestId, selected.event());
@@ -418,8 +416,7 @@ public final class Game {
      *         opponent could move (SPC-003), shown before Continue; empty otherwise
      */
     public OptionalInt opponentCancellationRoll() {
-        return pendingOpponentCancellation == null ? OptionalInt.empty()
-                : OptionalInt.of(pendingOpponentCancellation);
+        return opponentChoice.cancelledRoll();
     }
 
     /**
@@ -469,15 +466,14 @@ public final class Game {
         requirePendingLanding(request);
         List<Player> opponents = players.stream()
                 .filter(player -> player.color() != request.player().color() && !hasFinished(player)).toList();
-        pendingOpponentMove = new PendingOpponentMove(requestId, opponents, null, 0, Map.of());
-        PendingOpponentMove choice = pendingOpponentMove;
+        PendingOpponentMove choice = opponentChoice.begin(requestId, opponents);
         gameEvents.publish(List.of(listener -> listener.opponentMoveRequired(choice)));
         return choice;
     }
 
     /** Read-only input state; absent after movement or cancellation, including between chained effects. */
     public Optional<PendingOpponentMove> pendingOpponentMove() {
-        return Optional.ofNullable(pendingOpponentMove);
+        return opponentChoice.pending();
     }
 
     /**
@@ -490,81 +486,39 @@ public final class Game {
     }
 
     private Optional<PendingOpponentMove> chooseOpponent(long requestId, PlayerColor color, boolean waitForContinue) {
-        PendingOpponentMove choice = requireOpponentSelection(requestId);
-        Objects.requireNonNull(color, "color");
-        Player opponent = choice.opponents().stream().filter(player -> player.color() == color)
-                .findFirst().orElseThrow(() -> new IllegalArgumentException("Choose a participating unfinished opponent"));
-        if (!choice.moves().isEmpty()) {
-            throw new IllegalStateException("Choose a piece of the selected opponent before continuing");
+        PendingSquareEffect request = requireOpponentSelection(requestId);
+        Optional<PendingOpponentMove> updated = opponentChoice.chooseOpponent(color);
+        if (updated.isPresent()) {
+            gameEvents.publish(List.of(listener -> listener.opponentMoveRequired(updated.get())));
+            return updated;
         }
-        int roll = choice.roll();
-        if (roll == 0) {
-            // SPC-004: this draw neither grants a six bonus nor changes the normal six counter.
-            roll = standardDie.roll();
-            if (roll < 1 || roll > 6) throw new IllegalStateException("Standard die returned a value outside 1-6");
-        }
-        int steps = (roll + 1) / 2;
-        Map<PlayerColor, List<MoveCandidate>> options = new EnumMap<>(PlayerColor.class);
-        for (Player player : choice.opponents()) options.put(player.color(), opponentBackwardMoves(player, steps));
-        if (options.values().stream().allMatch(List::isEmpty)) {
-            PendingSquareEffect request = requirePendingEffect(requestId);
-            int result = roll;
-            List<Consumer<GameListener>> events = new ArrayList<>();
-            events.add(listener -> listener.opponentMoveCancelled(request, result));
-            if (waitForContinue) {
-                pendingOpponentMove = new PendingOpponentMove(requestId, choice.opponents(), opponent, roll, options);
-                pendingOpponentCancellation = roll;
-                gameEvents.publish(events);
-            } else {
-                finishResolvedEffect(request.piece(), Optional.empty(), events);
-            }
-            return Optional.empty();
-        }
-        pendingOpponentMove = new PendingOpponentMove(requestId, choice.opponents(), opponent, roll, options);
-        PendingOpponentMove updated = pendingOpponentMove;
-        gameEvents.publish(List.of(listener -> listener.opponentMoveRequired(updated)));
-        return Optional.of(updated);
+        int roll = opponentChoice.cancelledRoll().orElseThrow();
+        List<Consumer<GameListener>> events = new ArrayList<>();
+        events.add(listener -> listener.opponentMoveCancelled(request, roll));
+        if (waitForContinue) gameEvents.publish(events);
+        else finishResolvedEffect(request.piece(), Optional.empty(), events);
+        return Optional.empty();
     }
 
     /** Execute only a stored eligible choice; a stale source/path is rejected without consuming input. */
     MoveCandidate playOpponentPiece(long requestId, Piece piece) {
-        PendingOpponentMove choice = requireOpponentSelection(requestId);
-        Objects.requireNonNull(piece, "piece");
-        if (choice.roll() == 0) throw new IllegalStateException("Choose an opponent before choosing a piece");
-        MoveCandidate stored = choice.moves().stream().filter(move -> move.piece().equals(piece)).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Piece is not an eligible choice for this opponent"));
-        MoveCandidate current = opponentBackwardMoves(choice.selectedOpponent(), choice.steps()).stream()
-                .filter(stored::equals).findFirst().orElseThrow(() -> new IllegalStateException("The choice no longer matches the board"));
+        requireOpponentSelection(requestId);
+        MoveCandidate move = opponentChoice.moveOf(piece);
         List<Consumer<GameListener>> events = new ArrayList<>();
-        applyMove(choice.selectedOpponent(), current, events);
-        finishResolvedEffect(piece, Optional.of(current), events);
-        return current;
+        applyMove(pieceOwner(piece), move, events);
+        finishResolvedEffect(piece, Optional.of(move), events);
+        return move;
     }
 
-    private List<MoveCandidate> opponentBackwardMoves(Player opponent, int steps) {
-        List<MoveCandidate> moves = new ArrayList<>();
-        for (Piece piece : opponent.pieces()) {
-            Square square = board.squareAt(pieceMover.positionOf(piece));
-            if (square.type() == SquareType.CASTLE || square.type() == SquareType.HOME_PATH
-                    || square.type() == SquareType.FINISHING) continue;
-            moveGenerator.generateBackward(board, piece, steps)
-                    .flatMap(candidate -> moveRules.legalEventMove(board, candidate)).ifPresent(moves::add);
-        }
-        return List.copyOf(moves);
-    }
-
-    private PendingOpponentMove requireOpponentSelection(long requestId) {
+    private PendingSquareEffect requireOpponentSelection(long requestId) {
         PendingSquareEffect request = requirePendingEffect(requestId);
-        if (pendingOpponentMove == null || pendingOpponentMove.effectId() != requestId
-                || pendingOpponentCancellation != null) {
-            throw new IllegalStateException("No matching opponent selection");
-        }
+        opponentChoice.requireWaiting(requestId);
         requirePendingLanding(request);
-        return pendingOpponentMove;
+        return request;
     }
 
     private void requireNoOpponentSelection() {
-        if (pendingOpponentMove != null) {
+        if (opponentChoice.pending().isPresent()) {
             throw new IllegalStateException("Complete the pending opponent selection first");
         }
     }
@@ -671,10 +625,9 @@ public final class Game {
     private Optional<MoveCandidate> finishResolvedEffect(Piece affectedPiece, Optional<MoveCandidate> move,
                                                         List<Consumer<GameListener>> events) {
         pendingSquareEffect = null;
-        pendingOpponentMove = null;
         pendingQuestion = null;
         pendingSurpriseEffect = null;
-        pendingOpponentCancellation = null;
+        opponentChoice.clear();
         turnManager.resumeAfterEffect();
         recordPlayerCompletion(pieceOwner(affectedPiece), events);
         if (move.isPresent()) continueAfterLanding(affectedPiece, events);
