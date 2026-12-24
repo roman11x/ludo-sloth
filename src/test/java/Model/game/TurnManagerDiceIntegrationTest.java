@@ -57,8 +57,7 @@ class TurnManagerDiceIntegrationTest {
                     assertEquals(standard, result.value(), "value is Standard, never the multiplied distance");
                     assertFalse(result.ultraBoost());
                     assertFalse(result.cancelled());
-                    assertSame(result.dice(), turns.pendingDiceRoll());
-                    assertEquals(standard, turns.pendingRollValue());
+                    assertEquals(TurnPhase.WAITING_FOR_MOVE, turns.phase());
                     assertThrows(IllegalStateException.class, () -> turns.roll(PlayerColor.GREEN));
                     assertEquals(1, standardCalls.get());
                     assertEquals(1, boostCalls.get());
@@ -86,7 +85,6 @@ class TurnManagerDiceIntegrationTest {
         assertEquals(new DiceRoll(6, 3, 12), third.dice());
         assertEquals(PlayerColor.YELLOW, turns.currentPlayer().color());
         assertEquals(TurnPhase.WAITING_FOR_ROLL, turns.phase());
-        assertThrows(IllegalStateException.class, turns::pendingDiceRoll);
         assertThrows(IllegalStateException.class,
                 () -> turns.requireCanMove(PlayerColor.GREEN, players(2).getFirst().pieces().getFirst()));
         assertEquals(new DiceRoll(6, 1, 0), first.dice(), "Earlier snapshots remain unchanged");
@@ -148,7 +146,7 @@ class TurnManagerDiceIntegrationTest {
     }
 
     @Test
-    void pauseAndResumeKeepTheExactPendingDiceAndDoNotCallEitherStrategyAgain() {
+    void pauseAndResumeKeepTheSixAndDoNotCallEitherStrategyAgain() {
         AtomicInteger normalCalls = new AtomicInteger(), specialCalls = new AtomicInteger();
         DiceRoll expected = new DiceRoll(6, 3, 12);
         TurnManager turns = new TurnManager(players(2), () -> { normalCalls.incrementAndGet(); return expected; },
@@ -158,8 +156,10 @@ class TurnManagerDiceIntegrationTest {
         assertThrows(IllegalStateException.class, () -> turns.roll(PlayerColor.GREEN));
         assertThrows(IllegalStateException.class, () -> turns.roll(PlayerColor.YELLOW));
         turns.resumeAfterEffect();
-        assertSame(expected, turns.pendingDiceRoll());
-        assertEquals(6, turns.pendingRollValue());
+        assertEquals(TurnPhase.WAITING_FOR_MOVE, turns.phase());
+        turns.completeTurn(PlayerColor.GREEN);
+        assertEquals(PlayerColor.GREEN, turns.currentPlayer().color(), "The six from before the pause still earns a turn");
+        assertEquals(TurnPhase.WAITING_FOR_ROLL, turns.phase());
         assertEquals(1, normalCalls.get());
         assertEquals(0, specialCalls.get());
     }

@@ -48,7 +48,6 @@ public final class TurnManager {
     private enum TurnMode { ORDINARY, ULTRA_BOOST }
     private final Deque<TurnMode> pendingTurns = new ArrayDeque<>();
     private boolean ultraBoostTurn;
-    private DiceRoll lastDice;
     private final EnumSet<PlayerColor> finishedPlayers = EnumSet.noneOf(PlayerColor.class);
     private int activeIndex;
     private TurnPhase phase = TurnPhase.WAITING_FOR_ROLL;
@@ -159,30 +158,9 @@ public final class TurnManager {
         return phase;
     }
 
-    /**
-     * Returns the Standard die value of the roll that is waiting to be used for a
-     * move. Reading it never changes the turn state.
-     *
-     * @return the pending Standard die value, 1-6
-     * @throws IllegalStateException if no roll is waiting for a move
-     */
-    int pendingRollValue() {
-        requirePhase(TurnPhase.WAITING_FOR_MOVE);
-        return lastRoll;
-    }
-
     /** Whether the current/next roll uses the one-turn special strategy. */
     public boolean isUltraBoostTurn() {
         return phase != TurnPhase.GAME_OVER && ultraBoostTurn;
-    }
-
-    /**
-     * @return all dice values of the roll waiting to be used for a move
-     * @throws IllegalStateException if the turn is not waiting for a move
-     */
-    DiceRoll pendingDiceRoll() {
-        requirePhase(TurnPhase.WAITING_FOR_MOVE);
-        return lastDice;
     }
 
     /**
@@ -242,7 +220,6 @@ public final class TurnManager {
             }
         }
         lastRoll = result.value();
-        lastDice = dice;
         phase = TurnPhase.WAITING_FOR_MOVE;
         return result;
     }
@@ -310,7 +287,6 @@ public final class TurnManager {
             skipNextTurns.clear();
             ultraBoostTurn = false;
             lastRoll = 0;
-            lastDice = null;
             consecutiveSixes = 0;
         } else if (finishedPlayers.contains(player)) {
             advancePlayer();
@@ -359,7 +335,6 @@ public final class TurnManager {
             if (skipNextTurns.remove(currentPlayer().color())) continue;
             ultraBoostTurn = mode == TurnMode.ULTRA_BOOST;
             lastRoll = 0;
-            lastDice = null;
             phase = TurnPhase.WAITING_FOR_ROLL;
             return;
         }
@@ -422,7 +397,6 @@ public final class TurnManager {
         ultraBoostTurn = false;
         phase = TurnPhase.WAITING_FOR_ROLL;
         lastRoll = 0;
-        lastDice = null;
         consecutiveSixes = 0;
     }
 }
