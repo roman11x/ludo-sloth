@@ -18,6 +18,8 @@ public final class AdminBankValidator {
     private static final String TAB = "\t";
     private static final String LINE_BREAK = "\n";
     private static final String CARRIAGE_RETURN = "\r";
+    private static final List<String> INVALID_PASSWORD_CHARACTERS =
+            List.of(TAB, LINE_BREAK, CARRIAGE_RETURN);
     /**
      * The minimum total number of questions the bank must retain (DATA-003).
      */
@@ -113,8 +115,7 @@ public final class AdminBankValidator {
             throw InvalidPasswordChangeException.emptyPassword();
         }
 
-        var invalidCharacters = List.of(TAB, LINE_BREAK, CARRIAGE_RETURN);
-        for (var character : invalidCharacters) {
+        for (var character : INVALID_PASSWORD_CHARACTERS) {
             if (newPassword.contains(character) || newPasswordConfirmation.contains(character)) {
                 throw InvalidPasswordChangeException.invalidPasswordCharacters();
             }
