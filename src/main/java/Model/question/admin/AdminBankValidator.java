@@ -112,15 +112,14 @@ public final class AdminBankValidator {
         if (newPassword.isBlank() || newPasswordConfirmation.isBlank()) {
             throw InvalidPasswordChangeException.emptyPassword();
         }
-        if (newPassword.contains(LINE_BREAK) || newPasswordConfirmation.contains(LINE_BREAK)) {
-            throw InvalidPasswordChangeException.invalidPasswordCharacters();
+
+        var invalidCharacters = List.of(TAB, LINE_BREAK, CARRIAGE_RETURN);
+        for (var character : invalidCharacters) {
+            if (newPassword.contains(character) || newPasswordConfirmation.contains(character)) {
+                throw InvalidPasswordChangeException.invalidPasswordCharacters();
+            }
         }
-        if (newPassword.contains(TAB) || newPasswordConfirmation.contains(TAB)) {
-            throw InvalidPasswordChangeException.invalidPasswordCharacters();
-        }
-        if (newPassword.contains(CARRIAGE_RETURN) || newPasswordConfirmation.contains(CARRIAGE_RETURN)) {
-            throw InvalidPasswordChangeException.invalidPasswordCharacters();
-        }
+
         if (!newPassword.equals(newPasswordConfirmation)) {
             throw InvalidPasswordChangeException.passwordMismatch();
         }
