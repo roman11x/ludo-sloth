@@ -3,13 +3,13 @@ package Model.game;
 import Model.Difficulty;
 import Model.board.Board;
 import Model.board.PlayerRoute;
-import Model.board.PlayerRouteFactory;
 import Model.dice.BoostDie;
 import Model.dice.Die;
 import Model.dice.StandardDie;
 import Model.dice.UltraBoostDie;
 import Model.player.Player;
 import Model.player.PlayerColor;
+import Model.question.QuestionBank;
 import Model.question.QuestionPicker;
 
 import java.time.Clock;
@@ -20,8 +20,9 @@ import java.util.function.LongSupplier;
 
 /**
  * Builds a {@link Game} for tests. A test sets only the parts it controls; the rest are the real
- * dice, board, clock and random sources. Without {@link #questions}, the game has no questions, so
- * it must not land on a question square.
+ * dice, clock and random sources. The board, routes and question bank are prepared by the same
+ * {@link Game} methods that the app's constructor uses, unless a test replaces them with
+ * {@link #board} or {@link #questions}.
  */
 public final class GameBuilder {
     private final List<Player> players;
@@ -35,6 +36,7 @@ public final class GameBuilder {
     private Map<PlayerColor, PlayerRoute> routes;
     private Clock clock = Clock.systemDefaultZone();
     private LongSupplier nanoTime = System::nanoTime;
+    private QuestionBank questionBank;
     private QuestionPicker questions = new QuestionPicker(List::of);
     private SurpriseEventSelector surpriseEvents = new SurpriseEventSelector();
 
@@ -98,6 +100,13 @@ public final class GameBuilder {
         return this;
     }
 
+    /** Checks and reads the bank as the app does. Without a bank or a picker, the game has no questions. */
+    public GameBuilder questionBank(QuestionBank bank) {
+        questionBank = bank;
+        return this;
+    }
+
+    /** Uses this picker as it is, without the app's bank checks; for tests that fix the question order. */
     public GameBuilder questions(QuestionPicker questions) {
         this.questions = questions;
         return this;
@@ -109,17 +118,9 @@ public final class GameBuilder {
     }
 
     public Game build() {
-        Board gameBoard = board != null ? board : switch (difficulty) {
-            case EASY -> Board.createEasy(boardRandom);
-            case MEDIUM -> Board.createMedium(boardRandom);
-            case HARD -> Board.createHard(boardRandom);
-        };
-        Map<PlayerColor, PlayerRoute> gameRoutes = routes != null ? routes : switch (difficulty) {
-            case EASY -> PlayerRouteFactory.createEasy();
-            case MEDIUM -> PlayerRouteFactory.createMedium();
-            case HARD -> PlayerRouteFactory.createHard();
-        };
         return new Game(players, difficulty, standardDie, boostDie, ultraBoostDie, firstPlayerRandom,
-                gameBoard, gameRoutes, clock, nanoTime, questions, surpriseEvents);
+                board != null ? board : Game.createBoard(difficulty, boardRandom),
+                routes != null ? routes : Game.createRoutes(difficulty), clock, nanoTime,
+                questionBank != null ? Game.pickerForGame(difficulty, questionBank) : questions, surpriseEvents);
     }
 }

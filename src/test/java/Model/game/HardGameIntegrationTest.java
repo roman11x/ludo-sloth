@@ -42,7 +42,7 @@ class HardGameIntegrationTest {
         return new GameBuilder(PLAYERS).difficulty(Difficulty.HARD).standardDie(standard)
                 .boostDie(() -> { throw new AssertionError("Hard must never roll Boost"); }).ultraBoostDie(ultra)
                 .boardRandom(new Random(seed)).firstPlayerRandom(firstPlayer()).nanoTime(() -> 0L)
-                .questions(new QuestionPicker(bank)).build();
+                .questionBank(bank).build();
     }
 
     static Game controlledBoard(Map<Integer, SquareType> tiles, int[] standardFaces, int[] ultraFaces,

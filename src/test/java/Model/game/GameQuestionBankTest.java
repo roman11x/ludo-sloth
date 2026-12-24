@@ -13,7 +13,6 @@ import Model.player.PlayerColor;
 import Model.question.Question;
 import Model.question.QuestionBank;
 import Model.question.QuestionDifficulty;
-import Model.question.QuestionPicker;
 
 import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
@@ -49,17 +48,17 @@ class GameQuestionBankTest {
     }
 
     @Test
-    void mediumLandingsAskQuestionsFromTheBankThroughTheProductionConstructionChain() {
+    void mediumLandingsAskQuestionsFromTheBankPreparedAsInTheApp() {
         for (QuestionDifficulty level : QuestionDifficulty.values()) {
             Layout layout = boardWithQuestionNearGreenStart(level);
             int[] standardRolls = {6, layout.steps()};
             AtomicInteger next = new AtomicInteger();
             Die standardDie = () -> standardRolls[next.getAndIncrement()];
-            // The same bank constructor chain used by Setup's public constructor. Only random
-            // sources and dice are controlled: Game itself creates the board, routes and picker.
+            // Only random sources and dice are controlled: the board, routes and picker come from
+            // the same Game methods that the app's constructor uses.
             Game game = new GameBuilder(players).difficulty(Difficulty.MEDIUM).standardDie(standardDie)
                     .boostDie(() -> 2).boardRandom(new Random(layout.seed())).firstPlayerStarts().nanoTime(() -> 0L)
-                    .questions(new QuestionPicker(BANK)).build();
+                    .questionBank(BANK).build();
             List<Question> asked = new ArrayList<>();
             game.addListener(new GameListener() {
                 @Override public void questionRequired(long effectId, Player player, Piece piece, Question question) {

@@ -76,7 +76,8 @@ import java.util.function.Consumer;
  * <h2>Which constructor to use</h2>
  * The app uses {@link #Game(List, Difficulty, QuestionBank)}. The package-private constructor takes
  * every part of the game, so tests can fix the dice, random sources, clock, board, questions and
- * surprise events; they use it through {@code GameBuilder} in the test folder.
+ * surprise events; they use it through {@code GameBuilder} in the test folder, which prepares the
+ * board, routes and question bank with the same methods as the app's constructor.
  */
 public final class Game {
     private final Difficulty difficulty;
@@ -114,7 +115,7 @@ public final class Game {
      */
     public Game(List<Player> players, Difficulty difficulty, QuestionBank questionBank) {
         this(players, difficulty, new StandardDie(), new BoostDie(), new UltraBoostDie(), new Random(),
-                createBoard(difficulty), createRoutes(difficulty), Clock.systemDefaultZone(), System::nanoTime,
+                createBoard(difficulty, new Random()), createRoutes(difficulty), Clock.systemDefaultZone(), System::nanoTime,
                 pickerForGame(difficulty, questionBank), new SurpriseEventSelector());
     }
 
@@ -163,8 +164,12 @@ public final class Game {
         this.questionPicker = Objects.requireNonNull(questionPicker, "questionPicker");
     }
 
-    private static QuestionPicker pickerForGame(Difficulty difficulty, QuestionBank bank) {
-        // Snapshot once: validate exactly the questions that this game's picker will use.
+    /**
+     * Reads the bank once, so the questions that are checked are the ones the game asks.
+     *
+     * @throws IllegalArgumentException if a Medium or Hard bank lacks any question difficulty
+     */
+    static QuestionPicker pickerForGame(Difficulty difficulty, QuestionBank bank) {
         List<Question> questions = List.copyOf(Objects.requireNonNull(bank, "questionBank").allQuestions());
         if (difficulty != Difficulty.EASY) {
             for (QuestionDifficulty level : QuestionDifficulty.values()) {
@@ -185,15 +190,16 @@ public final class Game {
         };
     }
 
-    private static Board createBoard(Difficulty difficulty) {
+    /** The difficulty's own board; {@code random} places its special squares. */
+    static Board createBoard(Difficulty difficulty, Random random) {
         return switch (Objects.requireNonNull(difficulty, "difficulty")) {
-            case EASY -> Board.createEasy();
-            case MEDIUM -> Board.createMedium();
-            case HARD -> Board.createHard();
+            case EASY -> Board.createEasy(random);
+            case MEDIUM -> Board.createMedium(random);
+            case HARD -> Board.createHard(random);
         };
     }
 
-    private static Map<PlayerColor, PlayerRoute> createRoutes(Difficulty difficulty) {
+    static Map<PlayerColor, PlayerRoute> createRoutes(Difficulty difficulty) {
         return switch (difficulty) {
             case EASY -> PlayerRouteFactory.createEasy();
             case MEDIUM -> PlayerRouteFactory.createMedium();

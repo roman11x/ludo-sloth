@@ -9,7 +9,6 @@ import Model.board.SquareType;
 import Model.player.Piece;
 import Model.player.Player;
 import Model.player.PlayerColor;
-import Model.question.QuestionPicker;
 import Model.question.StubQuestionBank;
 
 import org.junit.jupiter.api.Test;
@@ -81,7 +80,7 @@ class MediumGameTest {
     void aMediumGameRollsStandardAndBoostAndLeavesTheCastleOntoTheOuterStart() {
         Game game = new GameBuilder(players).difficulty(Difficulty.MEDIUM).standardDie(() -> 6)
                 .boardRandom(new Random(3)).firstPlayerRandom(firstPlayer())
-                .questions(new QuestionPicker(new StubQuestionBank())).build();
+                .questionBank(new StubQuestionBank()).build();
         Player green = game.turnManager().currentPlayer();
         assertEquals(PlayerColor.GREEN, green.color());
         TurnRoll roll = game.roll();
