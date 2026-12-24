@@ -30,7 +30,8 @@ import javafx.scene.layout.VBox;
 
 /**
  * Development only: opens one screen directly, with sample data, when the app is started with a
- * {@code --dev-...} argument (see {@link #show}). A normal launch never uses this class.
+ * {@code --dev-...} argument. {@link LudoApp} calls {@link #show} on every launch; without such an
+ * argument it opens nothing and returns {@code false}, so the Main Menu is shown.
  */
 final class DeveloperPreviews {
 
