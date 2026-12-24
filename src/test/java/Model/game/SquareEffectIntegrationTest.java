@@ -200,6 +200,7 @@ class SquareEffectIntegrationTest {
         assertEquals(TurnPhase.WAITING_FOR_EFFECT, f.game.turnManager().phase());
         assertEquals(6, f.game.opponentCancellationRoll().orElseThrow());
         assertThrows(IllegalStateException.class, f.game::roll);
+        assertThrows(IllegalStateException.class, () -> f.game.chooseSurpriseOpponent(f.id(), PlayerColor.RED));
         assertEquals(0, f.unlocks.get());
         f.controller.stop();
         Screen reopened = new Screen();
