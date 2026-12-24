@@ -192,7 +192,10 @@ public class SurpriseView {
                 onContinue);
     }
 
-    /** Live S03 stage: selection happens before the first draw; a positive roll is reused on retargeting. */
+    /**
+     * Event 2, Opponent moves back, first stage: the player picks an opponent (SPC-002). A roll of 0
+     * means the die is rolled after the choice; a positive roll is reused when choosing again.
+     */
     public void showOpponentSelection(Parent gameScreen, String playerName, List<String> names,
                                       List<String> colours, int roll, IntConsumer onChoose) {
         if (names == null || names.isEmpty() || names.size() > MAX_OPPONENTS
@@ -221,7 +224,10 @@ public class SurpriseView {
         setNumberedOptions(keys);
     }
 
-    /** Live S03 stage: paths/distances are provided by the Model; Continue submits exactly one piece. */
+    /**
+     * Event 2, second stage: the player picks one of that opponent's pieces. The caller supplies the
+     * distances; Continue submits exactly one piece.
+     */
     public void showOpponentPieces(Parent gameScreen, String playerName, String opponentName, String colour,
                                    int roll, Map<Integer, Integer> moves, IntConsumer onChoose) {
         requireText(opponentName, "opponent name");

@@ -250,7 +250,7 @@ public final class Game {
                 ultraBoostStrategy, new QuestionPicker(NO_QUESTIONS));
     }
 
-    /** Keeps the question-logic branch's injectable picker constructor compatible. */
+    /** Injected layout with a controlled question picker, for question-square tests. */
     Game(List<Player> players, Difficulty difficulty, Die standardDie, Random firstPlayerRandom,
          Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
          QuestionPicker questionPicker) {
@@ -595,9 +595,9 @@ public final class Game {
     }
 
     /**
-     * Handles an already-selected Surprise: S02 transfers/movement, S03 opponent selection,
-     * or S04 one-time turn effects. Selection belongs to SurpriseEventSelector.
-     * Starting S03 returns empty while waiting for input, not a completed/no-op effect.
+     * Handles an already-selected Surprise: a transfer or move of the landing piece, the opponent
+     * selection, or a one-time turn effect. Selection belongs to SurpriseEventSelector.
+     * For the opponent event, empty means it is waiting for input, not that it finished.
      * Direct transfers have a destination-only path (not the intervening route), while back-three
      * uses the existing reverse-route rules, captures and chained-effect continuation.
      */
@@ -628,7 +628,7 @@ public final class Game {
         };
     }
 
-    /** Begin S03 without rolling: the triggering player must choose an opponent first. */
+    /** Starts "move an opponent back" (SPC-002) without rolling: the player chooses an opponent first. */
     public PendingOpponentMove beginOpponentBackward(long requestId) {
         PendingSquareEffect request = requirePendingEffect(requestId);
         requireNoOpponentSelection();

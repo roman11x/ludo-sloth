@@ -35,9 +35,9 @@ import javafx.util.Duration;
 /**
  * Handles rolling, piece selection and board updates during play.
  * <p>
- * Plays one Easy game on a board screen. The game is changed only through {@link Game#roll()}
- * and {@link Game#play(Piece)}; the screen is updated from the game's {@link GameListener}
- * notifications.
+ * Plays one game of any difficulty on a board screen. This class changes the game only through
+ * {@link Game#roll()} and {@link Game#play(Piece)}; {@link SquareEffectController} resolves question
+ * and surprise squares. The screen is updated from the game's {@link GameListener} notifications.
  */
 public class GameController implements GameListener {
 
