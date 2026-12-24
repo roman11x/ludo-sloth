@@ -354,42 +354,25 @@ public class GameController implements GameListener {
     @Override
     public void pieceMoved(Player player, MoveCandidate move) {
         if (stopped) return;
-        List<BoardView.GridStep> path = gridPath(boardSquares, move.path());
-        String colour = colourName(move.piece().color());
-        int number = move.piece().number();
-        String movedSentence = " " + player.name() + " moved piece " + number + ".";
-        moveQueue.enqueue(next -> {
-            if (stopped) return;
-            pieceMoving = true;
-            boardView.clearSelectablePieces();
-            diceView.setRollEnabled(false);
-            boardView.setMainMenuEnabled(canUseMainMenu());
-            boolean started = false;
-            try {
-                boardView.animatePiece(colour, number, path, () -> {
-                    pieceMoving = false;
-                    if (stopped) return;
-                    turnText.append(movedSentence);
-                    boardView.showMessage(turnText.toString().stripLeading());
-                    next.run();
-                });
-                started = true;
-            } finally {
-                if (!started) {
-                    pieceMoving = false;
-                }
-            }
-        });
+        enqueuePieceAnimation(move.piece(), gridPath(boardSquares, move.path()),
+                " " + player.name() + " moved piece " + move.piece().number() + ".");
     }
 
     @Override
     public void pieceCaptured(Player owner, Piece piece, Position castleSlot) {
         if (stopped) return;
-        List<BoardView.GridStep> path = relocationPath(boardSquares, castleSlot);
+        enqueuePieceAnimation(piece, relocationPath(boardSquares, castleSlot),
+                " It captured " + owner.name() + "'s piece " + piece.number() + ", which goes back to the Castle.");
+    }
+
+    /**
+     * Queues the piece's animation along {@code path}. While it runs, pieces can't be chosen and
+     * Roll is disabled; when it ends, {@code sentence} is added to the turn's message and the next
+     * queued step starts.
+     */
+    private void enqueuePieceAnimation(Piece piece, List<BoardView.GridStep> path, String sentence) {
         String colour = colourName(piece.color());
         int number = piece.number();
-        String capturedSentence = " It captured " + owner.name() + "'s piece "
-                + number + ", which goes back to the Castle.";
         moveQueue.enqueue(next -> {
             if (stopped) return;
             pieceMoving = true;
@@ -401,7 +384,7 @@ public class GameController implements GameListener {
                 boardView.animatePiece(colour, number, path, () -> {
                     pieceMoving = false;
                     if (stopped) return;
-                    turnText.append(capturedSentence);
+                    turnText.append(sentence);
                     boardView.showMessage(turnText.toString().stripLeading());
                     next.run();
                 });
