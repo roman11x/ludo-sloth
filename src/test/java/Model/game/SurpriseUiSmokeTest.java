@@ -126,7 +126,8 @@ class SurpriseUiSmokeTest {
                 assertEquals(TurnPhase.WAITING_FOR_EFFECT, fx(() -> run.f().game.turnManager().phase()));
                 clickContinue(run);
                 waitFor(() -> run.f().game.pendingSquareEffect().isEmpty() && dialog(run) == null);
-                assertFalse(fx(() -> button(run.board().getDiceView().getRoot(), t -> t.startsWith("Roll")).isDisabled()));
+                // Some events move the piece, and Roll stays disabled until that animation ends (PER-003).
+                waitFor(() -> !button(run.board().getDiceView().getRoot(), t -> t.startsWith("Roll")).isDisabled());
                 assertEquals(1, run.f().draws.get());
                 if (event == 90) {
                     assertTrue(fx(() -> run.f().game.turnManager().isUltraBoostTurn()));
