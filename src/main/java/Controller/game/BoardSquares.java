@@ -1,4 +1,4 @@
-package Controller;
+package Controller.game;
 
 import java.util.ArrayList;
 import java.util.List;

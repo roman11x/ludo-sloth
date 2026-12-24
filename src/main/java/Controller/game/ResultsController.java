@@ -1,4 +1,4 @@
-package Controller;
+package Controller.game;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Random;
 import java.util.function.Consumer;
 
+import Controller.history.HistoryFile;
 import Model.Difficulty;
 import Model.game.Game;
 import Model.game.MoveCandidate;

@@ -1,4 +1,4 @@
-package Controller;
+package Controller.game;
 
 import Model.game.PendingOpponentMove;
 import Model.game.PendingSurpriseEffect;

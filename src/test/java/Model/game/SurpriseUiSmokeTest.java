@@ -3,9 +3,9 @@ package Model.game;
 import Model.board.SquareType;
 import Model.player.PlayerColor;
 
-import Controller.GameController;
-import Controller.ResultsController;
-import Controller.WindowCloseGuard;
+import Controller.game.GameController;
+import Controller.game.ResultsController;
+import Controller.game.WindowCloseGuard;
 import View.BoardView;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;

@@ -1,4 +1,4 @@
-package Controller;
+package Controller.menu;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -6,6 +6,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Consumer;
 
+import Controller.game.GameController;
+import Controller.game.ResultsController;
 import Model.Difficulty;
 import Model.game.Game;
 import Model.player.Player;

@@ -1,4 +1,4 @@
-package Controller;
+package Controller.game;
 
 import javafx.scene.layout.Pane;
 import org.junit.jupiter.api.Test;

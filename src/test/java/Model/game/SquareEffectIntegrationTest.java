@@ -20,7 +20,7 @@ import Model.question.QuestionBank;
 import Model.question.QuestionDifficulty;
 import Model.question.QuestionPicker;
 
-import Controller.SquareEffectController;
+import Controller.game.SquareEffectController;
 import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.util.ArrayDeque;

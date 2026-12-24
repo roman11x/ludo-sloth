@@ -1,4 +1,4 @@
-package Controller;
+package Controller.admin;
 
 import Model.question.Question;
 import Model.question.QuestionDifficulty;

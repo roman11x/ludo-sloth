@@ -1,4 +1,4 @@
-package Controller;
+package Controller.admin;
 
 import Model.question.EncryptedQuestionBank;
 import Model.question.QuestionBank;
@@ -67,7 +67,7 @@ public class BankController {
      *
      * @return the loaded question bank, or {@code null} if {@link #loadingFailed()} is {@code true}
      */
-    QuestionBank getBank() {
+    public QuestionBank getBank() {
         return bank;
     }
 

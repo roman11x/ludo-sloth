@@ -1,10 +1,10 @@
-package Controller;
+package Controller.admin;
 
 import java.nio.file.Path;
 
 /**
  * The one location of the player's encrypted question bank, next to the game history
- * ({@link HistoryFile}).
+ * ({@link Controller.history.HistoryFile}).
  */
 public final class BankFile {
     private BankFile() {

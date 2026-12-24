@@ -1,4 +1,4 @@
-package Controller;
+package Controller.game;
 
 import Model.board.Board;
 import Model.board.PlayerRoute;

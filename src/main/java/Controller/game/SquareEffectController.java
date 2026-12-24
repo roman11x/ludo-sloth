@@ -1,4 +1,4 @@
-package Controller;
+package Controller.game;
 
 import Model.board.SquareType;
 import Model.game.Game;

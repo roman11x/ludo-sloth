@@ -1,4 +1,4 @@
-package Controller;
+package Controller.history;
 
 import java.io.IOException;
 import java.nio.file.Path;

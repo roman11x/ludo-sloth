@@ -1,4 +1,4 @@
-package Controller;
+package Controller.game;
 
 import java.io.IOException;
 import java.nio.file.Path;

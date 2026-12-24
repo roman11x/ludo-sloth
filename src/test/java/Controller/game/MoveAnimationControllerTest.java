@@ -1,4 +1,4 @@
-package Controller;
+package Controller.game;
 
 import Model.Difficulty;
 import Model.board.Board;

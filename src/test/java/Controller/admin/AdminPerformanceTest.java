@@ -1,4 +1,4 @@
-package Controller;
+package Controller.admin;
 
 import Model.question.LargeQuestionBank;
 import Model.question.Question;

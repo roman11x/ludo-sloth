@@ -1,4 +1,4 @@
-package Controller;
+package Controller.game;
 
 import Model.question.Question;
 import Model.question.QuestionDifficulty;
