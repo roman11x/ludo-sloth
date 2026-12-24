@@ -429,7 +429,7 @@ public final class Game {
      * Direct transfers have a destination-only path (not the intervening route), while back-three
      * uses the existing reverse-route rules, captures and chained-effect continuation.
      */
-    public Optional<MoveCandidate> resolveSurpriseEffect(long requestId, SurpriseEvent event) {
+    Optional<MoveCandidate> resolveSurpriseEffect(long requestId, SurpriseEvent event) {
         PendingSquareEffect request = requirePendingEffect(requestId);
         requireNoOpponentSelection();
         Objects.requireNonNull(event, "event");
@@ -457,7 +457,7 @@ public final class Game {
     }
 
     /** Starts "move an opponent back" (SPC-002) without rolling: the player chooses an opponent first. */
-    public PendingOpponentMove beginOpponentBackward(long requestId) {
+    PendingOpponentMove beginOpponentBackward(long requestId) {
         PendingSquareEffect request = requirePendingEffect(requestId);
         requireNoOpponentSelection();
         if (pendingSurpriseEffect != null && pendingSurpriseEffect.event() != SurpriseEvent.MOVE_OPPONENT_BACKWARD) {
@@ -485,7 +485,7 @@ public final class Game {
      * If this opponent has no move, another can be chosen with the SAME roll. If none has a move,
      * cancel and resume the original turn; an empty return signals that cancellation.
      */
-    public Optional<PendingOpponentMove> chooseOpponent(long requestId, PlayerColor color) {
+    Optional<PendingOpponentMove> chooseOpponent(long requestId, PlayerColor color) {
         return chooseOpponent(requestId, color, false);
     }
 
@@ -527,7 +527,7 @@ public final class Game {
     }
 
     /** Execute only a stored eligible choice; a stale source/path is rejected without consuming input. */
-    public MoveCandidate playOpponentPiece(long requestId, Piece piece) {
+    MoveCandidate playOpponentPiece(long requestId, Piece piece) {
         PendingOpponentMove choice = requireOpponentSelection(requestId);
         Objects.requireNonNull(piece, "piece");
         if (choice.roll() == 0) throw new IllegalStateException("Choose an opponent before choosing a piece");
@@ -587,7 +587,7 @@ public final class Game {
     }
 
     /** Resolve an effect on the landing piece. Positive steps move forward, negative backward. */
-    public Optional<MoveCandidate> resolveSquareEffect(long requestId, int steps) {
+    Optional<MoveCandidate> resolveSquareEffect(long requestId, int steps) {
         PendingSquareEffect request = requirePendingEffect(requestId);
         return resolveSquareEffect(requestId, request.piece(), steps);
     }
@@ -599,7 +599,7 @@ public final class Game {
      * Zero steps or no legal displacement consumes this effect without re-triggering the source.
      * Rejected or stale requests leave the pending request and board unchanged.
      */
-    public Optional<MoveCandidate> resolveSquareEffect(long requestId, Piece affectedPiece, int steps) {
+    Optional<MoveCandidate> resolveSquareEffect(long requestId, Piece affectedPiece, int steps) {
         PendingSquareEffect request = requirePendingEffect(requestId);
         requireNoOpponentSelection();
         Objects.requireNonNull(affectedPiece, "affectedPiece");

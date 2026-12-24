@@ -43,22 +43,33 @@ public interface GameListener {
     default void gameOver(List<Player> ranking) {
     }
 
-    /** Choose an opponent first, then one of their legal pieces after the event's single roll. */
+    /**
+     * The player must choose an opponent ({@link Game#chooseSurpriseOpponent}), then, after the event's
+     * single roll, one of that opponent's pieces ({@link Game#playSurpriseOpponentPiece}).
+     */
     default void opponentMoveRequired(PendingOpponentMove choice) {
     }
 
-    /** No opponent can move; the event ends without displacement and the original turn resumes. */
+    /**
+     * No opponent can move back after {@code roll} (SPC-003). Nothing moves, and the turn resumes once
+     * {@link Game#confirmSurpriseEffect} acknowledges it.
+     */
     default void opponentMoveCancelled(PendingSquareEffect effect, int roll) {
     }
 
     /**
      * {@code player} must answer {@code question} before {@code piece}'s move is resolved.
-     * {@code effectId} identifies the pending landing; the answer is later reported with this id.
+     * {@code effectId} identifies the pending landing; pass it to {@link Game#checkQuestionAnswer} and
+     * {@link Game#answerQuestion}.
      */
     default void questionRequired(long effectId, Player player, Piece piece, Question question) {
     }
 
-    /** Resolve this request through Game.resolveSquareEffect after any required player input. */
+    /**
+     * A piece landed on a surprise square and the turn waits. Read the event with
+     * {@link Game#prepareSurpriseEffect} and carry it out with {@link Game#confirmSurpriseEffect},
+     * both with {@code effect.id()}. Question squares call {@link #questionRequired} instead.
+     */
     default void squareEffectRequired(PendingSquareEffect effect) {
     }
 
