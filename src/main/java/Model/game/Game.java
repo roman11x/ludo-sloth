@@ -129,20 +129,6 @@ public final class Game {
     }
 
     /**
-     * Whether this difficulty is implemented in the game model.
-     * Medium and Hard additionally require a bank containing every question difficulty.
-     *
-     * @param difficulty the difficulty to check
-     * @return true for Easy, Medium and Hard
-     */
-    public static boolean isSupported(Difficulty difficulty) {
-        Objects.requireNonNull(difficulty, "difficulty");
-        return switch (difficulty) {
-            case EASY, MEDIUM, HARD -> true;
-        };
-    }
-
-    /**
      * Creates an Easy game without a question bank.
      *
      * @param players two to four participants with unique names and colors
@@ -317,7 +303,7 @@ public final class Game {
     }
 
     private static QuestionBank bankForQuestionlessGame(Difficulty difficulty) {
-        requireSupported(difficulty);
+        Objects.requireNonNull(difficulty, "difficulty");
         if (difficulty != Difficulty.EASY) {
             throw new IllegalArgumentException(difficulty + " games require a question bank");
         }
@@ -348,7 +334,7 @@ public final class Game {
 
     private static Board initialBoard(Difficulty difficulty, Random random) {
         Objects.requireNonNull(random, "boardRandom");
-        requireSupported(difficulty);
+        Objects.requireNonNull(difficulty, "difficulty");
         return switch (difficulty) {
             case EASY -> Board.createEasy(random);
             case MEDIUM -> Board.createMedium(random);
@@ -362,13 +348,6 @@ public final class Game {
             case MEDIUM -> PlayerRouteFactory.createMedium();
             case HARD -> PlayerRouteFactory.createHard();
         };
-    }
-
-    private static void requireSupported(Difficulty difficulty) {
-        if (!isSupported(difficulty)) {
-            throw new IllegalArgumentException("Unsupported game difficulty: " + difficulty
-                    + "; supported difficulties are EASY, MEDIUM and HARD");
-        }
     }
 
     private void placeInitialPieces() {
