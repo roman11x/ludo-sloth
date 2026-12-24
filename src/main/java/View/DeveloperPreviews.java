@@ -5,10 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.ObjIntConsumer;
 
 import Controller.game.BoardSquares;
 import Controller.game.GameController;
@@ -135,43 +132,25 @@ final class DeveloperPreviews {
     }
 
     /**
-     * Development only: the six surprise events in turn, each after Continue, then "Opponent moves
-     * back" twice more: with three opponents and four eligible pieces (the screen scrolls), and with
-     * no opponent that qualifies. In the first one the first opponent has no piece that can move
-     * back, and one piece stops at its Start Square; "Back 3 squares" also stops there. The preview,
-     * not the screen, supplies the eligibility, roll and distances; what the screen reports back is
-     * shown in the board's message line.
+     * Development only: the six surprise events in turn, each after Continue. "Opponent moves back"
+     * appears three times: choosing an opponent and one of two pieces, choosing again with the same
+     * roll and four pieces, and the cancellation when no opponent can move. The preview, not the
+     * screen, supplies the rolls and distances; what the screen reports back is shown in the board's
+     * message line.
      */
     private static void devSurprisePreview(BoardView board) {
         Parent screen = board.getRoot();
         DiceView dice = board.getDiceView();
         SurpriseView surprise = new SurpriseView();
-        List<String> opponents = List.of("Daniel", "Noa", "Omer");
-        List<String> colours = List.of("Green", "Yellow", "Blue");
-        BiFunction<Runnable, String, ObjIntConsumer<String>> reportPick = (next, preview) -> (name, piece) -> {
-            board.showMessage("Preview (" + preview + "): the surprise screen reported " + name + "'s piece " + piece + ".");
-            next.run();
-        };
-        Function<Runnable, Runnable> reportCancel = next -> () -> {
-            board.showMessage("Preview: the surprise screen reported that the event was cancelled.");
-            next.run();
-        };
         List<Consumer<Runnable>> events = List.of(
                 next -> surprise.showStraightToFinish(screen, "Maya", "Red", 2, next),
-                next -> surprise.showOpponentMovesBack(screen, "Maya", opponents, colours,
-                        List.of(false, true, false), List.of(Map.of(), Map.of(1, 3, 3, 2), Map.of()), 5,
-                        reportPick.apply(next, "one opponent eligible"), reportCancel.apply(next)),
+                next -> devOpponentPreview(board, surprise, 0, Map.of(1, 3, 3, 2), next),
                 next -> surprise.showBackToCastle(screen, "Maya", "Red", 4, next),
                 next -> surprise.showBackThreeSquares(screen, "Maya", "Red", 1, 2, next),
                 next -> surprise.showLoseNextTurn(screen, "Maya", next),
                 next -> surprise.showExtraTurnWithUltraBoost(screen, "Maya", next),
-                next -> surprise.showOpponentMovesBack(screen, "Maya", opponents, colours,
-                        List.of(true, true, true),
-                        List.of(Map.of(1, 3, 2, 3, 3, 1, 4, 2), Map.of(2, 3), Map.of(4, 1)), 6,
-                        reportPick.apply(next, "three opponents, four pieces"), reportCancel.apply(next)),
-                next -> surprise.showOpponentMovesBack(screen, "Maya", opponents, colours,
-                        List.of(false, false, false), List.of(Map.of(), Map.of(), Map.of()), 2,
-                        reportPick.apply(next, "no opponent eligible"), reportCancel.apply(next)));
+                next -> devOpponentPreview(board, surprise, 5, Map.of(1, 3, 2, 3, 3, 1, 4, 2), next),
+                next -> surprise.showOpponentCancellation(screen, "Maya", 2, next));
         int[] current = {0};
         Runnable[] showNext = new Runnable[1];
         showNext[0] = () -> {
@@ -184,6 +163,28 @@ final class DeveloperPreviews {
         };
         dice.setRollEnabled(false);
         showNext[0].run();
+    }
+
+    /**
+     * Development only: "Opponent moves back" as the game shows it: first the opponent, then one of
+     * their pieces.
+     *
+     * @param roll  the roll already made, or 0 if the die is rolled after choosing
+     * @param moves the pieces that can move, each with its distance
+     */
+    private static void devOpponentPreview(BoardView board, SurpriseView surprise, int roll,
+                                           Map<Integer, Integer> moves, Runnable next) {
+        List<String> opponents = List.of("Daniel", "Noa", "Omer");
+        List<String> colours = List.of("Green", "Yellow", "Blue");
+        Parent screen = board.getRoot();
+        surprise.showOpponentSelection(screen, "Maya", opponents, colours, roll, index -> {
+            surprise.close();
+            surprise.showOpponentPieces(screen, "Maya", opponents.get(index), colours.get(index), 5, moves, piece -> {
+                board.showMessage("Preview: the surprise screen reported " + opponents.get(index)
+                        + "'s piece " + piece + ".");
+                next.run();
+            });
+        });
     }
 
     /**

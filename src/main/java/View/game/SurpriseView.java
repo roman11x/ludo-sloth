@@ -8,7 +8,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.ObjIntConsumer;
 import java.util.function.IntConsumer;
 
 import javafx.geometry.Pos;
@@ -25,7 +24,6 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
 import javafx.stage.Modality;
@@ -55,8 +53,6 @@ import javafx.stage.WindowEvent;
 public class SurpriseView {
 
     private static final double WIDTH = 520;
-    // Width inside the screen's frame and padding (see .surprise-dialog)
-    private static final double INNER_WIDTH = WIDTH - 2 * 24 - 2 * 4;
     private static final double MIN_SCROLL_HEIGHT = 120;
     private static final double SCREEN_MARGIN = 12;
     private static final Set<String> COLOURS = Set.of("red", "green", "yellow", "blue");
@@ -196,73 +192,6 @@ public class SurpriseView {
                 onContinue);
     }
 
-    /**
-     * Event 2, Opponent moves back. The player picks an eligible opponent, then sees the Standard
-     * die roll, then picks one of that opponent's eligible pieces, which moves back the distance
-     * the caller gives for it. If no opponent is eligible, the screen says the event is cancelled.
-     * <p>
-     * A piece is eligible when it can move back at least one square. An opponent is eligible
-     * exactly when it has at least one eligible piece; input where {@code opponentEligible} and
-     * {@code eligiblePieces} disagree is rejected. Opponents that are not eligible are shown with
-     * "no piece can move back" and cannot be picked.
-     *
-     * @param opponentNames    the opponents, in the order shown
-     * @param opponentColours  each opponent's colour word, same order
-     * @param opponentEligible whether each opponent is eligible, same order
-     * @param eligiblePieces   for each opponent, its eligible pieces: piece number (1–4) to the
-     *                         squares that piece actually moves back (at least 1), as the game
-     *                         decided it; empty for an opponent that is not eligible
-     * @param roll             the Standard die roll, 1–6
-     * @param onPieceChosen    after Continue: the picked opponent's name and piece number
-     * @param onCancelled      after Continue, if the event was cancelled
-     * @throws IllegalArgumentException if the lists differ in size, there are not 1–3 opponents,
-     *                                  eligibility and eligible pieces disagree, or a value is
-     *                                  missing or out of range
-     */
-    public void showOpponentMovesBack(Parent gameScreen, String playerName, List<String> opponentNames,
-                                      List<String> opponentColours, List<Boolean> opponentEligible,
-                                      List<Map<Integer, Integer>> eligiblePieces, int roll,
-                                      ObjIntConsumer<String> onPieceChosen, Runnable onCancelled) {
-        requireText(playerName, "player name");
-        int count = opponentNames == null ? 0 : opponentNames.size();
-        if (count < 1 || count > MAX_OPPONENTS || opponentColours == null || opponentColours.size() != count
-                || opponentEligible == null || opponentEligible.size() != count
-                || eligiblePieces == null || eligiblePieces.size() != count) {
-            throw new IllegalArgumentException("Need 1–" + MAX_OPPONENTS + " opponents, each with a colour, "
-                    + "an eligibility flag and its eligible pieces");
-        }
-        List<Map<Integer, Integer>> pieces = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            requireText(opponentNames.get(i), "opponent name");
-            requireColour(opponentColours.get(i));
-            Boolean eligible = opponentEligible.get(i);
-            Map<Integer, Integer> opponentPieces = eligiblePieces.get(i);
-            if (eligible == null || opponentPieces == null) {
-                throw new IllegalArgumentException("Opponent " + (i + 1) + " needs an eligibility flag and its pieces");
-            }
-            if (eligible == opponentPieces.isEmpty()) {
-                throw new IllegalArgumentException("Opponent " + (i + 1) + " is eligible exactly when it has at "
-                        + "least one eligible piece");
-            }
-            for (Map.Entry<Integer, Integer> piece : opponentPieces.entrySet()) {
-                if (piece.getKey() == null || piece.getKey() < 1 || piece.getKey() > MAX_PIECE) {
-                    throw new IllegalArgumentException("Piece numbers must be 1–" + MAX_PIECE);
-                }
-                if (piece.getValue() == null || piece.getValue() < 1) {
-                    throw new IllegalArgumentException("An eligible piece moves back at least one square");
-                }
-            }
-            // Pieces are listed by number
-            pieces.add(new TreeMap<>(opponentPieces));
-        }
-        if (roll < 1 || roll > 6) {
-            throw new IllegalArgumentException("The Standard die roll must be 1–6");
-        }
-
-        new OpponentChoice(playerName, List.copyOf(opponentNames), List.copyOf(opponentColours),
-                List.copyOf(opponentEligible), pieces, roll, onPieceChosen, onCancelled).start(gameScreen);
-    }
-
     /** Live S03 stage: selection happens before the first draw; a positive roll is reused on retargeting. */
     public void showOpponentSelection(Parent gameScreen, String playerName, List<String> names,
                                       List<String> colours, int roll, IntConsumer onChoose) {
@@ -352,137 +281,6 @@ public class SurpriseView {
             closing.hide();
             // Frees the content for the next surprise's window
             closing.getScene().setRoot(new Region());
-        }
-    }
-
-    /** The flow of event 2; one instance per surprise. */
-    private final class OpponentChoice {
-        private final String playerName;
-        private final List<String> names;
-        private final List<String> colours;
-        private final List<Boolean> eligible;
-        private final List<Map<Integer, Integer>> pieces;
-        private final int roll;
-        private final ObjIntConsumer<String> onPieceChosen;
-        private final Runnable onCancelled;
-        private final List<Button> opponentButtons = new ArrayList<>();
-        private final VBox rollBox = new VBox();
-        private final VBox pieceBox = new VBox(8);
-
-        OpponentChoice(String playerName, List<String> names, List<String> colours, List<Boolean> eligible,
-                       List<Map<Integer, Integer>> pieces, int roll,
-                       ObjIntConsumer<String> onPieceChosen, Runnable onCancelled) {
-            this.playerName = playerName;
-            this.names = names;
-            this.colours = colours;
-            this.eligible = eligible;
-            this.pieces = pieces;
-            this.roll = roll;
-            this.onPieceChosen = onPieceChosen;
-            this.onCancelled = onCancelled;
-        }
-
-        void start(Parent gameScreen) {
-            Label intro = text(playerName + ", choose an opponent. A Standard die roll then decides how far "
-                    + "one of their pieces moves back.");
-            VBox opponents = new VBox(8);
-            Map<Integer, Button> keys = new HashMap<>();
-            for (int i = 0; i < names.size(); i++) {
-                int index = i;
-                Button button = optionButton(i + 1, colours.get(i), names.get(i) + " · " + colourWord(colours.get(i)));
-                button.setOnAction(event -> chooseOpponent(index));
-                if (!eligible.get(i)) {
-                    button.setText(button.getText() + " (no piece can move back)");
-                    button.setDisable(true);
-                }
-                opponentButtons.add(button);
-                opponents.getChildren().add(button);
-                keys.put(i + 1, button);
-            }
-            rollBox.managedProperty().bind(rollBox.visibleProperty());
-            rollBox.setVisible(false);
-            pieceBox.managedProperty().bind(pieceBox.visibleProperty());
-            pieceBox.setVisible(false);
-            open(gameScreen, playerName, "Opponent moves back", new VBox(10, intro, opponents, rollBox, pieceBox));
-            setNumberedOptions(keys);
-            if (eligible.stream().noneMatch(Boolean::booleanValue)) {
-                cancel("No opponent has a piece that can move back, so this surprise is cancelled.");
-            }
-        }
-
-        private void chooseOpponent(int index) {
-            if (!eligible.get(index) || stage == null || rollBox.isVisible()) {
-                return;
-            }
-            opponentButtons.forEach(button -> button.setDisable(true));
-            opponentButtons.get(index).setText(opponentButtons.get(index).getText() + " (chosen)");
-            opponentButtons.get(index).getStyleClass().add("surprise-option-chosen");
-            showRoll();
-
-            // Pieces are picked by their own number (key 3 picks piece 3), so no extra key number is shown
-            String name = names.get(index);
-            String colour = colours.get(index);
-            List<Button> pieceButtons = new ArrayList<>();
-            Map<Integer, Button> keys = new HashMap<>();
-            for (Map.Entry<Integer, Integer> entry : pieces.get(index).entrySet()) {
-                int piece = entry.getKey();
-                int back = entry.getValue();
-                Button button = optionButton(0, colour, pieceName(colour, piece) + " · moves back " + squares(back));
-                button.setOnAction(event -> choosePiece(index, piece, back, button, pieceButtons));
-                pieceButtons.add(button);
-                keys.put(piece, button);
-            }
-            pieceBox.getChildren().setAll(text("Choose one of " + name + "'s pieces (click it or press its number):"));
-            pieceBox.getChildren().addAll(pieceButtons);
-            pieceBox.setVisible(true);
-            setNumberedOptions(keys);
-            resize();
-            scrollToEnd();
-        }
-
-        private void choosePiece(int opponent, int piece, int back, Button chosen, List<Button> pieceButtons) {
-            if (stage == null || continueButton.isVisible()) {
-                return;
-            }
-            pieceButtons.forEach(button -> button.setDisable(true));
-            chosen.setText(chosen.getText() + " (chosen)");
-            chosen.getStyleClass().add("surprise-option-chosen");
-            String name = names.get(opponent);
-            showStatus(name + "'s " + pieceName(colours.get(opponent), piece) + " moves back " + squares(back) + ".");
-            setNumberedOptions(Map.of());
-            offerContinue(() -> {
-                if (onPieceChosen != null) {
-                    onPieceChosen.accept(name, piece);
-                }
-            });
-            // The pieces are at the end of the body; keep the chosen one in view
-            scrollToEnd();
-        }
-
-        private void showRoll() {
-            Label value = new Label(String.valueOf(roll));
-            value.getStyleClass().add("dice-result-value");
-            StackPane die = new StackPane(value);
-            die.getStyleClass().add("dice-result");
-            die.setMinSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-            die.setAccessibleText("Standard die: " + roll);
-            Label rolled = new Label("Standard die roll: " + roll);
-            rolled.getStyleClass().add("surprise-roll");
-            Label move = text("A piece moves back half the roll, rounded up, but never past its own Start "
-                    + "Square. Each piece below shows how far it moves.");
-            VBox words = new VBox(4, rolled, move);
-            HBox.setHgrow(words, Priority.ALWAYS);
-            HBox row = new HBox(14, die, words);
-            row.setAlignment(Pos.CENTER_LEFT);
-            rollBox.getChildren().setAll(row);
-            rollBox.setVisible(true);
-        }
-
-        private void cancel(String reason) {
-            opponentButtons.forEach(button -> button.setDisable(true));
-            setNumberedOptions(Map.of());
-            showStatus(reason);
-            offerContinue(onCancelled);
         }
     }
 
@@ -621,12 +419,6 @@ public class SurpriseView {
         double y = owner.getY() + (owner.getHeight() - stage.getHeight()) / 2;
         stage.setX(Math.max(area.getMinX(), Math.min(x, area.getMaxX() - stage.getWidth())));
         stage.setY(Math.max(area.getMinY() + SCREEN_MARGIN, Math.min(y, area.getMaxY() - SCREEN_MARGIN - stage.getHeight())));
-    }
-
-    /** Brings newly offered choices at the bottom of the body into view. */
-    private void scrollToEnd() {
-        scroll.layout();
-        scroll.setVvalue(scroll.getVmax());
     }
 
     /**
