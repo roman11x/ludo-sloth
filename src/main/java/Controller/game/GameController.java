@@ -72,22 +72,14 @@ public class GameController implements GameListener {
     private boolean diceRolling;
 
     /**
-     * Starts a new Easy game on the board screen: {@code names.get(i)} plays
-     * {@code colours.get(i)} ("Red", "Green", "Yellow" or "Blue", any case).
+     * Developer previews only: starts an Easy game where {@code names.get(i)} plays
+     * {@code colours.get(i)} ("Red", "Green", "Yellow" or "Blue", any case). The app creates its
+     * games in {@code SetupController}.
      *
      * @throws IllegalArgumentException if the players are not a valid Easy setup
      */
     public GameController(BoardView boardView, List<String> names, List<String> colours) {
-        this(boardView, names, colours, Difficulty.EASY);
-    }
-
-    /**
-     * Starts a game with an explicit difficulty. Only Easy works here, because Medium and Hard games need
-     * a question bank; the app starts Medium/Hard games through {@code SetupController}.
-     */
-    public GameController(BoardView boardView, List<String> names, List<String> colours,
-                          Difficulty difficulty) {
-        this(boardView, new Game(players(names, colours), difficulty));
+        this(boardView, new Game(players(names, colours), Difficulty.EASY, List::of));
     }
 
     /**

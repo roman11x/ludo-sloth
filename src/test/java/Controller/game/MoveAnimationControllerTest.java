@@ -7,6 +7,7 @@ import Model.board.PlayerRouteFactory;
 import Model.board.Position;
 import Model.board.SquareType;
 import Model.game.Game;
+import Model.game.GameBuilder;
 import Model.game.GameListener;
 import Model.game.MoveCandidate;
 import Model.game.PendingOpponentMove;
@@ -41,13 +42,12 @@ class MoveAnimationControllerTest {
     void forwardMoveHandsEverySquareInOrderWithEasyOffset() {
         int[] rolls = {6, 4};
         int[] index = {0};
-        Game game = new Game(
-                List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
-                () -> rolls[index[0]++],
-                new Random(1),
-                new Random() {
-                    @Override public int nextInt(int bound) { return 0; }
-                });
+        Game game = new GameBuilder(
+                List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)))
+                .standardDie(() -> rolls[index[0]++])
+                .boardRandom(new Random(1))
+                .firstPlayerStarts()
+                .build();
         BoardSquares squares = BoardSquares.of(game.board(), game.routes());
         PlayerRoute greenRoute = game.routes().get(PlayerColor.GREEN);
 

@@ -23,8 +23,8 @@ class GamePlayTest {
     }
 
     private Game game(Die die) {
-        return new Game(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
-                die, new Random(42), firstPlayer());
+        return new GameBuilder(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)))
+                .standardDie(die).boardRandom(new Random(42)).firstPlayerRandom(firstPlayer()).build();
     }
 
     private Die rolls(int... values) {

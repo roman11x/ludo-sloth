@@ -11,7 +11,6 @@ import Model.board.SquareColor;
 import Model.board.SquareStatus;
 import Model.board.SquareType;
 import Model.dice.Die;
-import Model.dice.UltraBoostStrategy;
 import Model.player.Piece;
 import Model.player.Player;
 import Model.player.PlayerColor;
@@ -22,7 +21,6 @@ import Model.question.QuestionPicker;
 
 import Controller.game.SquareEffectController;
 import org.junit.jupiter.api.Test;
-import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
@@ -100,11 +98,11 @@ class SquareEffectIntegrationTest {
             List<PlayerColor> colors = count == 2 ? List.of(PlayerColor.GREEN, PlayerColor.RED)
                     : List.of(PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.RED);
             QuestionBank bank = () -> List.of(new Question("Test question", List.of("A", "B", "C", "D"), 0, QuestionDifficulty.EASY));
-            game = new Game(colors.stream().map(c -> new Player(c.name(), c)).toList(), Difficulty.MEDIUM,
-                    standard, () -> { boostCalls.incrementAndGet(); return 2; },
-                    new Random() { @Override public int nextInt(int bound) { return 0; } }, board, routes,
-                    Clock.systemUTC(), () -> 0L, new UltraBoostStrategy(standard, () -> 2),
-                    new QuestionPicker(bank, new Random(42)), selector);
+            game = new GameBuilder(colors.stream().map(c -> new Player(c.name(), c)).toList())
+                    .difficulty(Difficulty.MEDIUM).standardDie(standard)
+                    .boostDie(() -> { boostCalls.incrementAndGet(); return 2; }).ultraBoostDie(() -> 2)
+                    .firstPlayerStarts().board(board, routes).nanoTime(() -> 0L)
+                    .questions(new QuestionPicker(bank, new Random(42))).surpriseEvents(selector).build();
             controller = new SquareEffectController(game, screen, locks::incrementAndGet, unlocks::incrementAndGet);
         }
         Position at(int index) { return game.routes().get(PlayerColor.GREEN).positions().get(index); }

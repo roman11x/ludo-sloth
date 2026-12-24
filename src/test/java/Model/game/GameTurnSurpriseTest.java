@@ -14,7 +14,6 @@ import Model.board.SquareStatus;
 import Model.board.SquareType;
 import Model.dice.DiceRoll;
 import Model.dice.Die;
-import Model.dice.UltraBoostStrategy;
 import Model.player.Piece;
 import Model.player.Player;
 import Model.player.PlayerColor;
@@ -23,7 +22,6 @@ import Model.question.QuestionPicker;
 import Model.question.StubQuestionBank;
 
 import org.junit.jupiter.api.Test;
-import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -80,10 +78,10 @@ class GameTurnSurpriseTest {
         AtomicLong nanos = new AtomicLong();
         Die standard = sequence(standardCalls, standardFaces);
         Die ultra = sequence(ultraCalls, ultraFaces);
-        Game game = new Game(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
-                difficulty, standard, () -> 2, new Random() { @Override public int nextInt(int bound) { return 0; } },
-                board, routes, Clock.systemUTC(), nanos::get, new UltraBoostStrategy(standard, ultra),
-                new QuestionPicker(new StubQuestionBank()));
+        Game game = new GameBuilder(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)))
+                .difficulty(difficulty).standardDie(standard).boostDie(() -> 2).ultraBoostDie(ultra)
+                .firstPlayerStarts().board(board, routes).nanoTime(nanos::get)
+                .questions(new QuestionPicker(new StubQuestionBank())).build();
         return new Fixture(game, standardCalls, ultraCalls, nanos);
     }
     private Fixture fixture(int[] standard, int... ultra) {

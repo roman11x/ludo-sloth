@@ -11,8 +11,6 @@ import Model.board.SquareColor;
 import Model.board.SquareStatus;
 import Model.board.SquareType;
 import Model.dice.Die;
-import Model.dice.UltraBoostDie;
-import Model.dice.UltraBoostStrategy;
 import Model.player.Piece;
 import Model.player.Player;
 import Model.player.PlayerColor;
@@ -77,11 +75,13 @@ class SurpriseEffectsTest {
         AtomicInteger calls = new AtomicInteger();
         AtomicLong nanos = new AtomicLong();
         Die standardDie = () -> { calls.incrementAndGet(); return roll; };
-        Game game = new Game(players, Difficulty.MEDIUM, standardDie,
-                () -> 2, new Random() { @Override public int nextInt(int bound) { return colorsInOrder().indexOf(active); }
+        Game game = new GameBuilder(players).difficulty(Difficulty.MEDIUM).standardDie(standardDie).boostDie(() -> 2)
+                .firstPlayerRandom(new Random() {
+                    @Override public int nextInt(int bound) { return colorsInOrder().indexOf(active); }
                     private List<PlayerColor> colorsInOrder() { return players.stream().map(Player::color).toList(); }
-                }, board, routes, Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC), nanos::get,
-                new UltraBoostStrategy(standardDie, new UltraBoostDie()), new QuestionPicker(new StubQuestionBank()));
+                }).board(board, routes)
+                .clock(Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC)).nanoTime(nanos::get)
+                .questions(new QuestionPicker(new StubQuestionBank())).build();
         return new Fixture(game, new Piece(active, 1), calls, nanos);
     }
 

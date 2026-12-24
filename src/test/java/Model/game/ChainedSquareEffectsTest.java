@@ -1,6 +1,5 @@
 package Model.game;
 
-import Model.Difficulty;
 import Model.board.Board;
 import Model.board.CopiedLayout;
 import Model.board.EasyLayout;
@@ -49,11 +48,10 @@ class ChainedSquareEffectsTest {
                 });
             }
         }.build(new Random(42));
-        return new Game(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
-                Difficulty.EASY, () -> roll, new Random() {
-                    @Override public int nextInt(int bound) { return 0; }
-                }, board, routes, Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC), nanos::get,
-                new QuestionPicker(new StubQuestionBank()));
+        return new GameBuilder(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)))
+                .standardDie(() -> roll).firstPlayerStarts().board(board, routes)
+                .clock(Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC)).nanoTime(nanos::get)
+                .questions(new QuestionPicker(new StubQuestionBank())).build();
     }
 
     private Position at(Game game, int index) { return game.routes().get(PlayerColor.GREEN).positions().get(index); }

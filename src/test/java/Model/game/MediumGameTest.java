@@ -9,6 +9,7 @@ import Model.board.SquareType;
 import Model.player.Piece;
 import Model.player.Player;
 import Model.player.PlayerColor;
+import Model.question.QuestionPicker;
 import Model.question.StubQuestionBank;
 
 import org.junit.jupiter.api.Test;
@@ -69,7 +70,7 @@ class MediumGameTest {
 
     @Test
     void anEasyGameKeepsTheEasyBoardAndRoutes() {
-        Game game = new Game(players, Difficulty.EASY);
+        Game game = new Game(players, Difficulty.EASY, List::of);
         assertSameRoutes(PlayerRouteFactory.createEasy(), game.routes());
         assertEquals(new Position(8, 3), game.board().startFor(PlayerColor.GREEN));
         assertEquals(1, game.board().arrowsFor(PlayerColor.GREEN).size());
@@ -78,8 +79,9 @@ class MediumGameTest {
 
     @Test
     void aMediumGameRollsStandardAndBoostAndLeavesTheCastleOntoTheOuterStart() {
-        Game game = new Game(players, Difficulty.MEDIUM, () -> 6, new Random(3), firstPlayer(),
-                java.time.Clock.systemUTC(), System::nanoTime, new StubQuestionBank());
+        Game game = new GameBuilder(players).difficulty(Difficulty.MEDIUM).standardDie(() -> 6)
+                .boardRandom(new Random(3)).firstPlayerRandom(firstPlayer())
+                .questions(new QuestionPicker(new StubQuestionBank())).build();
         Player green = game.turnManager().currentPlayer();
         assertEquals(PlayerColor.GREEN, green.color());
         TurnRoll roll = game.roll();
@@ -89,10 +91,5 @@ class MediumGameTest {
         Piece piece = green.pieces().getFirst();
         game.play(piece);
         assertTrue(game.board().piecesAt(new Position(1, 1)).contains(piece));
-    }
-
-    @Test
-    void hardWithoutAQuestionBankIsStillRejected() {
-        assertThrows(IllegalArgumentException.class, () -> new Game(players, Difficulty.HARD));
     }
 }

@@ -20,10 +20,8 @@ class GameBackwardMoveTest {
         List<Player> players = List.of(new Player("Green", PlayerColor.GREEN),
                 new Player("Yellow", PlayerColor.YELLOW), new Player("Blue", PlayerColor.BLUE),
                 new Player("Red", PlayerColor.RED));
-        return new Game(players.subList(0, count), () -> { rolls.incrementAndGet(); return roll; },
-                new Random(42), new Random() {
-                    @Override public int nextInt(int bound) { return 0; }
-                });
+        return new GameBuilder(players.subList(0, count)).standardDie(() -> { rolls.incrementAndGet(); return roll; })
+                .boardRandom(new Random(42)).firstPlayerStarts().build();
     }
 
     private Position location(Game game, Piece piece) {

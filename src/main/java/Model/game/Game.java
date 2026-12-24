@@ -78,13 +78,9 @@ import java.util.function.Consumer;
  * announcements are queued and delivered after the current ones.
  *
  * <h2>Which constructor to use</h2>
- * The app uses {@link #Game(List, Difficulty, QuestionBank)}: Medium and Hard games need a question bank,
- * and the constructor checks that it has questions of every difficulty. Easy games have no
- * question squares, so the shorter public constructors are enough for Easy; they reject Medium and Hard.
- * The package-private constructors are for tests: they let a test fix the dice, the random
- * sources, the clock, the board and routes, the question picker or the surprise events.
- * {@code boardRandom} only places the special squares and {@code firstPlayerRandom} only picks
- * who starts, so a test can fix one without the other.
+ * The app uses {@link #Game(List, Difficulty, QuestionBank)}. The package-private constructor takes
+ * every part of the game, so tests can fix the dice, random sources, clock, board, questions and
+ * surprise events; they use it through {@code GameBuilder} in the test folder.
  */
 public final class Game {
     private final Difficulty difficulty;
@@ -112,168 +108,43 @@ public final class Game {
     private final Deque<NotificationBatch> notificationQueue = new ArrayDeque<>();
     private boolean notifying;
     private final QuestionPicker questionPicker;
-    /** Bank for games created without one (Easy games, tests, previews): no questions, nothing readable in the JAR. */
-    private static final QuestionBank NO_QUESTIONS = () -> List.of();
 
     private record NotificationBatch(List<Consumer<GameListener>> events, List<GameListener> recipients) { }
 
 
     /**
-     * Creates an Easy game with real dice and random sources.
-     *
-     * @param players two to four participants with unique names and colors
-     * @throws IllegalArgumentException if the players are not a valid setup (FR-001, FR-002)
-     */
-    public Game(List<Player> players) {
-        this(players, Difficulty.EASY);
-    }
-
-    /**
-     * Creates an Easy game without a question bank.
-     *
-     * @param players two to four participants with unique names and colors
-     * @param difficulty must be Easy in practice; Medium and Hard need a bank
-     * @throws IllegalArgumentException if Medium or Hard is requested without a bank
-     * @see #Game(List, Difficulty, QuestionBank)
-     */
-    public Game(List<Player> players, Difficulty difficulty) {
-        this(players, difficulty, new StandardDie(), new Random(), new Random());
-    }
-
-    /**
-     * Creates a game whose questions come from the supplied bank; each game gets its own picker.
-     * This is the constructor the app uses.
+     * Creates a game with real dice, a new board and questions from the supplied bank.
      *
      * @param players two to four participants with unique names and colors
      * @param difficulty Easy, Medium or Hard
-     * @param questionBank the questions; read once, so later bank changes apply from the next game
-     * @throws NullPointerException if the bank is null
-     * @throws IllegalArgumentException if a Medium or Hard bank lacks any question difficulty
+     * @param questionBank the questions; read once, so later bank changes apply from the next game.
+     *                     It may be empty for Easy, which has no question squares
+     * @throws NullPointerException if an argument is null
+     * @throws IllegalArgumentException if the players are not a valid setup (FR-001, FR-002), or a
+     *         Medium or Hard bank lacks any question difficulty
      */
     public Game(List<Player> players, Difficulty difficulty, QuestionBank questionBank) {
-        this(players, difficulty, new StandardDie(), new Random(), new Random(),
-                Clock.systemDefaultZone(), System::nanoTime, questionBank);
+        this(players, difficulty, new StandardDie(), new BoostDie(), new UltraBoostDie(), new Random(),
+                createBoard(difficulty), createRoutes(difficulty), Clock.systemDefaultZone(), System::nanoTime,
+                pickerForGame(difficulty, questionBank), new SurpriseEventSelector());
     }
 
     /**
-     * Separate random sources allow reproducible layouts and first-player tests. Always Easy.
+     * Creates a game from the given parts, validates the setup (FR-005) and places all pieces in
+     * their Castles (BRD-011).
      *
-     * @param players two to four participants with unique names and colors
-     * @param standardDie the Standard die, for example a lambda returning fixed faces
-     * @param boardRandom places the special squares
+     * @param standardDie rolled on every turn, and for the "move an opponent back" surprise
+     * @param boostDie the second die of ordinary Medium turns
+     * @param ultraBoostDie the second die of Hard turns and of the surprise extra turn
      * @param firstPlayerRandom picks who starts
+     * @param board an empty board
+     * @param routes the board's route for each color
+     * @param clock gives the start time shown in the history
+     * @param nanoTime measures the elapsed time; must never go backwards
      */
-    public Game(List<Player> players, Die standardDie,
-                Random boardRandom, Random firstPlayerRandom) {
-        this(players, Difficulty.EASY, standardDie, boardRandom, firstPlayerRandom);
-    }
-
-    /**
-     * Creates an Easy game with controlled Standard dice and random sources.
-     *
-     * @param players two to four participants with unique names and colors
-     * @param difficulty must be Easy in practice; Medium and Hard need a bank
-     * @param standardDie the Standard die
-     * @param boardRandom places the special squares
-     * @param firstPlayerRandom picks who starts
-     * @throws IllegalArgumentException if a difficulty requiring a bank is requested
-     */
-    public Game(List<Player> players, Difficulty difficulty, Die standardDie,
-                Random boardRandom, Random firstPlayerRandom) {
-        this(players, difficulty, standardDie, boardRandom, firstPlayerRandom,
-                Clock.systemDefaultZone(), System::nanoTime);
-    }
-
-    /** Package-visible clock injection for tests; elapsed time must be monotonic. */
-    Game(List<Player> players, Die standardDie, Random boardRandom,
-         Random firstPlayerRandom, Clock clock, LongSupplier nanoTime) {
-        this(players, Difficulty.EASY, standardDie, boardRandom, firstPlayerRandom, clock, nanoTime);
-    }
-
-    /** Clock injection with a chosen difficulty, for tests of Easy games and of Medium/Hard missing-bank errors. */
-    Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
-         Random firstPlayerRandom, Clock clock, LongSupplier nanoTime) {
-        this(players, difficulty, standardDie, boardRandom, firstPlayerRandom, clock, nanoTime,
-                bankForQuestionlessGame(difficulty));
-    }
-
-    /** Builds the difficulty's own board and routes; questions come from {@code questionBank}. */
-    Game(List<Player> players, Difficulty difficulty, Die standardDie, Random boardRandom,
-         Random firstPlayerRandom, Clock clock, LongSupplier nanoTime, QuestionBank questionBank) {
-        this(players, difficulty, standardDie, new BoostDie(), boardRandom, firstPlayerRandom,
-                clock, nanoTime, questionBank);
-    }
-
-    /** Same bank/board construction as Setup, with controlled dice and randomness for tests. */
-    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random boardRandom,
-         Random firstPlayerRandom, Clock clock, LongSupplier nanoTime, QuestionBank questionBank) {
-        this(players, difficulty, standardDie, boostDie, boardRandom, firstPlayerRandom,
-                clock, nanoTime, questionBank, new UltraBoostStrategy(standardDie, new UltraBoostDie()));
-    }
-
-    /** Real layout/bank construction with controlled UltraBoost dice for Hard and special turns. */
-    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random boardRandom,
-         Random firstPlayerRandom, Clock clock, LongSupplier nanoTime, QuestionBank questionBank,
-         DiceStrategy ultraBoostStrategy) {
-        this(players, difficulty, standardDie, boostDie, firstPlayerRandom,
-                initialBoard(difficulty, boardRandom), initialRoutes(difficulty), clock, nanoTime,
-                ultraBoostStrategy, pickerForGame(difficulty, questionBank));
-    }
-
-    /** Injected layout for effect tests; normal setup builds the difficulty's own board and routes. */
-    Game(List<Player> players, Difficulty difficulty, Die standardDie, Random firstPlayerRandom,
-         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime) {
-        this(players, difficulty, standardDie, firstPlayerRandom, board, routes, clock, nanoTime,
-                new QuestionPicker(NO_QUESTIONS));
-    }
-
-    /** Reproducible special turns, with default Boost for ordinary Medium turns. */
-    Game(List<Player> players, Difficulty difficulty, Die standardDie, Random firstPlayerRandom,
-         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
-         DiceStrategy ultraBoostStrategy) {
-        this(players, difficulty, standardDie, new BoostDie(), firstPlayerRandom,
-                board, routes, clock, nanoTime, ultraBoostStrategy);
-    }
-
-    /** Controlled Boost for ordinary turns; special turns still use Standard and UltraBoost. */
-    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
-         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime) {
-        this(players, difficulty, standardDie, boostDie, firstPlayerRandom, board, routes, clock, nanoTime,
-                new UltraBoostStrategy(standardDie, new UltraBoostDie()));
-    }
-
-    /** Hard reuses UltraBoost dice ordinarily; temporary turns remain separate TurnManager state. */
-    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
-         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
-         DiceStrategy ultraBoostStrategy) {
-        this(players, difficulty, standardDie, boostDie, firstPlayerRandom, board, routes, clock, nanoTime,
-                ultraBoostStrategy, new QuestionPicker(NO_QUESTIONS));
-    }
-
-    /** Injected layout with a controlled question picker, for question-square tests. */
-    Game(List<Player> players, Difficulty difficulty, Die standardDie, Random firstPlayerRandom,
-         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
-         QuestionPicker questionPicker) {
-        this(players, difficulty, standardDie, new BoostDie(), firstPlayerRandom, board, routes, clock, nanoTime,
-                new UltraBoostStrategy(standardDie, new UltraBoostDie()), questionPicker);
-    }
-
-    /** Everything injectable except the surprise events, which come from a real selector. */
-    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
-         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
-         DiceStrategy ultraBoostStrategy, QuestionPicker questionPicker) {
-        this(players, difficulty, standardDie, boostDie, firstPlayerRandom, board, routes, clock, nanoTime,
-                ultraBoostStrategy, questionPicker, new SurpriseEventSelector());
-    }
-
-    /**
-     * Controlled event selection for complete Model/Controller integration tests.
-     * Every other constructor ends here; this one validates the setup (FR-005) and places all
-     * pieces in their Castles (BRD-011).
-     */
-    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Random firstPlayerRandom,
-         Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock, LongSupplier nanoTime,
-         DiceStrategy ultraBoostStrategy, QuestionPicker questionPicker, SurpriseEventSelector surpriseEventSelector) {
+    Game(List<Player> players, Difficulty difficulty, Die standardDie, Die boostDie, Die ultraBoostDie,
+         Random firstPlayerRandom, Board board, Map<PlayerColor, PlayerRoute> routes, Clock clock,
+         LongSupplier nanoTime, QuestionPicker questionPicker, SurpriseEventSelector surpriseEventSelector) {
         this.surpriseEventSelector = Objects.requireNonNull(surpriseEventSelector, "surpriseEventSelector");
         this.difficulty = Objects.requireNonNull(difficulty, "difficulty");
         Objects.requireNonNull(clock, "clock");
@@ -292,6 +163,7 @@ public final class Game {
         if (board.hasPieces()) throw new IllegalArgumentException("A new game requires an empty board");
         this.routes = Map.copyOf(routes);
         this.moveGenerator = new MoveGenerator(this.routes);
+        DiceStrategy ultraBoostStrategy = new UltraBoostStrategy(standardDie, ultraBoostDie);
         DiceStrategy ordinaryStrategy = ordinaryDiceFor(difficulty, standardDie, boostDie, ultraBoostStrategy);
         this.turnManager = new TurnManager(participants, ordinaryStrategy, firstPlayerRandom, ultraBoostStrategy);
         this.players = turnManager.players();
@@ -300,14 +172,6 @@ public final class Game {
         this.startTime = LocalDateTime.now(clock);
         this.startedAtNanos = this.nanoTime.getAsLong();
         this.questionPicker = Objects.requireNonNull(questionPicker, "questionPicker");
-    }
-
-    private static QuestionBank bankForQuestionlessGame(Difficulty difficulty) {
-        Objects.requireNonNull(difficulty, "difficulty");
-        if (difficulty != Difficulty.EASY) {
-            throw new IllegalArgumentException(difficulty + " games require a question bank");
-        }
-        return NO_QUESTIONS;
     }
 
     private static QuestionPicker pickerForGame(Difficulty difficulty, QuestionBank bank) {
@@ -332,17 +196,15 @@ public final class Game {
         };
     }
 
-    private static Board initialBoard(Difficulty difficulty, Random random) {
-        Objects.requireNonNull(random, "boardRandom");
-        Objects.requireNonNull(difficulty, "difficulty");
-        return switch (difficulty) {
-            case EASY -> Board.createEasy(random);
-            case MEDIUM -> Board.createMedium(random);
-            case HARD -> Board.createHard(random);
+    private static Board createBoard(Difficulty difficulty) {
+        return switch (Objects.requireNonNull(difficulty, "difficulty")) {
+            case EASY -> Board.createEasy();
+            case MEDIUM -> Board.createMedium();
+            case HARD -> Board.createHard();
         };
     }
 
-    private static Map<PlayerColor, PlayerRoute> initialRoutes(Difficulty difficulty) {
+    private static Map<PlayerColor, PlayerRoute> createRoutes(Difficulty difficulty) {
         return switch (difficulty) {
             case EASY -> PlayerRouteFactory.createEasy();
             case MEDIUM -> PlayerRouteFactory.createMedium();

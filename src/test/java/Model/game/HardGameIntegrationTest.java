@@ -13,7 +13,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.nio.file.Files;
-import java.time.Clock;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,10 +39,10 @@ class HardGameIntegrationTest {
     }
 
     static Game realBoard(long seed, Die standard, Die ultra, QuestionBank bank) {
-        return new Game(PLAYERS, Difficulty.HARD, standard,
-                () -> { throw new AssertionError("Hard must never roll Boost"); },
-                new Random(seed), firstPlayer(), Clock.systemUTC(), () -> 0L, bank,
-                new UltraBoostStrategy(standard, ultra));
+        return new GameBuilder(PLAYERS).difficulty(Difficulty.HARD).standardDie(standard)
+                .boostDie(() -> { throw new AssertionError("Hard must never roll Boost"); }).ultraBoostDie(ultra)
+                .boardRandom(new Random(seed)).firstPlayerRandom(firstPlayer()).nanoTime(() -> 0L)
+                .questions(new QuestionPicker(bank)).build();
     }
 
     static Game controlledBoard(Map<Integer, SquareType> tiles, int[] standardFaces, int[] ultraFaces,
@@ -68,10 +67,10 @@ class HardGameIntegrationTest {
                 return events.removeFirst();
             }
         });
-        return new Game(PLAYERS, Difficulty.HARD, standard,
-                () -> { throw new AssertionError("Hard must not use Boost"); }, firstPlayer(), board, routes,
-                Clock.systemUTC(), nanos::get, new UltraBoostStrategy(standard, ultra),
-                new QuestionPicker(BANK, new Random(42)), selector);
+        return new GameBuilder(PLAYERS).difficulty(Difficulty.HARD).standardDie(standard)
+                .boostDie(() -> { throw new AssertionError("Hard must not use Boost"); }).ultraBoostDie(ultra)
+                .firstPlayerRandom(firstPlayer()).board(board, routes).nanoTime(nanos::get)
+                .questions(new QuestionPicker(BANK, new Random(42))).surpriseEvents(selector).build();
     }
 
     static Position at(Game game, int index) { return game.routes().get(PlayerColor.GREEN).positions().get(index); }
@@ -130,7 +129,6 @@ class HardGameIntegrationTest {
 
     @Test
     void hardRequiresABankWithAllLevelsBeforeAPlayableGameCanBeReturned() {
-        assertThrows(IllegalArgumentException.class, () -> new Game(PLAYERS, Difficulty.HARD));
         assertThrows(NullPointerException.class, () -> new Game(PLAYERS, Difficulty.HARD, null));
         assertThrows(IllegalArgumentException.class, () -> new Game(PLAYERS, Difficulty.HARD, () -> List.of()));
         for (QuestionDifficulty missing : QuestionDifficulty.values()) {

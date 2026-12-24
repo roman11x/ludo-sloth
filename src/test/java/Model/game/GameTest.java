@@ -30,7 +30,8 @@ class GameTest {
                     new Position(15, 3), new Position(15, 6)));
 
     private Game create(List<Player> players) {
-        return new Game(players, () -> 2, new Random(42), new Random(7));
+        return new GameBuilder(players).standardDie(() -> 2).boardRandom(new Random(42))
+                .firstPlayerRandom(new Random(7)).build();
     }
 
     @Test
@@ -130,8 +131,9 @@ class GameTest {
     }
 
     @Test
-    void defaultConstructionCreatesAReadyEasyGame() {
-        Game game = new Game(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)));
+    void theAppsConstructorCreatesAReadyEasyGame() {
+        Game game = new Game(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
+                Difficulty.EASY, List::of);
         assertEquals(Difficulty.EASY, game.difficulty());
         assertEquals(8, game.board().occupancy().size());
         assertTrue(game.players().contains(game.turnManager().currentPlayer()));
@@ -142,7 +144,7 @@ class GameTest {
     void explicitEasyDifficultyCreatesTheExpectedBoardAndRoutes() {
         List<Player> players = List.of(new Player("Green", PlayerColor.GREEN),
                 new Player("Red", PlayerColor.RED));
-        Game game = new Game(players, Difficulty.EASY);
+        Game game = new Game(players, Difficulty.EASY, List::of);
         assertEquals(Difficulty.EASY, game.difficulty());
         assertEquals(8, game.board().occupancy().size());
         assertEquals(4, game.routes().size());
@@ -150,17 +152,11 @@ class GameTest {
     }
 
     @Test
-    void existingInjectedConstructorDefaultsToEasy() {
-        Game game = create(List.of(new Player("Green", PlayerColor.GREEN),
-                new Player("Red", PlayerColor.RED)));
-        assertEquals(Difficulty.EASY, game.difficulty());
-    }
-
-    @Test
-    void explicitDifficultyPreservesInjectedDieAndFirstPlayerSelection() {
+    void theInjectedDieAndFirstPlayerSelectionAreUsed() {
         List<Player> players = List.of(new Player("Green", PlayerColor.GREEN),
                 new Player("Red", PlayerColor.RED));
-        Game game = new Game(players, Difficulty.EASY, () -> 6, new Random(42), new Random(7));
+        Game game = new GameBuilder(players).standardDie(() -> 6).boardRandom(new Random(42))
+                .firstPlayerRandom(new Random(7)).build();
         assertEquals(Difficulty.EASY, game.difficulty());
         assertSame(game.players().get(new Random(7).nextInt(2)), game.turnManager().currentPlayer());
         assertEquals(6, game.roll().value());
@@ -168,12 +164,12 @@ class GameTest {
     }
 
     @Test
-    void rejectsNullAndUnsupportedDifficultiesInsteadOfSilentlyCreatingEasy() {
+    void rejectsANullDifficultyAndAHardGameWithoutQuestions() {
         List<Player> players = List.of(new Player("Green", PlayerColor.GREEN),
                 new Player("Red", PlayerColor.RED));
-        assertThrows(NullPointerException.class, () -> new Game(players, (Difficulty) null));
+        assertThrows(NullPointerException.class, () -> new Game(players, null, List::of));
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                () -> new Game(players, Difficulty.HARD));
+                () -> new Game(players, Difficulty.HARD, List::of));
         assertTrue(error.getMessage().contains(Difficulty.HARD.name()));
     }
 

@@ -253,12 +253,10 @@ class SurpriseUiSmokeTest {
     /** A real controller finishes its final move via the die animation, not by bypassing the UI. */
     private PendingResultsRun finishingGame(Path history) throws Exception {
         return fx(() -> {
-            Game game = new Game(List.of(
+            Game game = new GameBuilder(List.of(
                     new Model.player.Player("Green", PlayerColor.GREEN),
-                    new Model.player.Player("Blue", PlayerColor.BLUE)), () -> 1,
-                    new java.util.Random(42), new java.util.Random() {
-                        @Override public int nextInt(int bound) { return 0; }
-                    });
+                    new Model.player.Player("Blue", PlayerColor.BLUE)))
+                    .standardDie(() -> 1).boardRandom(new Random(42)).firstPlayerStarts().build();
             var green = game.players().getFirst();
             var route = game.routes().get(PlayerColor.GREEN);
             for (int i = 0; i < 4; i++) {
@@ -501,12 +499,10 @@ class SurpriseUiSmokeTest {
     private ExitRun exitGame(BoardView board, int face, boolean pieceOnTrack) throws Exception {
         Path history = exitFolder.resolve("history.csv");
         return fx(() -> {
-            Game game = new Game(List.of(
+            Game game = new GameBuilder(List.of(
                     new Model.player.Player("Green", PlayerColor.GREEN),
-                    new Model.player.Player("Blue", PlayerColor.BLUE)),
-                    () -> face, new Random(42), new Random() {
-                        @Override public int nextInt(int bound) { return 0; }
-                    });
+                    new Model.player.Player("Blue", PlayerColor.BLUE)))
+                    .standardDie(() -> face).boardRandom(new Random(42)).firstPlayerStarts().build();
             if (pieceOnTrack) {
                 var piece = game.players().getFirst().pieces().getFirst();
                 var source = game.board().occupancy().entrySet().stream()

@@ -31,7 +31,8 @@ class GameDurationTest {
             PlayerColor color = PlayerColor.values()[i];
             players.add(new Player(color.name(), color));
         }
-        return new Game(players, die, new Random(42), new Random(7), wallClock, nanos::get);
+        return new GameBuilder(players).standardDie(die).boardRandom(new Random(42))
+                .firstPlayerRandom(new Random(7)).clock(wallClock).nanoTime(nanos::get).build();
     }
 
     private void advance(Duration duration) { nanos.addAndGet(duration.toNanos()); }

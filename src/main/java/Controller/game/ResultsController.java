@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 
 import Controller.DisplayNames;
 import Controller.history.HistoryFile;
+import Model.Difficulty;
 import Model.game.Game;
 import Model.game.MoveCandidate;
 import Model.history.GameRecord;
@@ -110,7 +111,7 @@ public class ResultsController {
      * {@link #show(Game)}, which saves it like a real game.
      */
     public void showRandomGame(List<String> names, List<String> colours) {
-        Game game = new Game(GameController.players(names, colours));
+        Game game = new Game(GameController.players(names, colours), Difficulty.EASY, List::of);
         Random random = new Random();
         int rolls = 0;
         while (!game.isFinished()) {
