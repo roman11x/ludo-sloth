@@ -1032,7 +1032,8 @@
     -fx-fill: -player-piece-edge;
 }
 
-.board-piece .player-circle {
+.board-piece .player-circle,
+.crowded-preview .player-circle {
     -fx-stroke: -player-piece-rim;
     -fx-stroke-type: inside;
 }
@@ -1056,6 +1057,24 @@
 
 .board-piece-selectable {
     -fx-cursor: hand;
+}
+
+/* A crowded square's pieces, enlarged beside it. */
+.crowded-preview {
+    -fx-background-color: -md-surface-container-high;
+    -fx-background-radius: 12;
+    -fx-border-color: -md-outline;
+    -fx-border-radius: 12;
+    -fx-padding: 6;
+}
+
+.crowded-preview .player-circle {
+    -fx-stroke-width: 2;
+}
+
+.crowded-preview-piece:hover {
+    -fx-background-color: -app-hover-on-surface;
+    -fx-background-radius: 999;
 }
 
 .board-piece-selectable:focused .board-piece-ring {

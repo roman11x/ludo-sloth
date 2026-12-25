@@ -155,6 +155,7 @@ public class BoardView {
     private final Label message = new Label();
     private final Pane pieceLayer = new Pane();
     private final StackPane boardHolder = new StackPane();
+    private final CrowdedSquarePreview crowdedPreview = new CrowdedSquarePreview(boardHolder, this::piecesOn);
     // Per colour, from the squares shown: its Castle (null if the board has none) and that
     // Castle's top-left square {row, column}
     private final Castle[] castles = new Castle[COLOURS.length];
@@ -333,8 +334,9 @@ public class BoardView {
         }
         boardSize = gridSize * CELL;
         root.setGridSize(gridSize);
+        crowdedPreview.setGridSize(gridSize);
         Pane board = buildBoard(List.copyOf(byPosition.values()));
-        boardHolder.getChildren().setAll(new Group(board));
+        boardHolder.getChildren().setAll(new Group(board), crowdedPreview);
         DoubleBinding scale = Bindings.createDoubleBinding(
                 () -> Math.max(0.05, Math.min(boardHolder.getWidth(), boardHolder.getHeight()) / boardSize),
                 boardHolder.widthProperty(), boardHolder.heightProperty());
@@ -570,6 +572,7 @@ public class BoardView {
                 }
             }
         }
+        crowdedPreview.refresh();
         if (first != null) {
             first.requestFocus();
         }
@@ -582,6 +585,7 @@ public class BoardView {
         for (PieceNode node : pieces.values()) {
             node.setSelectable(false);
         }
+        crowdedPreview.refresh();
     }
 
     /**
@@ -658,6 +662,23 @@ public class BoardView {
                 node.placeCrowded(centreX + dx, centreY + dy, DENSE_RADIUS, DENSE_FONT_SIZE);
             }
         }
+        crowdedPreview.refresh();
+    }
+
+    /** The pieces standing on a path, Home Path or Finish square, for its enlarged preview. */
+    private List<CrowdedSquarePreview.Piece> piecesOn(CrowdedSquarePreview.Cell cell) {
+        if (castleAt(cell.row(), cell.column()) >= 0) {
+            return List.of();
+        }
+        List<PieceNode> together = pieces.values().stream()
+                .filter(node -> node != movingNode && node.row == cell.row() && node.column == cell.column())
+                .toList();
+        double radius = together.size() <= 1 ? SQUARE_PIECE_RADIUS
+                : together.size() <= 4 ? STACKED_PIECE_RADIUS : DENSE_RADIUS;
+        return together.stream()
+                .map(node -> new CrowdedSquarePreview.Piece(COLOURS[node.colourIndex], node.number, 2 * radius / CELL,
+                        node.selectable, node.isFocused(), () -> choose(node)))
+                .toList();
     }
 
     /** Index of the Castle whose 6x6 region contains this square, or -1. */
@@ -1011,7 +1032,10 @@ public class BoardView {
             // Exact positions: pixel snapping would shift pieces by a fraction towards their neighbours
             setSnapToPixel(false);
             // Dashed ring while selectable, solid while focused, so focus is visible without colour
-            focusedProperty().addListener((obs, was, focused) -> updateRing());
+            focusedProperty().addListener((obs, was, focused) -> {
+                updateRing();
+                crowdedPreview.setFocused(focused ? new CrowdedSquarePreview.Cell(row, column) : null);
+            });
             updateRing();
             setOnMouseClicked(event -> {
                 if (event.getButton() == MouseButton.PRIMARY) {
