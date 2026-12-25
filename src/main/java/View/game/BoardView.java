@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
+import View.material.MaterialShapes;
 import javafx.animation.Animation;
 import javafx.animation.Interpolator;
 import javafx.animation.Transition;
@@ -34,6 +35,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.Path;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
@@ -98,6 +100,10 @@ public class BoardView {
     private static final Map<String, Double> DIRECTIONS = Map.of("right", 0.0, "down", 90.0, "left", 180.0, "up", -90.0);
 
     private static final double CELL = 40;
+    // Space between a tile's edge and its square's, so the board's base shows between the tiles
+    private static final double TILE_GAP = 1.5;
+    private static final double FINISH_ARC = 28;
+    private static final double QUESTION_BADGE_SIZE = 25;
     // Smallest square size on screen; a smaller window scrolls rather than shrinking the board further
     private static final double MIN_CELL = 17;
     private static final int CASTLE_CELLS = 6;
@@ -164,6 +170,10 @@ public class BoardView {
         turnColour.getStyleClass().add("ludo-summary-text");
         HBox turnColourRow = new HBox(6, turnCircle, turnColour);
         turnColourRow.setAlignment(Pos.CENTER_LEFT);
+        turnColourRow.getStyleClass().add("turn-colour");
+        turnColourRow.setMaxHeight(Region.USE_PREF_SIZE);
+        // No empty pill before the first turn
+        turnColourRow.visibleProperty().bind(turnCircle.visibleProperty());
         HBox turnBox = new HBox(14, turnLine, turnColourRow);
         turnBox.setAlignment(Pos.CENTER_LEFT);
 
@@ -175,6 +185,7 @@ public class BoardView {
         HBox.setHgrow(spacer, Priority.ALWAYS);
         HBox topBar = new HBox(turnBox, spacer, elapsedBox);
         topBar.setAlignment(Pos.CENTER_LEFT);
+        topBar.getStyleClass().add("game-bar");
         BorderPane.setMargin(topBar, new Insets(0, 0, 12, 0));
 
         // Dice area and the message line beside the board
@@ -310,7 +321,7 @@ public class BoardView {
     /**
      * Draws the board from these squares, replacing any board shown before; player names and
      * pieces already shown stay. Each square is drawn from its kind: plain path squares; a star
-     * on a protected square; "#" on a tinted Start; a tinted Arrow with an arrow pointing in its
+     * on a protected square; "#" on a coloured Start; a coloured Arrow with an arrow pointing in its
      * direction; solid Home Path squares; the Finish as one triangle per colour; a Castle for each
      * colour's castle squares; a question mark in the level's colour with the level's letter
      * (E, M or H); a gift on a surprise square.
@@ -705,19 +716,20 @@ public class BoardView {
         board.setPrefSize(boardSize, boardSize);
         board.setMaxSize(boardSize, boardSize);
         board.setAccessibleText("Ludo board");
-        // The board's own base colour, so nothing behind it shows through its gaps and faded Castles
+        // The board's own base colour, which shows between the tiles and under faded Castles
         board.getStyleClass().add("board-base");
 
         for (BoardSquare square : squares) {
             if (PATH_KINDS.contains(square.kind())) {
-                board.getChildren().add(square(square.row(), square.column(), "board-plain", "board-path"));
+                board.getChildren().add(square(square.row(), square.column(),
+                        square.kind().equals("surprise") ? "board-surprise" : "board-plain", "board-path"));
             }
         }
         for (BoardSquare square : squares) {
             int colour = square.colour() == null ? -1 : colourIndex(square.colour());
             if (square.kind().equals("arrow")) {
                 board.getChildren().add(square(square.row(), square.column(),
-                        "tint-" + COLOURS[colour], "board-home", "board-arrow-square"));
+                        "player-" + COLOURS[colour], "board-home", "board-arrow-square"));
                 board.getChildren().add(arrow(square.row(), square.column(), colour, square.direction()));
             } else if (square.kind().equals("home")) {
                 board.getChildren().add(square(square.row(), square.column(), "player-" + COLOURS[colour], "board-home"));
@@ -742,11 +754,8 @@ public class BoardView {
         }
         board.getChildren().add(marks);
 
-        Rectangle border = new Rectangle(boardSize, boardSize);
-        border.getStyleClass().add("board-border");
-        border.setMouseTransparent(true);
         pieceLayer.setPickOnBounds(false);
-        board.getChildren().addAll(border, pieceLayer);
+        board.getChildren().add(pieceLayer);
         return board;
     }
 
@@ -773,12 +782,13 @@ public class BoardView {
     }
 
     private void addStartSquare(Pane board, int row, int col, int colour) {
-        Rectangle tint = square(row, col, "tint-" + COLOURS[colour], "board-start");
-        Label mark = text("#", "board-start-mark");
-        mark.setAlignment(Pos.CENTER);
-        mark.setPrefSize(CELL, CELL);
-        mark.relocate(col * CELL, row * CELL);
-        board.getChildren().addAll(tint, mark);
+        Rectangle tile = square(row, col, "player-" + COLOURS[colour], "board-start");
+        Text mark = new Text("#");
+        mark.getStyleClass().addAll("board-start-mark", "board-mark-" + COLOURS[colour]);
+        StackPane cell = new StackPane(mark);
+        cell.resizeRelocate(col * CELL, row * CELL, CELL, CELL);
+        cell.setPrefSize(CELL, CELL);
+        board.getChildren().addAll(tile, cell);
     }
 
     /**
@@ -800,6 +810,13 @@ public class BoardView {
         double y2 = (bottom + 1) * CELL;
         double midX = (x1 + x2) / 2;
         double midY = (y1 + y2) / 2;
+        Group triangles = new Group();
+        Rectangle roundedBlock = new Rectangle(x1 + TILE_GAP, y1 + TILE_GAP,
+                x2 - x1 - 2 * TILE_GAP, y2 - y1 - 2 * TILE_GAP);
+        roundedBlock.setArcWidth(FINISH_ARC);
+        roundedBlock.setArcHeight(FINISH_ARC);
+        triangles.setClip(roundedBlock);
+        board.getChildren().add(triangles);
         for (int colour = 0; colour < COLOURS.length; colour++) {
             for (BoardSquare square : finish) {
                 if (colourIndex(square.colour()) != colour) {
@@ -817,24 +834,25 @@ public class BoardView {
                 }
                 Polygon triangle = new Polygon(points);
                 triangle.getStyleClass().addAll("board-finish", "player-" + COLOURS[colour]);
-                board.getChildren().add(triangle);
+                triangles.getChildren().add(triangle);
             }
         }
     }
 
     private static Rectangle square(int row, int col, String... styleClasses) {
-        Rectangle square = new Rectangle(col * CELL, row * CELL, CELL, CELL);
+        Rectangle square = new Rectangle(col * CELL + TILE_GAP, row * CELL + TILE_GAP,
+                CELL - 2 * TILE_GAP, CELL - 2 * TILE_GAP);
         square.getStyleClass().add("board-square");
         square.getStyleClass().addAll(styleClasses);
         return square;
     }
 
     /**
-     * Arrow centred in the square, in its colour, pointing the way that colour's pieces turn.
+     * Arrow centred in the square, on a tile in its colour, pointing the way that colour's pieces turn.
      */
     private static Polygon arrow(int row, int col, int colour, String direction) {
         Polygon arrow = new Polygon(6, 13, 20, 13, 20, 6, 34, 20, 20, 34, 20, 27, 6, 27);
-        arrow.getStyleClass().addAll("board-arrow", "player-" + COLOURS[colour]);
+        arrow.getStyleClass().addAll("board-arrow", "board-mark-" + COLOURS[colour]);
         arrow.setLayoutX(col * CELL);
         arrow.setLayoutY(row * CELL);
         arrow.setRotate(DIRECTIONS.get(direction));
@@ -842,19 +860,26 @@ public class BoardView {
     }
 
     /**
-     * A question mark in the level's colour, with the level's letter (E, M or H) in the corner,
-     * so the level never depends on colour alone.
+     * A question mark on a badge in the level's colour, with the level's letter (E, M or H) in the
+     * corner, so the level never depends on colour alone.
      */
     private static StackPane questionMark(int row, int col, String level) {
         Text mark = new Text("?");
-        mark.getStyleClass().addAll("board-question", "board-question-" + level.toLowerCase(Locale.ROOT));
+        mark.getStyleClass().add("board-question");
+        if (level.equals("Medium")) {
+            mark.getStyleClass().add("board-mark-yellow");
+        }
+        Path badge = MaterialShapes.cookie(9, QUESTION_BADGE_SIZE);
+        badge.getStyleClass().add("board-question-" + level.toLowerCase(Locale.ROOT));
+        StackPane badgeWithMark = new StackPane(badge, mark);
+        badgeWithMark.setMaxSize(QUESTION_BADGE_SIZE, QUESTION_BADGE_SIZE);
         Text letter = new Text(level.substring(0, 1));
         letter.getStyleClass().add("board-question-level");
-        StackPane cell = new StackPane(mark, letter);
-        StackPane.setAlignment(mark, Pos.CENTER_LEFT);
-        StackPane.setMargin(mark, new Insets(0, 0, 0, 7));
+        StackPane cell = new StackPane(badgeWithMark, letter);
+        StackPane.setAlignment(badgeWithMark, Pos.TOP_LEFT);
+        StackPane.setMargin(badgeWithMark, new Insets(4, 0, 0, 4));
         StackPane.setAlignment(letter, Pos.BOTTOM_RIGHT);
-        StackPane.setMargin(letter, new Insets(0, 3, 2, 0));
+        StackPane.setMargin(letter, new Insets(0, 4, 3, 0));
         cell.setPrefSize(CELL, CELL);
         cell.resizeRelocate(col * CELL, row * CELL, CELL, CELL);
         cell.setAccessibleText(level + " question square");
@@ -901,8 +926,8 @@ public class BoardView {
     }
 
     /**
-     * Castle corner: coloured frame and a white yard with the player's name at the top. The
-     * highlighted Castle gets a heavy outline and a tag; the others are faded.
+     * Castle corner: coloured frame and a plain yard with the player's name at the top. The
+     * highlighted Castle gets a heavy outline and a tag; the frames of the others are faded.
      */
     private static final class Castle {
 
@@ -920,8 +945,8 @@ public class BoardView {
             double size = CASTLE_CELLS * CELL;
             double yardSize = size - 2 * CASTLE_INSET;
 
-            Rectangle frame = new Rectangle(x, y, size, size);
-            frame.getStyleClass().addAll("board-square", "player-" + COLOURS[colourIndex]);
+            Rectangle frame = new Rectangle(x + TILE_GAP, y + TILE_GAP, size - 2 * TILE_GAP, size - 2 * TILE_GAP);
+            frame.getStyleClass().addAll("board-castle-frame", "player-" + COLOURS[colourIndex]);
             Rectangle yard = new Rectangle(x + CASTLE_INSET, y + CASTLE_INSET, yardSize, yardSize);
             yard.getStyleClass().add("board-castle-yard");
 
@@ -933,7 +958,7 @@ public class BoardView {
             nameRow.setPrefSize(yardSize, 44);
             nameRow.relocate(x + CASTLE_INSET, y + CASTLE_INSET);
 
-            outline = new Rectangle(x, y, size, size);
+            outline = new Rectangle(x + TILE_GAP, y + TILE_GAP, size - 2 * TILE_GAP, size - 2 * TILE_GAP);
             outline.getStyleClass().add("board-castle-active");
             outline.setVisible(false);
 

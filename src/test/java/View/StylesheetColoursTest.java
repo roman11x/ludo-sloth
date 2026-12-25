@@ -2,13 +2,16 @@ package View;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
@@ -32,11 +35,14 @@ class StylesheetColoursTest {
     // Our own names start with "-", so they never match; other functions, such as derive(), are allowed.
     private static final Pattern LITERAL_COLOUR = Pattern.compile(
             "#[0-9a-fA-F]+|\\b(?:rgba?|hsba?)\\(|(?<![\\w-])(?!transparent\\b)[a-zA-Z]+\\b(?![\\w(-])");
-    // A rule for the board or a player; the screen around the board follows the application colours
-    private static final Pattern FIXED_COLOUR_RULE =
-            Pattern.compile("([^{}]*\\.(?:board|tint|player)-[^{}]*)\\{([^}]*)\\}");
-    // A board or player colour in the .root block, with its value
-    private static final Pattern FIXED_COLOUR = Pattern.compile("(-(?:board|player)-[a-z-]+):([^;]*);");
+    // One of our colours being given its value in a .root block
+    private static final Pattern DECLARATION = Pattern.compile(
+            "(?m)^\\s*(-(?:md|app|board|player)-[a-z-]+)\\s*:([^;]*);");
+    // The colours that carry meaning in the game, which no theme may change
+    private static final Pattern FIXED_NAME = Pattern.compile("-player-.*|-board-question-.*");
+    // A rule for one player or one question level; the rest of the board follows the theme
+    private static final Pattern FIXED_COLOUR_RULE = Pattern.compile(
+            "([^{}]*\\.(?:player-(?:red|green|yellow|blue)|board-question-(?:easy|medium|hard))\\b[^{}]*)\\{([^}]*)\\}");
 
     private static String definitions;
     private static String rules;
@@ -63,47 +69,48 @@ class StylesheetColoursTest {
     @Test
     void everyColourNameUsedIsDefined() {
         Set<String> undefined = names(rules);
-        undefined.removeAll(names(definitions));
+        undefined.removeAll(declarations(definitions).keySet());
         assertTrue(undefined.isEmpty(), "Used but not defined in .root: " + undefined);
     }
 
     @Test
     void everyDefinedColourIsUsed() {
-        Set<String> unused = names(definitions);
+        Set<String> unused = new TreeSet<>(declarations(definitions).keySet());
         unused.removeAll(names(rules));
         assertTrue(unused.isEmpty(), "Defined in .root but never used: " + unused);
     }
 
     @Test
-    void boardAndPlayerRulesUseFixedColoursOnly() {
+    void playerAndQuestionLevelRulesUseFixedColoursOnly() {
         List<MatchResult> fixedRules = FIXED_COLOUR_RULE.matcher(rules).results().toList();
-        assertFalse(fixedRules.isEmpty(), "ludo.css should have rules for the board and the players");
+        // Four players and three levels
+        assertTrue(fixedRules.size() >= 7, "ludo.css should have a rule for every player and question level");
         for (MatchResult rule : fixedRules) {
             for (String name : names(rule.group(2))) {
-                assertTrue(name.startsWith("-board-") || name.startsWith("-player-"),
+                assertTrue(FIXED_NAME.matcher(name).matches(),
                         rule.group(1).strip() + " uses " + name + ", which a theme can change");
             }
         }
     }
 
     @Test
-    void boardAndPlayerColoursAreNotDefinedFromThemeColours() {
-        List<MatchResult> fixedColours = FIXED_COLOUR.matcher(definitions).results().toList();
-        assertFalse(fixedColours.isEmpty(), ".root should define the board and player colours");
-        for (MatchResult colour : fixedColours) {
-            assertTrue(names(colour.group(2)).isEmpty(), colour.group() + " should be a colour of its own");
-        }
+    void playerAndQuestionLevelColoursAreNotDefinedFromThemeColours() {
+        Map<String, String> fixedColours = declarations(definitions);
+        fixedColours.keySet().removeIf(name -> !FIXED_NAME.matcher(name).matches());
+        assertFalse(fixedColours.isEmpty(), ".root should define the player and question level colours");
+        fixedColours.forEach((name, value) ->
+                assertTrue(names(value).isEmpty(), name + " should be a colour of its own"));
     }
 
     @Test
-    void darkThemeReplacesEveryApplicationColourAndNothingElse() throws IOException {
+    void darkThemeReplacesEveryThemeColourAndNothingElse() throws IOException {
         String dark = readWithoutComments("/View/theme-dark.css");
         List<MatchResult> roots = ROOT_BLOCK.matcher(dark).results().toList();
         assertEquals(1, roots.size(), "theme-dark.css should have exactly one .root block");
         assertEquals("", dark.replace(roots.get(0).group(), "").strip(), "theme-dark.css should only set colours");
-        Set<String> application = names(definitions);
-        application.removeIf(name -> name.startsWith("-board-") || name.startsWith("-player-"));
-        assertEquals(application, names(roots.get(0).group(1)));
+        Set<String> themeColours = new TreeSet<>(declarations(definitions).keySet());
+        themeColours.removeIf(name -> FIXED_NAME.matcher(name).matches());
+        assertEquals(themeColours, declarations(roots.get(0).group(1)).keySet());
     }
 
     private static String readWithoutComments(String resource) throws IOException {
@@ -111,6 +118,15 @@ class StylesheetColoursTest {
             String css = new String(file.readAllBytes(), StandardCharsets.UTF_8);
             return css.replaceAll("(?s)/\\*.*?\\*/", "");
         }
+    }
+
+    /** The colours a .root block defines, each with its value. Fails if one is defined twice. */
+    private static Map<String, String> declarations(String block) {
+        Map<String, String> declarations = new TreeMap<>();
+        DECLARATION.matcher(block).results().forEach(match ->
+                assertNull(declarations.put(match.group(1), match.group(2).strip()),
+                        match.group(1) + " is defined twice"));
+        return declarations;
     }
 
     private static Set<String> names(String css) {

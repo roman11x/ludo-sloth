@@ -1,5 +1,5 @@
 /* The dark built-in Montclair palette: replaces the application colours of ludo.css and nothing else.
-   The board and the players keep their colours. */
+   The players keep their colours. */
 
 .root {
     -md-primary: #cdbdff;
@@ -18,6 +18,10 @@
     -md-surface-container-high: #2b292f;
     -md-outline: #938f99;
     -md-outline-variant: #48454e;
+
+    /* The board: what lies under its tiles, and a plain tile. */
+    -board-base: #201f24;
+    -board-tile: #3b383e;
 
     /* State layers: the content colour at Material's opacity, drawn over the container. */
     -app-hover-on-primary: #34275e14;
