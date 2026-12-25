@@ -1,30 +1,75 @@
 /* Shared look: white background, chunky square buttons, neutral colours only.
    Red, green, yellow and blue are reserved for the players, so the UI chrome never uses them. */
 
+/* ---------- Colours: every colour in the application is named here and nowhere else ---------- */
+
+.root {
+    /* Application colours, named after their Material Design 3 roles. "On" means "drawn on top of". */
+    -md-surface: white;
+    -md-surface-container-high: #e6e6e6;
+    -md-on-surface: #1a1a1a;
+    -md-on-surface-variant: #4a4a4a;
+    -md-primary: #1a1a1a;
+    -md-on-primary: white;
+    -md-outline: #1a1a1a;
+    -md-outline-variant: #9e9e9e;
+
+    /* Application colours for one state or one kind of text, without a Material role of their own. */
+    -app-focus-ring: #1a1a1a;
+    -app-primary-hover: #454545;
+    -app-primary-pressed: #000000;
+    -app-secondary-hover: #e6e6e6;
+    -app-secondary-pressed: #c8c8c8;
+    -app-option-hover: #eeeeee;
+    -app-subtitle: #333333;
+    -app-prompt: #6b6b6b;
+    -app-dice-rolling: #8a8a8a;
+
+    /* Board colours: fixed. A theme never changes them, so the board looks the same everywhere. */
+    -board-surface: white;
+    -board-ink: #1a1a1a;
+    -board-question-easy: #2e7d32;
+    -board-question-medium: #fbc02d;
+    -board-question-hard: #d32f2f;
+
+    /* Player colours: fixed on every screen. The tint is the pale version used on board squares. */
+    -player-red: #d32f2f;
+    -player-green: #2e7d32;
+    -player-yellow: #fbc02d;
+    -player-blue: #1565c0;
+    -player-red-tint: #f6caca;
+    -player-green-tint: #c8e6c9;
+    -player-yellow-tint: #fdecb3;
+    -player-blue-tint: #c5d9f1;
+    -player-outline: #1a1a1a;
+    -player-on-colour: white;
+    -player-on-yellow: #1a1a1a;
+}
+
 .ludo-root {
-    -fx-background-color: white;
+    -fx-background-color: -md-surface;
     -fx-padding: 32;
 }
 
 .ludo-title {
     -fx-font-size: 64px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .ludo-subtitle {
     -fx-font-size: 24px;
-    -fx-text-fill: #333333;
+    -fx-text-fill: -app-subtitle;
 }
 
 /* Layers: focus ring, white gap, button fill. The ring is transparent until the button has focus. */
 .ludo-button {
     -ludo-ring: transparent;
-    -ludo-fill: white;
-    -fx-background-color: -ludo-ring, white, -ludo-fill;
+    -ludo-fill: -md-surface;
+    -fx-background-color: -ludo-ring, -md-surface, -ludo-fill;
     -fx-background-insets: -8, -5, 0;
     -fx-background-radius: 0;
-    -fx-border-color: #1a1a1a;
+    -fx-border-color: -md-outline;
     -fx-border-width: 3;
     -fx-border-radius: 0;
     -fx-font-weight: bold;
@@ -32,7 +77,7 @@
 }
 
 .ludo-button:focused {
-    -ludo-ring: #1a1a1a;
+    -ludo-ring: -app-focus-ring;
 }
 
 .ludo-button:armed {
@@ -40,53 +85,61 @@
 }
 
 .ludo-button-primary {
-    -ludo-fill: #1a1a1a;
-    -fx-text-fill: white;
+    -ludo-fill: -md-primary;
+    -fx-text-fill: -md-on-primary;
     -fx-font-size: 24px;
     -fx-pref-width: 340;
     -fx-pref-height: 76;
 }
 
 .ludo-button-primary:hover {
-    -ludo-fill: #454545;
+    -ludo-fill: -app-primary-hover;
 }
 
 .ludo-button-primary:armed {
-    -ludo-fill: #000000;
+    -ludo-fill: -app-primary-pressed;
 }
 
 .ludo-button-secondary {
-    -ludo-fill: white;
-    -fx-text-fill: #1a1a1a;
+    -ludo-fill: -md-surface;
+    -fx-text-fill: -md-on-surface;
     -fx-font-size: 20px;
     -fx-pref-width: 340;
     -fx-pref-height: 60;
 }
 
 .ludo-button-secondary:hover {
-    -ludo-fill: #e6e6e6;
+    -ludo-fill: -app-secondary-hover;
 }
 
 .ludo-button-secondary:armed {
-    -ludo-fill: #c8c8c8;
+    -ludo-fill: -app-secondary-pressed;
 }
 
 /* ---------- Game Setup screen ---------- */
 
 /* Built-in controls (radios, text fields) use dark grey instead of their default blue focus and accent. */
 .ludo-setup {
-    -fx-focus-color: #1a1a1a;
+    -fx-focus-color: -app-focus-ring;
     -fx-faint-focus-color: transparent;
-    -fx-accent: #1a1a1a;
+    -fx-accent: -md-primary;
 }
 
 .ludo-setup-scroll,
 .ludo-setup-scroll > .viewport {
-    -fx-background-color: white;
-    -fx-background: white;
+    -fx-background-color: -md-surface;
+    -fx-background: -md-surface;
 }
 
 .ludo-setup-scroll {
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+/* A scroll pane inside another screen or panel: no frame, the application background inside. */
+.ludo-plain-scroll {
+    -fx-background-color: transparent;
+    -fx-background: -md-surface;
     -fx-background-insets: 0;
     -fx-padding: 0;
 }
@@ -98,44 +151,44 @@
 .ludo-screen-title {
     -fx-font-size: 36px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .ludo-section-label {
     -fx-font-size: 16px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .ludo-player-label {
     -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .ludo-hint {
     -fx-font-size: 13px;
-    -fx-text-fill: #4a4a4a;
+    -fx-text-fill: -md-on-surface-variant;
 }
 
 .ludo-radio {
     -fx-font-size: 15px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
     -fx-cursor: hand;
 }
 
 /* Layers: dark frame, white inside. When focused, an outer ring appears with a white gap, like the buttons. */
 .ludo-text-field {
-    -fx-background-color: #1a1a1a, white;
+    -fx-background-color: -md-outline, -md-surface;
     -fx-background-insets: 0, 2;
     -fx-background-radius: 0;
     -fx-font-size: 14px;
     -fx-padding: 6 8 6 8;
-    -fx-prompt-text-fill: #6b6b6b;
+    -fx-prompt-text-fill: -app-prompt;
 }
 
 .ludo-text-field:focused {
-    -fx-background-color: #1a1a1a, white, #1a1a1a, white;
+    -fx-background-color: -app-focus-ring, -md-surface, -md-outline, -md-surface;
     -fx-background-insets: -5, -3, 0, 2;
 }
 
@@ -144,11 +197,11 @@
 .colour-option {
     -ludo-ring: transparent;
     -ludo-frame: transparent;
-    -ludo-fill: white;
-    -fx-background-color: -ludo-ring, white, -ludo-frame, -ludo-fill;
+    -ludo-fill: -md-surface;
+    -fx-background-color: -ludo-ring, -md-surface, -ludo-frame, -ludo-fill;
     -fx-background-insets: -5, -3, 0, 3;
     -fx-background-radius: 0;
-    -fx-border-color: #9e9e9e;
+    -fx-border-color: -md-outline-variant;
     -fx-border-width: 1;
     -fx-border-radius: 0;
     -fx-padding: 6 4 6 4;
@@ -157,22 +210,22 @@
     -fx-content-display: top;
     -fx-graphic-text-gap: 3;
     -fx-font-size: 12px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
     -fx-cursor: hand;
 }
 
 .colour-option:hover {
-    -ludo-fill: #eeeeee;
+    -ludo-fill: -app-option-hover;
 }
 
 .colour-option:selected {
-    -ludo-frame: #1a1a1a;
-    -fx-border-color: #1a1a1a;
+    -ludo-frame: -md-primary;
+    -fx-border-color: -md-outline;
     -fx-font-weight: bold;
 }
 
 .colour-option:focused {
-    -ludo-ring: #1a1a1a;
+    -ludo-ring: -app-focus-ring;
 }
 
 .colour-option:disabled {
@@ -185,66 +238,66 @@
 
 /* Player colours: plain solid circles with a thin dark outline so yellow stays visible on white. */
 .player-circle {
-    -fx-stroke: #1a1a1a;
+    -fx-stroke: -player-outline;
     -fx-stroke-width: 1.5;
 }
 
 .player-red {
-    -fx-fill: #d32f2f;
+    -fx-fill: -player-red;
 }
 
 .player-green {
-    -fx-fill: #2e7d32;
+    -fx-fill: -player-green;
 }
 
 .player-yellow {
-    -fx-fill: #fbc02d;
+    -fx-fill: -player-yellow;
 }
 
 .player-blue {
-    -fx-fill: #1565c0;
+    -fx-fill: -player-blue;
 }
 
 .ludo-summary {
-    -fx-border-color: #1a1a1a;
+    -fx-border-color: -md-outline;
     -fx-border-width: 2;
     -fx-padding: 12;
 }
 
 .ludo-summary-text {
     -fx-font-size: 14px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 /* ---------- Game Board screen and dice area ---------- */
 
 .ludo-board-screen {
-    -fx-background-color: white;
+    -fx-background-color: -md-surface;
     -fx-padding: 16;
 }
 
 .ludo-turn-line {
     -fx-font-size: 40px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .ludo-elapsed-time {
     -fx-font-family: "Consolas", "Courier New", monospace;
     -fx-font-size: 28px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .ludo-panel {
-    -fx-border-color: #1a1a1a;
+    -fx-border-color: -md-outline;
     -fx-border-width: 2;
     -fx-padding: 12;
 }
 
 .ludo-message {
     -fx-font-size: 15px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 /* Same primary look, narrow enough for the side panel. */
@@ -253,8 +306,8 @@
 }
 
 .dice-result {
-    -fx-background-color: white;
-    -fx-border-color: #1a1a1a;
+    -fx-background-color: -md-surface;
+    -fx-border-color: -md-outline;
     -fx-border-width: 3;
     -fx-min-width: 84;
     -fx-min-height: 84;
@@ -265,24 +318,24 @@
 .dice-result-value {
     -fx-font-size: 44px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 /* While the die is rolling, the tumbling faces are grey; the final value is dark. */
 .dice-rolling .dice-result-value {
-    -fx-text-fill: #8a8a8a;
+    -fx-text-fill: -app-dice-rolling;
 }
 
 /* Medium: each die is named above its box. */
 .dice-name {
     -fx-font-size: 13px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 /* UltraBoost die: a second inner frame, on top of its name and the SURPRISE TURN tag. */
 .dice-result.dice-ultraboost {
-    -fx-border-color: #1a1a1a, #1a1a1a;
+    -fx-border-color: -md-outline, -md-outline;
     -fx-border-width: 3, 2;
     -fx-border-insets: 0, 6;
 }
@@ -290,31 +343,31 @@
 .dice-move {
     -fx-font-size: 16px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .dice-move-note {
     -fx-font-size: 13px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 /* ---------- Question dialog ---------- */
 
 /* A heavy frame, since the dialog window has no title bar of its own. */
 .question-dialog {
-    -fx-background-color: white;
-    -fx-border-color: #1a1a1a;
+    -fx-background-color: -md-surface;
+    -fx-border-color: -md-outline;
     -fx-border-width: 4;
     -fx-padding: 20 24 20 24;
-    -fx-focus-color: #1a1a1a;
+    -fx-focus-color: -app-focus-ring;
     -fx-faint-focus-color: transparent;
 }
 
 /* Question and answers scroll inside the frame, on white, without a frame of their own. */
 .question-scroll,
 .question-scroll > .viewport {
-    -fx-background-color: white;
-    -fx-background: white;
+    -fx-background-color: -md-surface;
+    -fx-background: -md-surface;
 }
 
 .question-scroll {
@@ -325,12 +378,12 @@
 .question-player {
     -fx-font-size: 18px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .question-text {
     -fx-font-size: 18px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 /* Answers: the chunky button frame, white fill, text on the left. */
@@ -341,30 +394,30 @@
 }
 
 .question-answer:hover {
-    -ludo-fill: #eeeeee;
+    -ludo-fill: -app-option-hover;
 }
 
 .question-answer-number {
     -fx-font-size: 18px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .question-answer-text {
     -fx-font-size: 15px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .question-answer-mark {
     -fx-font-size: 13px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 /* After the pick the answers no longer react; the picked one keeps a heavier frame. */
 .question-answer.question-answer-locked {
     -fx-cursor: default;
-    -ludo-fill: white;
+    -ludo-fill: -md-surface;
     -fx-translate-y: 0;
 }
 
@@ -373,7 +426,7 @@
 }
 
 .question-feedback {
-    -fx-border-color: #1a1a1a;
+    -fx-border-color: -md-outline;
     -fx-border-width: 2 0 0 0;
     -fx-padding: 12 0 0 0;
 }
@@ -381,54 +434,54 @@
 .question-result {
     -fx-font-size: 22px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .question-feedback-text {
     -fx-font-size: 15px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .question-next {
     -fx-font-size: 16px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 /* ---------- Surprise screen ---------- */
 
 /* A heavy frame, since the screen's window has no title bar of its own. */
 .surprise-dialog {
-    -fx-background-color: white;
-    -fx-border-color: #1a1a1a;
+    -fx-background-color: -md-surface;
+    -fx-border-color: -md-outline;
     -fx-border-width: 4;
     -fx-padding: 20 24 20 24;
-    -fx-focus-color: #1a1a1a;
+    -fx-focus-color: -app-focus-ring;
     -fx-faint-focus-color: transparent;
 }
 
 .surprise-player {
     -fx-font-size: 15px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .surprise-title {
     -fx-font-size: 26px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .surprise-text {
     -fx-font-size: 16px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 /* What happened, or why the event is cancelled: bold, with a rule above it. */
 .surprise-status {
     -fx-font-size: 16px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
-    -fx-border-color: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
+    -fx-border-color: -md-outline;
     -fx-border-width: 2 0 0 0;
     -fx-padding: 10 0 0 0;
 }
@@ -438,11 +491,11 @@
     -fx-alignment: center-left;
     -fx-padding: 8 12 8 12;
     -fx-font-size: 15px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .surprise-option:hover {
-    -ludo-fill: #eeeeee;
+    -ludo-fill: -app-option-hover;
 }
 
 /* A choice that cannot be picked: faded, and its text says why. */
@@ -450,58 +503,63 @@
     -fx-opacity: 0.55;
 }
 
+/* The board's own base, under every square. */
+.board-base {
+    -fx-background-color: -board-surface;
+}
+
 /* Board squares: the outline comes from .board-square, the fill from one of the fill classes. */
 .board-square {
-    -fx-stroke: #1a1a1a;
+    -fx-stroke: -board-ink;
     -fx-stroke-width: 1;
     -fx-stroke-type: inside;
 }
 
 .board-plain {
-    -fx-fill: white;
+    -fx-fill: -board-surface;
 }
 
 .tint-red {
-    -fx-fill: #f6caca;
+    -fx-fill: -player-red-tint;
 }
 
 .tint-green {
-    -fx-fill: #c8e6c9;
+    -fx-fill: -player-green-tint;
 }
 
 .tint-yellow {
-    -fx-fill: #fdecb3;
+    -fx-fill: -player-yellow-tint;
 }
 
 .tint-blue {
-    -fx-fill: #c5d9f1;
+    -fx-fill: -player-blue-tint;
 }
 
 .board-border {
     -fx-fill: transparent;
-    -fx-stroke: #1a1a1a;
+    -fx-stroke: -board-ink;
     -fx-stroke-width: 3;
     -fx-stroke-type: inside;
 }
 
 .board-finish {
-    -fx-stroke: #1a1a1a;
+    -fx-stroke: -board-ink;
     -fx-stroke-width: 1;
 }
 
 .board-arrow {
-    -fx-stroke: #1a1a1a;
+    -fx-stroke: -board-ink;
     -fx-stroke-width: 1.5;
 }
 
 .board-start-mark {
     -fx-font-size: 26px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -board-ink;
 }
 
 .board-star {
-    -fx-fill: #1a1a1a;
+    -fx-fill: -board-ink;
 }
 
 /* Question square: "?" in the level's colour (green / yellow / red for easy / medium / hard, as the
@@ -509,49 +567,49 @@
 .board-question {
     -fx-font-size: 30px;
     -fx-font-weight: bold;
-    -fx-stroke: #1a1a1a;
+    -fx-stroke: -board-ink;
     -fx-stroke-width: 1;
 }
 
 .board-question-easy {
-    -fx-fill: #2e7d32;
+    -fx-fill: -board-question-easy;
 }
 
 .board-question-medium {
-    -fx-fill: #fbc02d;
+    -fx-fill: -board-question-medium;
 }
 
 .board-question-hard {
-    -fx-fill: #d32f2f;
+    -fx-fill: -board-question-hard;
 }
 
 .board-question-level {
     -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-fill: #1a1a1a;
+    -fx-fill: -board-ink;
 }
 
 /* Surprise square: a plain gift outline. */
 .board-gift {
-    -fx-fill: white;
-    -fx-stroke: #1a1a1a;
+    -fx-fill: -board-surface;
+    -fx-stroke: -board-ink;
     -fx-stroke-width: 1.5;
 }
 
 .board-gift-ribbon {
-    -fx-fill: #1a1a1a;
+    -fx-fill: -board-ink;
 }
 
 .board-castle-yard {
-    -fx-fill: white;
-    -fx-stroke: #1a1a1a;
+    -fx-fill: -board-surface;
+    -fx-stroke: -board-ink;
     -fx-stroke-width: 2;
     -fx-stroke-type: inside;
 }
 
 .board-castle-active {
     -fx-fill: transparent;
-    -fx-stroke: #1a1a1a;
+    -fx-stroke: -board-ink;
     -fx-stroke-width: 7;
     -fx-stroke-type: inside;
 }
@@ -563,12 +621,12 @@
 .board-player-name {
     -fx-font-size: 18px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -board-ink;
 }
 
 .board-turn-tag {
-    -fx-background-color: #1a1a1a;
-    -fx-text-fill: white;
+    -fx-background-color: -board-ink;
+    -fx-text-fill: -board-surface;
     -fx-font-size: 12px;
     -fx-font-weight: bold;
     -fx-padding: 1 6 1 6;
@@ -577,17 +635,17 @@
 .board-piece-number {
     -fx-font-size: 18px;
     -fx-font-weight: bold;
-    -fx-fill: white;
+    -fx-fill: -player-on-colour;
 }
 
 .board-piece-number-yellow {
-    -fx-fill: #1a1a1a;
+    -fx-fill: -player-on-yellow;
 }
 
 /* A piece the player can choose: dashed dark ring (solid and thicker while focused) and a hand cursor. */
 .board-piece-ring {
     -fx-fill: transparent;
-    -fx-stroke: #1a1a1a;
+    -fx-stroke: -board-ink;
     -fx-stroke-width: 3;
 }
 
@@ -604,21 +662,21 @@
 .results-winner-line {
     -fx-font-size: 26px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .results-row {
-    -fx-background-color: white;
+    -fx-background-color: -md-surface;
     -fx-padding: 8 14 8 14;
 }
 
 .results-row-other {
-    -fx-border-color: #9e9e9e;
+    -fx-border-color: -md-outline-variant;
     -fx-border-width: 1;
 }
 
 .results-row-winner {
-    -fx-border-color: #1a1a1a;
+    -fx-border-color: -md-outline;
     -fx-border-width: 4;
     -fx-padding: 10 14 10 14;
 }
@@ -626,50 +684,50 @@
 .results-place {
     -fx-font-size: 18px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .results-place-winner {
     -fx-font-size: 24px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .results-colour {
     -fx-font-size: 15px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .results-name {
     -fx-font-size: 17px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .results-name-winner {
     -fx-font-size: 21px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .results-info-value {
     -fx-font-size: 20px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .ludo-tag {
-    -fx-background-color: #1a1a1a;
-    -fx-text-fill: white;
+    -fx-background-color: -md-primary;
+    -fx-text-fill: -md-on-primary;
     -fx-font-size: 13px;
     -fx-font-weight: bold;
     -fx-padding: 2 8 2 8;
 }
 
 .results-tag-outline {
-    -fx-border-color: #1a1a1a;
+    -fx-border-color: -md-outline;
     -fx-border-width: 2;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
     -fx-font-size: 13px;
     -fx-font-weight: bold;
     -fx-padding: 1 7 1 7;
@@ -680,30 +738,30 @@
 }
 
 .results-status-saved {
-    -fx-border-color: #9e9e9e;
+    -fx-border-color: -md-outline-variant;
     -fx-border-width: 1;
 }
 
 .results-status-failed {
-    -fx-border-color: #1a1a1a;
+    -fx-border-color: -md-outline;
     -fx-border-width: 3;
 }
 
 .results-status-text {
     -fx-font-size: 15px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 /* ---------- Game History screen ---------- */
 
 .history-screen {
-    -fx-background-color: white;
+    -fx-background-color: -md-surface;
     -fx-padding: 16;
 }
 
 .history-table {
     -fx-font-size: 14px;
-    -fx-background-color: #1a1a1a, white;
+    -fx-background-color: -md-outline, -md-surface;
     -fx-background-insets: 0, 2;
     -fx-padding: 2;
 }
@@ -711,44 +769,44 @@
 .history-table .column-header-background,
 .history-table .column-header,
 .history-table .filler {
-    -fx-background-color: #e6e6e6;
+    -fx-background-color: -md-surface-container-high;
 }
 
 .history-table .column-header {
-    -fx-border-color: transparent #9e9e9e #1a1a1a transparent;
+    -fx-border-color: transparent -md-outline-variant -md-outline transparent;
     -fx-border-width: 0 1 2 0;
 }
 
 .history-table .column-header .label {
     -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
     -fx-alignment: center-left;
 }
 
 .history-table .table-cell {
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
     -fx-padding: 0 8 0 8;
     -fx-alignment: center-left;
 }
 
 .history-table-text {
     -fx-font-size: 14px;
-    -fx-fill: #1a1a1a;
+    -fx-fill: -md-on-surface;
 }
 
 /* The selected row is dark while the table has focus and light grey otherwise. */
 .history-table:focused .table-row-cell:filled:selected .table-cell {
-    -fx-text-fill: white;
+    -fx-text-fill: -md-on-primary;
 }
 
 .history-table:focused .table-row-cell:filled:selected .history-table-text {
-    -fx-fill: white;
+    -fx-fill: -md-on-primary;
 }
 
 /* Filler rows below the last game: no background and no grid lines, so they never look like records. */
 .history-table .table-row-cell:empty {
-    -fx-background-color: white;
+    -fx-background-color: -md-surface;
     -fx-border-width: 0;
 }
 
@@ -762,7 +820,7 @@
 
 .history-empty-text {
     -fx-font-size: 18px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
     -fx-text-alignment: center;
 }
 
@@ -771,7 +829,7 @@
 .question-list-counts {
     -fx-font-size: 16px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 /* Rows grow with wrapped text, so text starts at the top with room above and below. */
@@ -782,12 +840,12 @@
 
 .question-table-text {
     -fx-font-size: 14px;
-    -fx-fill: #1a1a1a;
+    -fx-fill: -md-on-surface;
 }
 
 /* The selected row is dark while the table has focus and light grey otherwise. */
 .question-table:focused .table-row-cell:filled:selected .question-table-text {
-    -fx-fill: white;
+    -fx-fill: -md-on-primary;
 }
 
 .ludo-button:disabled {
@@ -811,7 +869,7 @@
 .admin-text-area .scroll-pane,
 .admin-text-area .scroll-pane .viewport,
 .admin-text-area .scroll-pane .content {
-    -fx-background-color: white;
+    -fx-background-color: -md-surface;
     -fx-background-radius: 0;
 }
 
@@ -819,7 +877,7 @@
 
 /* Layers: focus ring, white gap, dark frame, white inside. The ring shows when focus moves here. */
 .setup-messages {
-    -fx-background-color: #1a1a1a, white;
+    -fx-background-color: -md-outline, -md-surface;
     -fx-background-insets: 0, 3;
     -fx-padding: 6 12 6 12;
 }
@@ -830,19 +888,19 @@
 }
 
 .setup-messages:focused {
-    -fx-background-color: #1a1a1a, white, #1a1a1a, white;
+    -fx-background-color: -app-focus-ring, -md-surface, -md-outline, -md-surface;
     -fx-background-insets: -6, -3, 0, 3;
 }
 
 .setup-message-text {
     -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .history-error {
-    -fx-background-color: white;
-    -fx-border-color: #1a1a1a;
+    -fx-background-color: -md-surface;
+    -fx-border-color: -md-outline;
     -fx-border-width: 4;
     -fx-padding: 16;
     -fx-min-height: 160;
@@ -851,10 +909,10 @@
 .history-error-heading {
     -fx-font-size: 18px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
 
 .history-error-text {
     -fx-font-size: 15px;
-    -fx-text-fill: #1a1a1a;
+    -fx-text-fill: -md-on-surface;
 }
