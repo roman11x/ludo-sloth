@@ -3,9 +3,11 @@ package View.game;
 import java.util.Objects;
 import java.util.Random;
 
+import View.material.MaterialButton;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.css.PseudoClass;
 import javafx.event.EventHandler;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -64,7 +66,8 @@ public class DiceView {
             "-fx-min-width: 50; -fx-min-height: 50; -fx-max-width: 50; -fx-max-height: 50;";
     private static final String COMPACT_VALUE_STYLE = "-fx-font-size: 24px;";
     private static final String COMPACT_MOVE_STYLE = "-fx-font-size: 14px;";
-    private static final String COMPACT_ROLL_STYLE = "-fx-pref-height: 40;";
+    // Set on the Roll button; the stylesheet has its height
+    private static final PseudoClass SMALL = PseudoClass.getPseudoClass("small");
 
     private final Label heading;
     private final HBox diceRow;
@@ -150,8 +153,7 @@ public class DiceView {
         hideable(noteLabel);
 
         // Primary action of the turn, same look as the other primary buttons
-        rollButton = new Button("Roll (Space)");
-        rollButton.getStyleClass().addAll("ludo-button", "ludo-button-primary", "ludo-button-compact");
+        rollButton = new MaterialButton("Roll (Space)", "ludo-button-primary", "ludo-button-compact");
         installSpaceShortcut();
 
         root = new VBox(SPACING, heading, available, surpriseTag, resultCaption, diceRow, moveLabel, noteLabel, rollButton);
@@ -364,7 +366,7 @@ public class DiceView {
         resultLabel.setStyle(valueStyle);
         specialLabel.setStyle(valueStyle);
         moveLabel.setStyle(small ? COMPACT_MOVE_STYLE : "");
-        rollButton.setStyle(small ? COMPACT_ROLL_STYLE : "");
+        rollButton.pseudoClassStateChanged(SMALL, small);
         // Roll's focus ring reaches 5 px outside the button; keep it clear of the note above
         VBox.setMargin(rollButton, small ? new Insets(SPACING - COMPACT_SPACING, 0, 0, 0) : null);
         if (move != null) {

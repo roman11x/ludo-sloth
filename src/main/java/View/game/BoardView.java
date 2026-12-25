@@ -9,6 +9,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
+import View.material.MaterialButton;
+import View.material.MaterialDialog;
 import View.material.MaterialShapes;
 import javafx.animation.Animation;
 import javafx.animation.Interpolator;
@@ -146,7 +148,7 @@ public class BoardView {
 
     private final BoardLayoutPane root;
     private final DiceView diceView = new DiceView();
-    private final Button mainMenuButton = new Button(MAIN_MENU_TEXT);
+    private final Button mainMenuButton = new MaterialButton(MAIN_MENU_TEXT, "ludo-button-secondary", "ludo-button-compact");
     private final Label turnLine = new Label();
     private final Circle turnCircle = new Circle(TURN_CIRCLE_RADIUS);
     private final Label turnColour = new Label();
@@ -219,7 +221,6 @@ public class BoardView {
         VBox messageBox = new VBox(6, messagesHeading, messageScroll);
         messagesHeading.managedProperty().bind(messagesHeading.visibleProperty());
         messageBox.getStyleClass().add("ludo-panel");
-        mainMenuButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary", "ludo-button-compact");
         mainMenuButton.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         mainMenuButton.setAccessibleText(MAIN_MENU_TEXT);
         mainMenuButton.setDisable(true);
@@ -280,9 +281,7 @@ public class BoardView {
                 leave, keep);
         alert.setTitle("Leave game");
         alert.setHeaderText("Leave the current game?");
-        if (root.getScene() != null && root.getScene().getWindow() != null) {
-            alert.initOwner(root.getScene().getWindow());
-        }
+        MaterialDialog.prepare(alert, root.getScene() == null ? null : root.getScene().getWindow());
         ((Button) alert.getDialogPane().lookupButton(leave)).setDefaultButton(false);
         ((Button) alert.getDialogPane().lookupButton(keep)).setDefaultButton(true);
         return alert.showAndWait().orElse(keep) == leave;

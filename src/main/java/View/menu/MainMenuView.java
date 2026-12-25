@@ -1,5 +1,6 @@
 package View.menu;
 
+import View.material.MaterialButton;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -32,12 +33,9 @@ public class MainMenuView {
         VBox titleBox = new VBox(title, subtitle);
 
         // Primary action first and largest, secondary action below it
-        startButton = new Button("Start New Game");
-        startButton.getStyleClass().addAll("ludo-button", "ludo-button-primary");
-        historyButton = new Button("Game History");
-        historyButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary");
-        adminButton = new Button("Question Administration");
-        adminButton.getStyleClass().addAll("ludo-button", "ludo-button-outlined");
+        startButton = new MaterialButton("Start New Game", "ludo-button-primary");
+        historyButton = new MaterialButton("Game History", "ludo-button-secondary");
+        adminButton = new MaterialButton("Question Administration", "ludo-button-outlined");
         VBox buttons = new VBox(12, startButton, historyButton, adminButton);
 
         VBox content = new VBox(32, titleBox, buttons);

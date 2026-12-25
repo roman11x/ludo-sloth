@@ -10,6 +10,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.IntConsumer;
 
+import View.material.MaterialButton;
+import View.material.MaterialDialog;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
@@ -29,7 +31,6 @@ import javafx.scene.shape.Circle;
 import javafx.stage.Modality;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
-import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 
@@ -66,7 +67,7 @@ public class SurpriseView {
     private final Label title = new Label();
     private final VBox body = new VBox(10);
     private final Label status = new Label();
-    private final Button continueButton = new Button("Continue");
+    private final Button continueButton = new MaterialButton("Continue", "ludo-button-primary", "ludo-button-compact");
     private final Map<Integer, Button> numberedOptions = new HashMap<>(); // number key -> choice
     private final Set<KeyCode> heldKeys = new HashSet<>();
     private Stage stage;
@@ -101,7 +102,6 @@ public class SurpriseView {
         status.setWrapText(true);
         status.setMaxWidth(Double.MAX_VALUE);
         status.managedProperty().bind(status.visibleProperty());
-        continueButton.getStyleClass().addAll("ludo-button", "ludo-button-primary", "ludo-button-compact");
         continueButton.setDefaultButton(true);
         continueButton.managedProperty().bind(continueButton.visibleProperty());
         continueButton.setOnAction(event -> finish());
@@ -318,7 +318,7 @@ public class SurpriseView {
         scroll.setVvalue(0);
         content.setAccessibleText("Surprise: " + eventTitle);
 
-        stage = new Stage(StageStyle.UNDECORATED);
+        stage = MaterialDialog.roundedStage();
         stage.initOwner(owner);
         stage.initModality(Modality.WINDOW_MODAL);
         stage.setTitle("Surprise: " + eventTitle);
@@ -329,7 +329,7 @@ public class SurpriseView {
             event.consume();
             owner.fireEvent(new WindowEvent(owner, WindowEvent.WINDOW_CLOSE_REQUEST));
         });
-        Scene scene = new Scene(content);
+        Scene scene = MaterialDialog.roundedScene(content);
         scene.getStylesheets().addAll(owner.getScene().getStylesheets());
         scene.addEventFilter(KeyEvent.ANY, this::onKey);
         stage.setScene(scene);

@@ -3,6 +3,8 @@ package View.game;
 import java.util.List;
 import java.util.Locale;
 
+import View.material.MaterialButton;
+import View.material.MaterialDialog;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
@@ -38,7 +40,7 @@ public class ResultsView {
     private final Label durationValue = text("", "results-info-value");
     private final Label difficultyValue = text("", "results-info-value");
     private final StatusBanner saveStatus = new StatusBanner();
-    private final Button retryButton = new Button("Retry saving");
+    private final Button retryButton = new MaterialButton("Retry saving", "ludo-button-compact");
 
     /** The player's answer when leaving with unsaved results (HIST-015). */
     public enum LeaveChoice { RETRY, STAY, LEAVE }
@@ -60,16 +62,13 @@ public class ResultsView {
         // Save line, hidden until the save outcome is known
         saveStatus.setVisible(false);
         saveStatus.setManaged(false);
-        retryButton.getStyleClass().addAll("ludo-button", "ludo-button-compact");
         retryButton.setMinWidth(Region.USE_PREF_SIZE);
         retryButton.setVisible(false);
         retryButton.setManaged(false);
 
         // Secondary action on the left, primary action on the right; wraps when narrow
-        menuButton = new Button("Main Menu");
-        menuButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary");
-        newGameButton = new Button("New Game");
-        newGameButton.getStyleClass().addAll("ludo-button", "ludo-button-primary");
+        menuButton = new MaterialButton("Main Menu", "ludo-button-secondary");
+        newGameButton = new MaterialButton("New Game", "ludo-button-primary");
         // Start keyboard focus on the primary action once the screen is shown
         newGameButton.sceneProperty().addListener((obs, oldScene, newScene) -> {
             if (newScene != null) {
@@ -138,9 +137,7 @@ public class ResultsView {
                 "Your game results have not been saved. Leaving now will lose them.", retry, stay, leave);
         alert.setTitle("Unsaved game results");
         alert.setHeaderText("Save results before leaving?");
-        if (ownerScreen.getScene() != null && ownerScreen.getScene().getWindow() != null) {
-            alert.initOwner(ownerScreen.getScene().getWindow());
-        }
+        MaterialDialog.prepare(alert, ownerScreen.getScene() == null ? null : ownerScreen.getScene().getWindow());
         ButtonType chosen = alert.showAndWait().orElse(stay);
         if (chosen == retry) return LeaveChoice.RETRY;
         return chosen == leave ? LeaveChoice.LEAVE : LeaveChoice.STAY;

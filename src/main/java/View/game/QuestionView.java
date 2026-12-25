@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
 
+import View.material.MaterialButton;
+import View.material.MaterialDialog;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.AccessibleRole;
@@ -23,7 +25,6 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
-import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 
@@ -59,7 +60,7 @@ public class QuestionView {
     private final Label resultLine = new Label();
     private final Label correctLine = new Label();
     private final Label nextLine = new Label();
-    private final Button continueButton = new Button("Continue");
+    private final Button continueButton = new MaterialButton("Continue", "ludo-button-primary", "ludo-button-compact");
     private IntConsumer onAnswerChosen;
     private Runnable onContinue;
     private Stage stage;
@@ -95,7 +96,6 @@ public class QuestionView {
         correctLine.managedProperty().bind(correctLine.visibleProperty());
         nextLine.getStyleClass().add("question-next");
         nextLine.setWrapText(true);
-        continueButton.getStyleClass().addAll("ludo-button", "ludo-button-primary", "ludo-button-compact");
         continueButton.setDefaultButton(true);
         continueButton.setOnAction(event -> finish());
         HBox continueRow = new HBox(continueButton);
@@ -181,7 +181,7 @@ public class QuestionView {
         scroll.setVvalue(0);
         content.setAccessibleText(playerName + ", " + level + " question: " + question);
 
-        stage = new Stage(StageStyle.UNDECORATED);
+        stage = MaterialDialog.roundedStage();
         stage.initOwner(owner);
         stage.initModality(Modality.WINDOW_MODAL);
         stage.setTitle(level + " question");
@@ -192,7 +192,7 @@ public class QuestionView {
             event.consume();
             owner.fireEvent(new WindowEvent(owner, WindowEvent.WINDOW_CLOSE_REQUEST));
         });
-        Scene scene = new Scene(content);
+        Scene scene = MaterialDialog.roundedScene(content);
         scene.getStylesheets().addAll(owner.getScene().getStylesheets());
         scene.addEventFilter(KeyEvent.ANY, this::onKey);
         stage.setScene(scene);

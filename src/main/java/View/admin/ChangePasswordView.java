@@ -2,6 +2,8 @@ package View.admin;
 
 import java.util.function.BiConsumer;
 
+import View.material.FloatingField;
+import View.material.MaterialButton;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
@@ -30,8 +32,8 @@ public class ChangePasswordView {
     private final PasswordField confirmPasswordField = new PasswordField();
     private final Label errorText = new Label();
     private final HBox errorBox = new HBox(10);
-    private final Button saveButton = new Button("Change Password");
-    private final Button cancelButton = new Button("Cancel");
+    private final Button saveButton = new MaterialButton("Change Password", "ludo-button-primary", "admin-action-button");
+    private final Button cancelButton = new MaterialButton("Cancel", "ludo-button-secondary", "admin-action-button");
     private BiConsumer<String, String> onSave;
 
     /** Builds the Change Password screen with empty masked fields and no error message. */
@@ -45,26 +47,14 @@ public class ChangePasswordView {
         hint.getStyleClass().add("ludo-hint");
         hint.setWrapText(true);
 
-        Label newLabel = new Label("New password");
-        newLabel.getStyleClass().add("ludo-section-label");
-        newLabel.setLabelFor(newPasswordField);
-        newPasswordField.getStyleClass().add("ludo-text-field");
-        newPasswordField.setPrefWidth(FIELD_WIDTH);
-        newPasswordField.setMaxWidth(FIELD_WIDTH);
         newPasswordField.setAccessibleText("New administrator password");
         newPasswordField.setOnAction(event -> confirmPasswordField.requestFocus());
-        VBox newFieldBox = new VBox(6, newLabel, newPasswordField);
+        FloatingField newFieldBox = new FloatingField("New password", newPasswordField);
         newFieldBox.setMaxWidth(FIELD_WIDTH);
 
-        Label confirmLabel = new Label("Confirm new password");
-        confirmLabel.getStyleClass().add("ludo-section-label");
-        confirmLabel.setLabelFor(confirmPasswordField);
-        confirmPasswordField.getStyleClass().add("ludo-text-field");
-        confirmPasswordField.setPrefWidth(FIELD_WIDTH);
-        confirmPasswordField.setMaxWidth(FIELD_WIDTH);
         confirmPasswordField.setAccessibleText("Confirm new administrator password");
         confirmPasswordField.setOnAction(event -> submit());
-        VBox confirmFieldBox = new VBox(6, confirmLabel, confirmPasswordField);
+        FloatingField confirmFieldBox = new FloatingField("Confirm new password", confirmPasswordField);
         confirmFieldBox.setMaxWidth(FIELD_WIDTH);
 
         Label errorTag = new Label("Error");
@@ -83,9 +73,7 @@ public class ChangePasswordView {
         errorBox.setVisible(false);
         errorBox.setManaged(false);
 
-        cancelButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary", "admin-action-button");
         cancelButton.setMinWidth(Region.USE_PREF_SIZE);
-        saveButton.getStyleClass().addAll("ludo-button", "ludo-button-primary", "admin-action-button");
         saveButton.setMinWidth(Region.USE_PREF_SIZE);
         saveButton.setOnAction(event -> submit());
         FlowPane buttons = new FlowPane(16, 10, cancelButton, saveButton);

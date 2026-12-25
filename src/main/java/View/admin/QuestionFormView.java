@@ -3,7 +3,11 @@ package View.admin;
 import java.util.ArrayList;
 import java.util.List;
 
+import View.material.ConnectedButtonGroup;
+import View.material.FloatingField;
+import View.material.MaterialButton;
 import javafx.application.Platform;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Parent;
@@ -46,7 +50,7 @@ public class QuestionFormView {
     }
 
     private static final int CHOICE_COUNT = 4;
-    private static final String[] DIFFICULTY_NAMES = {"Easy", "Medium", "Hard"};
+    private static final List<String> DIFFICULTY_NAMES = List.of("Easy", "Medium", "Hard");
     private static final double CONTENT_MAX_WIDTH = 660;
 
     private final ScrollPane root;
@@ -55,12 +59,13 @@ public class QuestionFormView {
     private final List<TextField> choiceFields = new ArrayList<>(CHOICE_COUNT);
     private final ToggleGroup correctGroup = new ToggleGroup();
     private final List<RadioButton> correctRadios = new ArrayList<>(CHOICE_COUNT);
-    private final ToggleGroup difficultyGroup = new ToggleGroup();
-    private final List<RadioButton> difficultyRadios = new ArrayList<>(DIFFICULTY_NAMES.length);
+    // Nothing is chosen in a new question, so the administrator has to decide
+    private final ConnectedButtonGroup<String> difficultyChoice =
+            new ConnectedButtonGroup<>(DIFFICULTY_NAMES, name -> name);
     private final Label errorText = new Label();
     private final HBox errorBox = new HBox(10);
-    private final Button saveButton = new Button("Save");
-    private final Button cancelButton = new Button("Cancel");
+    private final Button saveButton = new MaterialButton("Save", "ludo-button-primary", "admin-action-button");
+    private final Button cancelButton = new MaterialButton("Cancel", "ludo-button-secondary", "admin-action-button");
     private OnSave onSave;
 
     /** Builds the question form with empty fields and no error message. */
@@ -69,14 +74,11 @@ public class QuestionFormView {
         title.setWrapText(true);
         title.setMinHeight(Region.USE_PREF_SIZE);
 
-        Label questionLabel = new Label("Question text");
-        questionLabel.getStyleClass().add("ludo-section-label");
-        questionLabel.setLabelFor(questionField);
-        questionField.getStyleClass().addAll("ludo-text-field", "admin-text-area");
+        questionField.getStyleClass().add("admin-text-area");
         questionField.setWrapText(true);
         questionField.setPrefRowCount(3);
         questionField.setAccessibleText("Question text");
-        VBox questionSection = new VBox(6, questionLabel, questionField);
+        FloatingField questionSection = new FloatingField("Question text", questionField);
 
         Label choicesLabel = new Label("Answer choices");
         choicesLabel.getStyleClass().add("ludo-section-label");
@@ -87,7 +89,7 @@ public class QuestionFormView {
         VBox choicesRows = new VBox(8);
         for (int i = 0; i < CHOICE_COUNT; i++) {
             int number = i + 1;
-            RadioButton radio = new RadioButton(number + ".");
+            RadioButton radio = new RadioButton();
             radio.setToggleGroup(correctGroup);
             radio.setUserData(i);
             radio.getStyleClass().add("ludo-radio");
@@ -96,13 +98,14 @@ public class QuestionFormView {
             correctRadios.add(radio);
 
             TextField field = new TextField();
-            field.getStyleClass().add("ludo-text-field");
-            field.setPromptText("Choice " + number);
             field.setAccessibleText("Answer choice " + number);
-            HBox.setHgrow(field, Priority.ALWAYS);
             choiceFields.add(field);
+            FloatingField labelled = new FloatingField("Choice " + number, field);
+            HBox.setHgrow(labelled, Priority.ALWAYS);
 
-            HBox row = new HBox(10, radio, field);
+            HBox row = new HBox(12, radio, labelled);
+            // Level with the field itself, not with the label on its outline
+            HBox.setMargin(radio, new Insets(FloatingField.OVERHANG, 0, 0, 0));
             row.setAlignment(Pos.CENTER_LEFT);
             choicesRows.getChildren().add(row);
         }
@@ -110,17 +113,7 @@ public class QuestionFormView {
 
         Label difficultyLabel = new Label("Difficulty");
         difficultyLabel.getStyleClass().add("ludo-section-label");
-        FlowPane difficultyRow = new FlowPane(20, 8);
-        difficultyRow.setAlignment(Pos.CENTER_LEFT);
-        for (String name : DIFFICULTY_NAMES) {
-            RadioButton radio = new RadioButton(name);
-            radio.setToggleGroup(difficultyGroup);
-            radio.setUserData(name);
-            radio.getStyleClass().add("ludo-radio");
-            difficultyRadios.add(radio);
-            difficultyRow.getChildren().add(radio);
-        }
-        VBox difficultySection = new VBox(6, difficultyLabel, difficultyRow);
+        VBox difficultySection = new VBox(6, difficultyLabel, difficultyChoice);
 
         Label errorTag = new Label("Error");
         errorTag.getStyleClass().add("ludo-tag");
@@ -137,9 +130,7 @@ public class QuestionFormView {
         errorBox.setVisible(false);
         errorBox.setManaged(false);
 
-        cancelButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary", "admin-action-button");
         cancelButton.setMinWidth(Region.USE_PREF_SIZE);
-        saveButton.getStyleClass().addAll("ludo-button", "ludo-button-primary", "admin-action-button");
         saveButton.setMinWidth(Region.USE_PREF_SIZE);
         saveButton.setOnAction(event -> submit());
         FlowPane buttons = new FlowPane(16, 10, cancelButton, saveButton);
@@ -192,7 +183,7 @@ public class QuestionFormView {
             field.clear();
         }
         correctGroup.selectToggle(null);
-        difficultyGroup.selectToggle(null);
+        difficultyChoice.setValue(null);
         clearError();
         root.setVvalue(0);
         Platform.runLater(questionField::requestFocus);
@@ -250,15 +241,8 @@ public class QuestionFormView {
     }
 
     private void selectDifficulty(String difficulty) {
-        if (difficulty != null) {
-            for (RadioButton radio : difficultyRadios) {
-                if (difficulty.equalsIgnoreCase((String) radio.getUserData())) {
-                    difficultyGroup.selectToggle(radio);
-                    return;
-                }
-            }
-        }
-        difficultyGroup.selectToggle(null);
+        difficultyChoice.setValue(DIFFICULTY_NAMES.stream()
+                .filter(name -> name.equalsIgnoreCase(difficulty)).findFirst().orElse(null));
     }
 
     private void submit() {
@@ -271,8 +255,6 @@ public class QuestionFormView {
         }
         Toggle selectedCorrect = correctGroup.getSelectedToggle();
         int correctIndex = selectedCorrect == null ? -1 : (Integer) selectedCorrect.getUserData();
-        Toggle selectedDifficulty = difficultyGroup.getSelectedToggle();
-        String difficulty = selectedDifficulty == null ? null : (String) selectedDifficulty.getUserData();
-        onSave.save(questionField.getText(), choices, correctIndex, difficulty);
+        onSave.save(questionField.getText(), choices, correctIndex, difficultyChoice.getValue());
     }
 }

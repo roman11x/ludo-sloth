@@ -6,6 +6,7 @@ import Controller.admin.BankController;
 import Controller.admin.BankFile;
 import Controller.game.WindowCloseGuard;
 import Controller.menu.MainMenuController;
+import View.material.MaterialDialog;
 import View.material.Typography;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -27,6 +28,8 @@ public class LudoApp extends Application {
 
     @Override
     public void start(Stage stage) {
+        // The fonts first, so that every window has them
+        Typography.load();
         // Load the question bank through the Controller; the View only shows the outcome
         BankController bankController = new BankController(BankFile.bankPath());
         if (bankController.loadingFailed()) {
@@ -35,6 +38,7 @@ public class LudoApp extends Application {
             alert.setHeaderText("Failed to load question bank");
             alert.setContentText("Check that the folder containing " + BankFile.bankPath() + " can be read" +
                     " and can be written to." );
+            MaterialDialog.prepare(alert, null);
             alert.showAndWait();
             Platform.exit();
             return;
@@ -44,7 +48,6 @@ public class LudoApp extends Application {
         // Create the scene; its root is replaced by whichever screen is shown
         Scene scene = new Scene(new Region(), START_WIDTH, START_HEIGHT);
         // Apply the shared Material look
-        Typography.load();
         scene.getStylesheets().add(getClass().getResource("/View/ludo.css").toExternalForm());
         DeveloperPreviews.applyTheme(getParameters().getRaw(), scene);
         // Screens switch by replacing the scene's root, so the window keeps its size and maximised state
@@ -68,8 +71,11 @@ public class LudoApp extends Application {
         if (bankController.wasRestored()) {
             // Show an alert message if the bank was tampered with
             // And notify the user that the factory bank was restored
-            new Alert(Alert.AlertType.INFORMATION, "The question bank was tampered with," +
-                    " as a result, the factory bank was restored").showAndWait();
+            Alert alert = new Alert(Alert.AlertType.INFORMATION, "The question bank was tampered with," +
+                    " as a result, the factory bank was restored");
+            alert.setHeaderText("Question bank restored");
+            MaterialDialog.prepare(alert, stage);
+            alert.showAndWait();
         }
     }
 

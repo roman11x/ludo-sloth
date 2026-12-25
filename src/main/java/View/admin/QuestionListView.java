@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
+import View.material.MaterialButton;
+import View.material.MaterialDialog;
 import View.material.Typography;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Pos;
@@ -191,9 +193,6 @@ public class QuestionListView {
      */
     public boolean confirmDelete(String questionText) {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        if (root.getScene() != null && root.getScene().getWindow() != null) {
-            alert.initOwner(root.getScene().getWindow());
-        }
         alert.setTitle("Delete Question");
         alert.setHeaderText("Delete this question?");
         String preview = questionText == null ? "" : questionText.strip();
@@ -207,6 +206,7 @@ public class QuestionListView {
         ButtonType deleteType = new ButtonType("Delete", ButtonBar.ButtonData.OK_DONE);
         ButtonType cancelType = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
         alert.getButtonTypes().setAll(deleteType, cancelType);
+        MaterialDialog.prepare(alert, root.getScene() == null ? null : root.getScene().getWindow());
         Button deleteBtn = (Button) alert.getDialogPane().lookupButton(deleteType);
         Button cancelBtn = (Button) alert.getDialogPane().lookupButton(cancelType);
         if (deleteBtn != null) {
@@ -220,8 +220,7 @@ public class QuestionListView {
     }
 
     private static Button actionButton(String label, boolean primary) {
-        Button button = new Button(label);
-        button.getStyleClass().addAll("ludo-button",
+        Button button = new MaterialButton(label,
                 primary ? "ludo-button-primary" : "ludo-button-secondary",
                 "admin-action-button");
         button.setMinWidth(Region.USE_PREF_SIZE);
