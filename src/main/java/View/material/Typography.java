@@ -2,7 +2,8 @@ package View.material;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 
 import javafx.scene.text.Font;
 
@@ -17,6 +18,7 @@ public final class Typography {
     private static final String MEDIUM_FAMILY = "Inter Medium";
     private static final String REGULAR_FAMILY = "Inter";
     private static final double TABLE_TEXT_SIZE = 14;
+    private static final Logger LOG = System.getLogger(Typography.class.getName());
 
     static {
         loadFont("Inter-Regular.ttf");
@@ -27,7 +29,10 @@ public final class Typography {
     private Typography() {
     }
 
-    /** Makes Inter available to the stylesheets. Call it before the first screen is shown. */
+    /**
+     * Makes Inter available to the stylesheets. Call it before the first screen is shown. If a font
+     * file cannot be read, the application still works, in the system's own font.
+     */
     public static void load() {
         // The fonts are loaded once, when this class is first used
     }
@@ -46,10 +51,10 @@ public final class Typography {
         try (InputStream file = Typography.class.getResourceAsStream("/fonts/" + fileName)) {
             // The size only applies to the returned Font; the stylesheets choose their own
             if (file == null || Font.loadFont(file, TABLE_TEXT_SIZE) == null) {
-                throw new IllegalStateException("The font " + fileName + " is missing or cannot be read");
+                LOG.log(Level.WARNING, "Font {0} is missing or cannot be read; using the system font", fileName);
             }
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            LOG.log(Level.WARNING, "Font " + fileName + " cannot be read; using the system font", e);
         }
     }
 }

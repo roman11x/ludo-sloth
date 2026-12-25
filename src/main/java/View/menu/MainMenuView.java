@@ -37,7 +37,7 @@ public class MainMenuView {
         historyButton = new Button("Game History");
         historyButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary");
         adminButton = new Button("Question Administration");
-        adminButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary");
+        adminButton.getStyleClass().addAll("ludo-button", "ludo-button-outlined");
         VBox buttons = new VBox(12, startButton, historyButton, adminButton);
 
         VBox content = new VBox(32, titleBox, buttons);

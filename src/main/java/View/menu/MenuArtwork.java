@@ -54,7 +54,7 @@ final class MenuArtwork extends Pane {
             double size = Math.min(height * 0.66, width * 0.40);
             place(cookie, width * 0.72, height * 0.5, size);
             place(flower, width * 0.97, height * 0.10, size * 0.62);
-            place(clover, width * 0.51, height * 1.00, size * 0.42);
+            place(clover, width * 0.51, height * 0.96, size * 0.46);
         } else {
             place(flower, width, 0, width * 0.34);
             place(clover, 0, height, width * 0.30);
