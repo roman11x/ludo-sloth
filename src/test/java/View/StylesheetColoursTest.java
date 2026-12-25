@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,6 +20,8 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Checks that {@code ludo.css} names every colour once, in its {@code .root} block, so a theme can
@@ -28,6 +32,8 @@ class StylesheetColoursTest {
 
     private static final Pattern ROOT_BLOCK = Pattern.compile("\\.root \\{(.*?)\\}", Pattern.DOTALL);
     private static final Pattern COLOUR_NAME = Pattern.compile("(?<![\\w.-])-(?:md|app|board|player)-[a-z-]+");
+    // A rule: its selectors and its declarations
+    private static final Pattern RULE = Pattern.compile("([^{}]+)\\{([^{}]*)\\}");
     // A property whose value is a colour, with that value
     private static final Pattern COLOUR_PROPERTY = Pattern.compile(
             "(-fx-(?:[a-z-]*-)?(?:color|fill|stroke|accent|background)|-ludo-[a-z]+):([^;]*);");
@@ -93,6 +99,50 @@ class StylesheetColoursTest {
         }
     }
 
+    /**
+     * The colours the rules give a meaning (BRD-008): each selector with the one property and colour
+     * it must have. Catches a rule that is missing, or that uses another player's or level's colour.
+     */
+    @ParameterizedTest
+    @CsvSource({
+            ".player-red, -fx-fill, -player-red",
+            ".player-green, -fx-fill, -player-green",
+            ".player-yellow, -fx-fill, -player-yellow",
+            ".player-blue, -fx-fill, -player-blue",
+            ".tint-red, -fx-fill, -player-red-tint",
+            ".tint-green, -fx-fill, -player-green-tint",
+            ".tint-yellow, -fx-fill, -player-yellow-tint",
+            ".tint-blue, -fx-fill, -player-blue-tint",
+            ".board-question-easy, -fx-fill, -board-question-easy",
+            ".board-question-medium, -fx-fill, -board-question-medium",
+            ".board-question-hard, -fx-fill, -board-question-hard",
+            ".board-question-badge-easy, -fx-fill, -board-question-easy-tint",
+            ".board-question-badge-medium, -fx-fill, -board-question-medium-tint",
+            ".board-question-badge-hard, -fx-fill, -board-question-hard-tint",
+            ".board-question-badge-easy, -fx-stroke, -board-question-easy",
+            ".board-question-badge-medium, -fx-stroke, -board-question-medium",
+            ".board-question-badge-hard, -fx-stroke, -board-question-hard",
+            // Yellow alone hardly shows on a pale tile
+            ".board-arrow.player-yellow, -fx-stroke, -player-on-yellow",
+            ".board-question.board-question-medium, -fx-stroke, -player-on-yellow"})
+    void selectorHasItsOwnColour(String selector, String property, String colour) {
+        assertEquals(List.of(colour), valuesOf(selector, property), selector + " " + property);
+    }
+
+    /** The colours themselves, so that a name cannot quietly come to mean another colour. */
+    @ParameterizedTest
+    @CsvSource({
+            "-player-red, #d32f2f",
+            "-player-green, #2e7d32",
+            "-player-yellow, #fbc02d",
+            "-player-blue, #1565c0",
+            "-board-question-easy, #2e7d32",
+            "-board-question-medium, #fbc02d",
+            "-board-question-hard, #d32f2f"})
+    void meaningfulColourKeepsItsValue(String name, String value) {
+        assertEquals(value, declarations(definitions).get(name));
+    }
+
     @Test
     void playerAndQuestionLevelColoursAreNotDefinedFromThemeColours() {
         Map<String, String> fixedColours = declarations(definitions);
@@ -118,6 +168,18 @@ class StylesheetColoursTest {
             String css = new String(file.readAllBytes(), StandardCharsets.UTF_8);
             return css.replaceAll("(?s)/\\*.*?\\*/", "");
         }
+    }
+
+    /** Every value the stylesheet gives {@code property} in rules for exactly {@code selector}. */
+    private static List<String> valuesOf(String selector, String property) {
+        List<String> values = new ArrayList<>();
+        RULE.matcher(rules).results()
+                .filter(rule -> Arrays.stream(rule.group(1).split(",")).map(String::strip).anyMatch(selector::equals))
+                .flatMap(rule -> Arrays.stream(rule.group(2).split(";")))
+                .map(declaration -> declaration.split(":", 2))
+                .filter(parts -> parts.length == 2 && parts[0].strip().equals(property))
+                .forEach(parts -> values.add(parts[1].strip()));
+        return values;
     }
 
     /** The colours a .root block defines, each with its value. Fails if one is defined twice. */
