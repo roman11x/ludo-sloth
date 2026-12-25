@@ -5,6 +5,7 @@ import Model.board.Board;
 import Model.board.PlayerRoute;
 import Model.board.PlayerRouteFactory;
 import Model.board.Position;
+import Model.board.Square;
 import Model.board.SquareType;
 import Model.game.Game;
 import Model.game.GameListener;
@@ -340,39 +341,11 @@ class MoveAnimationControllerTest {
 
     @Test
     void mainMenuStaysDisabledDuringMoveAndCaptureFollowingAnAnsweredQuestion() {
-        Game game = null;
-        int questionIndex = -1;
-        int steps = 0;
-        for (int seedAttempt = 0; seedAttempt < 50 && questionIndex < 0; seedAttempt++) {
-            Game candidate = new Game(
-                    List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
-                    Difficulty.MEDIUM,
-                    new StubQuestionBank());
-            Player starter = candidate.turnManager().currentPlayer();
-            List<Position> route = candidate.routes().get(starter.color()).positions();
-            for (int i = 10; i < route.size() - 10; i++) {
-                var sq = candidate.board().squareAt(route.get(i));
-                if (sq.type() == SquareType.QUESTION) {
-                    int s = sq.questionDifficulty().steps();
-                    if (candidate.board().squareAt(route.get(i + s)).type() == SquareType.NORMAL) {
-                        game = candidate;
-                        questionIndex = i;
-                        steps = s;
-                        break;
-                    }
-                }
-            }
-        }
-        assertNotNull(game, "Medium board must contain a question square followed by a plain path square");
-
-        final Game activeGame = game;
-        Player activePlayer = activeGame.turnManager().currentPlayer();
-        Player opponent = activeGame.players().stream()
-                .filter(p -> !p.equals(activePlayer))
-                .findFirst().orElseThrow();
-        List<Position> route = activeGame.routes().get(activePlayer.color()).positions();
-        Position questionPos = route.get(questionIndex);
-        Position postQuestionPos = route.get(questionIndex + steps);
+        QuestionMove landing = moveOntoQuestion();
+        Game activeGame = landing.game();
+        Piece victim = activeGame.players().stream()
+                .filter(p -> !p.equals(activeGame.turnManager().currentPlayer()))
+                .findFirst().orElseThrow().pieces().getFirst();
 
         MoveStepQueue queue = new MoveStepQueue();
         AtomicBoolean effectResolving = new AtomicBoolean(false);
@@ -440,54 +413,16 @@ class MoveAnimationControllerTest {
             }
         });
 
-        // Place activePlayer's four pieces within Medium roll range (2..9) behind questionPos and roll onto it
-        int[] offsets = {4, 5, 6, 7};
-        for (int attempt = 0; attempt < 200 && shownQuestion.get() == null; attempt++) {
-            if (activeGame.turnManager().currentPlayer().equals(activePlayer)) {
-                for (int p = 0; p < 4; p++) {
-                    Piece piece = activePlayer.pieces().get(p);
-                    Position current = findPiece(activeGame, piece);
-                    Position target = route.get(questionIndex - offsets[p]);
-                    if (!current.equals(target)) {
-                        activeGame.board().movePiece(piece, current, target);
-                    }
-                }
-            }
-            activeGame.roll();
-            List<MoveCandidate> legal = activeGame.legalMoves();
-            if (!legal.isEmpty()) {
-                MoveCandidate chosenMove = legal.stream()
-                        .filter(m -> m.destination().equals(questionPos))
-                        .findFirst()
-                        .orElseGet(() -> legal.stream()
-                                .filter(m -> {
-                                    SquareType type = activeGame.board().squareAt(m.destination()).type();
-                                    return type != SquareType.QUESTION && type != SquareType.SURPRISE;
-                                })
-                                .findFirst()
-                                .orElse(legal.getFirst()));
-                mainMenuOnPieceMoved.clear();
-                mainMenuOnPieceCaptured.clear();
-                activeGame.play(chosenMove.piece());
-                // Complete any animations queued by this dice move
-                while (queue.isRunning()) {
-                    Runnable stepDone = finishAnimation.getAndSet(null);
-                    assertNotNull(stepDone);
-                    if (chosenMove.destination().equals(questionPos) && mainMenuOnPieceMoved.size() == 1) {
-                        // During the ordinary dice move onto the question square, Main Menu is enabled
-                        assertEquals(List.of(true), mainMenuOnPieceMoved);
-                    }
-                    stepDone.run();
-                }
-            }
-        }
+        activeGame.play(landing.move().piece());
+        // During the ordinary dice move onto the question square, Main Menu is enabled
+        assertEquals(List.of(true), mainMenuOnPieceMoved);
+        finishAnimation.getAndSet(null).run();
         assertNotNull(shownQuestion.get(), "Piece must land on the target question square");
         assertTrue(effectResolving.get(), "Question dialog must lock effectResolving");
         assertFalse(GameController.canUseMainMenu(activeGame, effectResolving.get()));
 
         // Place an opponent piece on the forward destination so the post-question move also captures
-        Piece victim = opponent.pieces().getFirst();
-        activeGame.board().movePiece(victim, findPiece(activeGame, victim), postQuestionPos);
+        activeGame.board().movePiece(victim, findPiece(activeGame, victim), landing.afterQuestion());
 
         mainMenuOnPieceMoved.clear();
         mainMenuOnPieceCaptured.clear();
@@ -512,6 +447,57 @@ class MoveAnimationControllerTest {
         assertFalse(queue.isRunning());
         assertFalse(effectResolving.get());
         assertTrue(GameController.canUseMainMenu(activeGame, effectResolving.get()));
+    }
+
+    /**
+     * A Medium game in which the current player has rolled and can move onto a question square.
+     *
+     * @param move          the move onto the question square
+     * @param afterQuestion the plain square a correct answer moves the piece to
+     */
+    private record QuestionMove(Game game, MoveCandidate move, Position afterQuestion) {
+    }
+
+    /**
+     * Sets up and rolls new games until one can move onto a question square. A game whose board or
+     * roll does not fit is dropped, not played on: another square's effect could then get in the way.
+     */
+    private static QuestionMove moveOntoQuestion() {
+        for (int attempt = 0; attempt < 1000; attempt++) {
+            Game game = new Game(
+                    List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
+                    Difficulty.MEDIUM,
+                    new StubQuestionBank());
+            Player player = game.turnManager().currentPlayer();
+            List<Position> route = game.routes().get(player.color()).positions();
+            int question = -1;
+            Position afterQuestion = null;
+            for (int i = 10; i < route.size() - 10 && question < 0; i++) {
+                Square square = game.board().squareAt(route.get(i));
+                if (square.type() == SquareType.QUESTION) {
+                    Position next = route.get(i + square.questionDifficulty().steps());
+                    if (game.board().squareAt(next).type() == SquareType.NORMAL) {
+                        question = i;
+                        afterQuestion = next;
+                    }
+                }
+            }
+            if (question < 0) {
+                continue;
+            }
+            // The four pieces stand 4 to 7 squares before it, so about one roll in four fits
+            for (int i = 0; i < 4; i++) {
+                Piece piece = player.pieces().get(i);
+                game.board().movePiece(piece, findPiece(game, piece), route.get(question - 4 - i));
+            }
+            game.roll();
+            Position target = route.get(question);
+            var move = game.legalMoves().stream().filter(m -> m.destination().equals(target)).findFirst();
+            if (move.isPresent()) {
+                return new QuestionMove(game, move.get(), afterQuestion);
+            }
+        }
+        throw new AssertionError("No game could move onto a question square");
     }
 
     private static Position findPiece(Game game, Piece piece) {
