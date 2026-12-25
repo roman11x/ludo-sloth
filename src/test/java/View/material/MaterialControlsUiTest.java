@@ -1,0 +1,255 @@
+package View.material;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+
+import javafx.application.Platform;
+import javafx.event.Event;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.RadioButton;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Text;
+import javafx.stage.Stage;
+
+/** The Material controls in a real window (opt in with {@code -Dsloth.fx.tests=true}). */
+@EnabledIfSystemProperty(named = "sloth.fx.tests", matches = "true")
+class MaterialControlsUiTest {
+
+    private static final long LONGER_THAN_THE_ANIMATIONS = 500;
+
+    private final VBox content = new VBox(8);
+    private Stage stage;
+
+    @BeforeEach
+    void openWindow() throws Exception {
+        try {
+            CompletableFuture<Void> ready = new CompletableFuture<>();
+            Platform.startup(() -> {
+                Platform.setImplicitExit(false);
+                ready.complete(null);
+            });
+            ready.get(15, TimeUnit.SECONDS);
+        } catch (IllegalStateException alreadyRunning) {
+            // JavaFX was started by an earlier test in the same JVM
+        }
+        fx(() -> {
+            Scene scene = new Scene(content, 400, 400);
+            scene.getStylesheets().add(css("/View/ludo.css"));
+            stage = new Stage();
+            stage.setScene(scene);
+            stage.show();
+            return null;
+        });
+    }
+
+    @AfterEach
+    void closeWindow() throws Exception {
+        fx(() -> {
+            stage.close();
+            return null;
+        });
+    }
+
+    @Test
+    void buttonGroupAlwaysKeepsAChoiceOnceOneIsMade() throws Exception {
+        fx(() -> {
+            ConnectedButtonGroup<Integer> group = new ConnectedButtonGroup<>(List.of(2, 3, 4), String::valueOf);
+            List<Integer> heard = new ArrayList<>();
+            group.valueProperty().addListener((obs, old, value) -> heard.add(value));
+            content.getChildren().add(group);
+            assertNull(group.getValue());
+            button(group, 1).fire();
+            assertEquals(3, group.getValue());
+            button(group, 1).fire();
+            assertEquals(3, group.getValue(), "choosing the same button again");
+            button(group, 2).fire();
+            assertEquals(List.of(3, 4), heard, "one change for each new choice, never null between them");
+            group.setValue(null);
+            assertNull(group.getValue(), "only the application can clear it");
+            return null;
+        });
+    }
+
+    @Test
+    void arrowKeysMoveTheChoice() throws Exception {
+        fx(() -> {
+            ConnectedButtonGroup<String> group =
+                    new ConnectedButtonGroup<>(List.of("Easy", "Medium", "Hard"), name -> name);
+            group.setValue("Easy");
+            content.getChildren().add(group);
+            // The keys go by where the buttons are
+            layOut();
+            button(group, 0).requestFocus();
+            pressKey(KeyCode.RIGHT);
+            assertEquals("Medium", group.getValue());
+            pressKey(KeyCode.LEFT);
+            assertEquals("Easy", group.getValue());
+            return null;
+        });
+    }
+
+    @Test
+    void cornersReturnToTheStylesheetAfterTheAnimation() throws Exception {
+        ConnectedButtonGroup<Integer> group = fx(() -> {
+            ConnectedButtonGroup<Integer> built = new ConnectedButtonGroup<>(List.of(2, 3, 4), String::valueOf);
+            content.getChildren().add(built);
+            button(built, 0).fire();
+            assertFalse(button(built, 0).getStyle().isEmpty(), "the corners should be moving");
+            return built;
+        });
+        MaterialButton button = fx(() -> {
+            MaterialButton built = new MaterialButton("Start", "ludo-button-primary");
+            content.getChildren().add(built);
+            layOut();
+            built.arm();
+            assertFalse(built.getStyle().isEmpty(), "the corners should be moving");
+            built.disarm();
+            return built;
+        });
+        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
+        fx(() -> {
+            assertEquals("", button(group, 0).getStyle());
+            assertEquals("", button.getStyle());
+            return null;
+        });
+    }
+
+    @Test
+    void labelLeavesTheFieldWhileItIsUsedOrFilled() throws Exception {
+        TextField field = new TextField();
+        TextField other = new TextField();
+        FloatingField floating = fx(() -> {
+            FloatingField built = new FloatingField("Player 1 name", field);
+            content.getChildren().addAll(built, other);
+            other.requestFocus();
+            layOut();
+            assertTrue(labelIsInside(built, field));
+            field.requestFocus();
+            return built;
+        });
+        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
+        fx(() -> {
+            layOut();
+            assertFalse(labelIsInside(floating, field), "focused");
+            field.setText("Maya");
+            other.requestFocus();
+            return null;
+        });
+        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
+        fx(() -> {
+            layOut();
+            assertFalse(labelIsInside(floating, field), "filled");
+            field.clear();
+            return null;
+        });
+        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
+        fx(() -> {
+            layOut();
+            assertTrue(labelIsInside(floating, field), "empty again");
+            return null;
+        });
+    }
+
+    @Test
+    void typedTextIsReadableInTheDarkTheme() throws Exception {
+        TextField filledBefore = new TextField("Maya");
+        TextField filledAfter = new TextField();
+        PasswordField password = new PasswordField();
+        fx(() -> {
+            stage.getScene().getStylesheets().add(css("/View/theme-dark.css"));
+            content.getChildren().addAll(new FloatingField("A", filledBefore), new FloatingField("B", filledAfter),
+                    new FloatingField("C", password));
+            return null;
+        });
+        fx(() -> {
+            filledAfter.setText("Daniel");
+            password.setText("secret");
+            return null;
+        });
+        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
+        fx(() -> {
+            for (TextField field : List.of(filledBefore, filledAfter, password)) {
+                Text text = (Text) field.lookupAll(".text").stream()
+                        .filter(node -> node instanceof Text t && !t.getText().isEmpty()).findFirst().orElseThrow();
+                assertTrue(((Color) text.getFill()).getBrightness() > 0.8, field.getText() + " is " + text.getFill());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void alertsKeepTheirOwnerButtonsAndSafeDefault() throws Exception {
+        fx(() -> {
+            Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "Really?", ButtonType.YES, ButtonType.NO);
+            MaterialDialog.prepare(alert, stage);
+            assertSame(stage, alert.getOwner());
+            assertEquals(List.of(ButtonType.YES, ButtonType.NO), alert.getButtonTypes());
+            alert.show();
+            assertTrue(alert.isShowing());
+            // Closing it from the keyboard or the desktop still counts as the cancelling answer
+            alert.close();
+            assertEquals(ButtonType.NO, alert.getResult());
+            return null;
+        });
+    }
+
+    private static RadioButton button(ConnectedButtonGroup<?> group, int index) {
+        return (RadioButton) group.getChildren().get(index);
+    }
+
+    private static boolean labelIsInside(FloatingField floating, Node field) {
+        Label label = (Label) floating.lookup(".floating-label");
+        Bounds labelBounds = label.getBoundsInParent();
+        return labelBounds.getMinY() > field.getBoundsInParent().getMinY();
+    }
+
+    private void layOut() {
+        content.applyCss();
+        content.layout();
+    }
+
+    private void pressKey(KeyCode key) {
+        Event.fireEvent(stage.getScene().getFocusOwner(),
+                new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false, false, false, false));
+    }
+
+    private static String css(String path) {
+        return MaterialControlsUiTest.class.getResource(path).toExternalForm();
+    }
+
+    private static <T> T fx(Supplier<T> action) throws Exception {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                result.complete(action.get());
+            } catch (Throwable failure) {
+                result.completeExceptionally(failure);
+            }
+        });
+        return result.get(10, TimeUnit.SECONDS);
+    }
+}

@@ -110,7 +110,7 @@
 .md-label-large,
 .ludo-button,
 .ludo-button.admin-action-button,
-.ludo-player-label,
+.connected-button,
 .setup-message-text {
     -fx-font-family: "Inter Medium";
     -fx-font-size: 14px;
@@ -139,7 +139,8 @@
 .question-answer-text,
 .surprise-text,
 .surprise-option,
-.ludo-text-field {
+.ludo-text-field,
+.floating-label {
     -fx-font-family: "Inter";
     -fx-font-size: 16px;
     -fx-font-weight: normal;
@@ -187,7 +188,6 @@
 .ludo-turn-line,
 .ludo-elapsed-time,
 .ludo-section-label,
-.ludo-player-label,
 .ludo-radio,
 .ludo-message,
 .ludo-summary-text,
@@ -474,6 +474,81 @@
     -ludo-state: -app-pressed-on-surface;
 }
 
+/* ---------- Connected button groups ---------- */
+
+/* Joined buttons, the chosen one a full pill. ConnectedButtonGroup animates between these corners
+   and repeats their sizes. */
+.connected-button {
+    -ludo-fill: -md-surface-container;
+    -ludo-state: transparent;
+    -ludo-ring: transparent;
+    -fx-background-color: -ludo-fill, -ludo-state;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8;
+    -fx-border-color: -ludo-ring;
+    -fx-border-insets: -4;
+    -fx-border-width: 2;
+    -fx-border-radius: 8;
+    -fx-alignment: center;
+    -fx-label-padding: 0;
+    -fx-padding: 0 16 0 16;
+    -fx-min-width: 48;
+    -fx-pref-height: 40;
+    -fx-text-fill: -md-on-surface-variant;
+    -fx-cursor: hand;
+}
+
+.connected-button-first {
+    -fx-background-radius: 20 8 8 20;
+    -fx-border-radius: 20 8 8 20;
+}
+
+.connected-button-last {
+    -fx-background-radius: 8 20 20 8;
+    -fx-border-radius: 8 20 20 8;
+}
+
+.connected-button:hover {
+    -ludo-state: -app-hover-on-surface;
+}
+
+.connected-button:armed {
+    -ludo-state: -app-pressed-on-surface;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+}
+
+.connected-button-first:armed {
+    -fx-background-radius: 20 4 4 20;
+    -fx-border-radius: 20 4 4 20;
+}
+
+.connected-button-last:armed {
+    -fx-background-radius: 4 20 20 4;
+    -fx-border-radius: 4 20 20 4;
+}
+
+.connected-button:selected {
+    -ludo-fill: -md-primary;
+    -fx-background-radius: 20;
+    -fx-border-radius: 20;
+    -fx-text-fill: -md-on-primary;
+}
+
+.connected-button:selected:hover {
+    -ludo-state: -app-hover-on-primary;
+}
+
+.connected-button:selected:armed {
+    -ludo-state: -app-pressed-on-primary;
+}
+
+/* Drawn over its neighbours, so the ring is whole. */
+.connected-button:focus-visible {
+    -ludo-ring: -md-secondary;
+    -fx-view-order: -1;
+}
+
 /* ---------- Text fields ---------- */
 
 /* Outlined: a 1px outline, 3px in the primary colour while focused. */
@@ -485,8 +560,8 @@
     -fx-border-width: 1;
     -fx-border-radius: 4;
     -fx-padding: 8 14 8 14;
+    -fx-pref-height: 48;
     -fx-text-fill: -md-on-surface;
-    -fx-prompt-text-fill: -md-on-surface-variant;
     -fx-highlight-fill: -md-primary;
     -fx-highlight-text-fill: -md-on-primary;
 }
@@ -502,9 +577,29 @@
     -fx-padding: 6 12 6 12;
 }
 
+/* The label of a field: inside it at first, then small and on its outline (see FloatingField),
+   where it covers the outline behind it. */
+.floating-label {
+    -fx-padding: 0 4 0 4;
+    -fx-text-fill: -md-on-surface-variant;
+}
+
+.floating-label:raised {
+    -fx-background-color: -md-surface;
+}
+
+.floating-label:active {
+    -fx-text-fill: -md-primary;
+}
+
 .admin-text-area,
 .admin-text-area:focused {
     -fx-padding: 2;
+    -fx-pref-height: -1;
+}
+
+.admin-text-area .content {
+    -fx-padding: 12 12 8 12;
 }
 
 .admin-text-area .scroll-pane,
@@ -554,12 +649,10 @@
     -ludo-ring: -md-secondary;
 }
 
+/* Taken by another player: faint and without an outline, so the free ones stand out. */
 .colour-option:disabled {
+    -ludo-outline: transparent;
     -fx-opacity: 0.38;
-}
-
-.colour-option:disabled .text {
-    -fx-strikethrough: true;
 }
 
 /* Player colours: the same on every screen and in every theme. The outline follows the
@@ -599,6 +692,11 @@
     -fx-background-color: -md-surface-container;
     -fx-background-radius: 12;
     -fx-padding: 6 16 6 16;
+}
+
+/* Roll beside two dice, or in a small window. */
+.ludo-button-primary:small {
+    -fx-pref-height: 40;
 }
 
 /* The game screen in a small window. */
@@ -772,7 +870,9 @@
 .question-dialog,
 .surprise-dialog {
     -fx-background-color: -md-surface-container-high;
+    -fx-background-radius: 28;
     -fx-border-color: -md-outline-variant;
+    -fx-border-radius: 28;
     -fx-padding: 24;
 }
 
@@ -821,7 +921,28 @@
 
 .dialog-pane {
     -fx-background-color: -md-surface-container-high;
+    -fx-background-radius: 28;
+    -fx-border-color: -md-outline-variant;
+    -fx-border-radius: 28;
     -fx-padding: 8;
+}
+
+/* Where the system has no transparent windows, rounded corners would show black. */
+.dialog-pane:square,
+.question-dialog:square,
+.surprise-dialog:square {
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+}
+
+.dialog-badge {
+    -fx-fill: -md-secondary-container;
+}
+
+.dialog-badge-mark {
+    -fx-fill: -md-on-secondary-container;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
 }
 
 .dialog-pane .header-panel {

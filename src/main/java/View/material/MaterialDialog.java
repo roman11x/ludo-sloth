@@ -1,0 +1,95 @@
+package View.material;
+
+import javafx.application.ConditionalFeature;
+import javafx.application.Platform;
+import javafx.css.PseudoClass;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.DialogPane;
+import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Path;
+import javafx.scene.text.Text;
+import javafx.stage.Stage;
+import javafx.stage.StageStyle;
+import javafx.stage.Window;
+
+/**
+ * Gives windows that open over the application Material's look: rounded corners, no title bar, and
+ * in alerts a badge instead of JavaFX's own icon. What the windows ask and how they close does not
+ * change.
+ */
+public final class MaterialDialog {
+
+    // Set where the system cannot draw transparent windows: rounded corners would show black there
+    private static final PseudoClass SQUARE = PseudoClass.getPseudoClass("square");
+    private static final int BADGE_WAVES = 9;
+    private static final double BADGE_SIZE = 44;
+
+    private MaterialDialog() {
+    }
+
+    /**
+     * Prepares {@code alert} to be shown. Call it once its texts and buttons are set.
+     *
+     * @param owner the window it opens over, whose colours it takes; {@code null} before the
+     *              application has a window
+     */
+    public static void prepare(Alert alert, Window owner) {
+        DialogPane pane = alert.getDialogPane();
+        if (owner == null) {
+            pane.getStylesheets().add(MaterialDialog.class.getResource("/View/ludo.css").toExternalForm());
+        } else {
+            alert.initOwner(owner);
+        }
+        alert.initStyle(windowStyle());
+        pane.getScene().setFill(Color.TRANSPARENT);
+        markSquare(pane);
+        alert.setGraphic(badge(switch (alert.getAlertType()) {
+            case CONFIRMATION -> "?";
+            case INFORMATION -> "i";
+            default -> "!";
+        }));
+        for (ButtonType type : alert.getButtonTypes()) {
+            if (pane.lookupButton(type) instanceof Button button) {
+                CornerMotion.tightenOnPress(button);
+            }
+        }
+    }
+
+    /** A window without a frame for {@code content}, whose stylesheet rounds its corners. */
+    public static Stage roundedStage() {
+        return new Stage(windowStyle());
+    }
+
+    /** The scene for a {@link #roundedStage()}. */
+    public static Scene roundedScene(javafx.scene.Parent content) {
+        markSquare(content);
+        Scene scene = new Scene(content);
+        scene.setFill(Color.TRANSPARENT);
+        return scene;
+    }
+
+    private static StageStyle windowStyle() {
+        return canRound() ? StageStyle.TRANSPARENT : StageStyle.UNDECORATED;
+    }
+
+    private static void markSquare(Node content) {
+        content.pseudoClassStateChanged(SQUARE, !canRound());
+    }
+
+    private static boolean canRound() {
+        return Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW);
+    }
+
+    private static Node badge(String mark) {
+        Path cookie = MaterialShapes.cookie(BADGE_WAVES, BADGE_SIZE);
+        cookie.getStyleClass().add("dialog-badge");
+        Text text = new Text(mark);
+        text.getStyleClass().add("dialog-badge-mark");
+        return new StackPane(cookie, text);
+    }
+}
