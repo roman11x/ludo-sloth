@@ -43,6 +43,7 @@ class CrowdedSquareUiTest {
     // What is left of the smallest window inside its borders and title bar
     private static final double SMALLEST_WIDTH = 484;
     private static final double SMALLEST_HEIGHT = 441;
+    private static final long LONGER_THAN_THE_CLOSE_DELAY = 500;
     private static final int GRID = 19;
     private static final GridStep A = new GridStep(9, 2);
     private static final GridStep B = new GridStep(9, 16);
@@ -126,9 +127,64 @@ class CrowdedSquareUiTest {
             assertEquals(PIECES_ON_B, shown());
             moveMouseTo(A);
             assertEquals(PIECES_ON_A, shown(), "the focus is still on B");
+            return null;
+        });
+    }
+
+    @Test
+    void mouseCanEnterAndClickAPreviewOpenedByTheKeyboard() throws Exception {
+        fx(() -> {
+            focus("Green piece 2");
+            pressKey(KeyCode.TAB);
+            // From the dice panel, over the board, to the preview
+            fireMouse(view.getDiceView().getRoot(), MouseEvent.MOUSE_MOVED, new Point2D(5, 5));
+            assertEquals(PIECES_ON_B, shown());
+            return null;
+        });
+        Thread.sleep(LONGER_THAN_THE_CLOSE_DELAY);
+        fx(() -> {
+            assertEquals(PIECES_ON_B, shown(), "the mouse has not reached the board yet");
+            moveMouseTo(EMPTY);
+            assertEquals(PIECES_ON_B, shown());
+            fireMouse(preview, MouseEvent.MOUSE_MOVED, new Point2D(20, 20));
+            return null;
+        });
+        Thread.sleep(LONGER_THAN_THE_CLOSE_DELAY);
+        fx(() -> {
+            assertEquals(PIECES_ON_B, shown(), "the mouse rests on the preview");
+            click("green3");
+            assertEquals(List.of("green3"), chosen);
+            assertFalse(preview.isVisible());
+            return null;
+        });
+    }
+
+    @Test
+    void previewOpenedByTheKeyboardClosesWhenTheMouseStaysElsewhereOnTheBoard() throws Exception {
+        fx(() -> {
+            focus("Green piece 2");
+            pressKey(KeyCode.TAB);
+            moveMouseTo(EMPTY);
+            return null;
+        });
+        Thread.sleep(LONGER_THAN_THE_CLOSE_DELAY);
+        fx(() -> {
+            assertFalse(preview.isVisible());
             pressKey(KeyCode.TAB);
             assertEquals(PIECES_ON_B, shown());
-            moveMouseTo(EMPTY);
+            return null;
+        });
+    }
+
+    @Test
+    void afterAClickOutsideTheBoardFocusAloneDoesNotOpenThePreview() throws Exception {
+        fx(() -> {
+            focus("Green piece 2");
+            pressKey(KeyCode.TAB);
+            // Such as rolling with the mouse
+            fireMouse(view.getDiceView().getRoot(), MouseEvent.MOUSE_PRESSED, new Point2D(5, 5));
+            assertFalse(preview.isVisible());
+            view.setSelectablePieces("green", List.of(1, 2, 3));
             assertFalse(preview.isVisible());
             return null;
         });

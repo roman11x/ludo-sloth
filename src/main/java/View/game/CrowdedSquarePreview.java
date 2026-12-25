@@ -59,8 +59,8 @@ final class CrowdedSquarePreview extends VBox {
     private Cell hovered;
     private Cell focused;
     private boolean usingKeyboard;
-    private final EventHandler<KeyEvent> keyUsed = event -> setUsingKeyboard(true);
-    private final EventHandler<MouseEvent> mouseUsed = event -> setUsingKeyboard(false);
+    private final EventHandler<KeyEvent> keyUsed = event -> useKeyboard();
+    private final EventHandler<MouseEvent> mousePressed = this::pressedAnywhere;
 
     /**
      * @param board    the square area the board is drawn in; the preview is placed inside it
@@ -79,6 +79,7 @@ final class CrowdedSquarePreview extends VBox {
             refresh();
         });
         board.addEventFilter(MouseEvent.MOUSE_MOVED, event -> mouseAt(event.getX(), event.getY()));
+        board.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> mouseAt(event.getX(), event.getY()));
         board.addEventHandler(MouseEvent.MOUSE_EXITED, event -> closing.play());
         board.widthProperty().addListener((obs, old, width) -> refresh());
 
@@ -86,21 +87,29 @@ final class CrowdedSquarePreview extends VBox {
         board.sceneProperty().addListener((obs, old, scene) -> {
             if (old != null) {
                 old.removeEventFilter(KeyEvent.KEY_PRESSED, keyUsed);
-                old.removeEventFilter(MouseEvent.MOUSE_MOVED, mouseUsed);
+                old.removeEventFilter(MouseEvent.MOUSE_PRESSED, mousePressed);
             }
             if (scene != null) {
                 scene.addEventFilter(KeyEvent.KEY_PRESSED, keyUsed);
-                scene.addEventFilter(MouseEvent.MOUSE_MOVED, mouseUsed);
+                scene.addEventFilter(MouseEvent.MOUSE_PRESSED, mousePressed);
             }
         });
     }
 
-    private void setUsingKeyboard(boolean usingKeyboard) {
-        if (this.usingKeyboard != usingKeyboard) {
-            this.usingKeyboard = usingKeyboard;
+    private void useKeyboard() {
+        if (!usingKeyboard) {
+            usingKeyboard = true;
             // The square under a resting mouse counts again only once the mouse moves
             hovered = null;
             closing.stop();
+            refresh();
+        }
+    }
+
+    /** Clicking outside the board, such as on Roll, also means the player is using the mouse. */
+    private void pressedAnywhere(MouseEvent event) {
+        if (usingKeyboard && !board.contains(board.sceneToLocal(event.getSceneX(), event.getSceneY()))) {
+            usingKeyboard = false;
             refresh();
         }
     }
@@ -127,6 +136,11 @@ final class CrowdedSquarePreview extends VBox {
     }
 
     private void mouseAt(double x, double y) {
+        if (usingKeyboard) {
+            usingKeyboard = false;
+            // A preview opened by the focus stays for the usual delay, so the mouse can reach it
+            hovered = isVisible() ? focused : null;
+        }
         if (isVisible() && getBoundsInParent().contains(x, y)) {
             closing.stop();
             return;
