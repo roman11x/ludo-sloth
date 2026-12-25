@@ -40,6 +40,7 @@ public final class FloatingField extends Region {
     // 0 while the label rests inside the field, 1 when it is on the outline
     private final DoubleProperty raised = new SimpleDoubleProperty(this, "raised");
     private Timeline moving;
+    private boolean up;
 
     /**
      * @param labelText what the field is for, such as "Password"
@@ -66,15 +67,17 @@ public final class FloatingField extends Region {
     }
 
     private void update() {
-        boolean up = input.isFocused() || !input.getText().isEmpty();
+        boolean shouldBeUp = input.isFocused() || !input.getText().isEmpty();
+        if (shouldBeUp == up) {
+            // Typing must not start the movement again
+            return;
+        }
+        up = shouldBeUp;
         label.pseudoClassStateChanged(RAISED, up);
         double target = up ? 1 : 0;
         if (moving != null) {
             moving.stop();
             moving = null;
-        }
-        if (raised.get() == target) {
-            return;
         }
         if (getScene() == null) {
             raised.set(target);

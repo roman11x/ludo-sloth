@@ -100,7 +100,7 @@ public final class ConnectedButtonGroup<T> extends HBox {
         private void reshape(CornerMotion motion) {
             double[] from = corners;
             corners = cornersNow();
-            motion.move(from, corners);
+            motion.move(from, corners, false);
         }
 
         /** The corners the stylesheet gives this button in its present state. */

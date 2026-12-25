@@ -23,6 +23,7 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
@@ -30,9 +31,11 @@ import javafx.scene.control.RadioButton;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Text;
+import javafx.scene.transform.Scale;
 import javafx.stage.Stage;
 
 /** The Material controls in a real window (opt in with {@code -Dsloth.fx.tests=true}). */
@@ -113,27 +116,79 @@ class MaterialControlsUiTest {
     }
 
     @Test
-    void cornersReturnToTheStylesheetAfterTheAnimation() throws Exception {
+    void groupCornersReturnToTheStylesheetAfterTheAnimation() throws Exception {
         ConnectedButtonGroup<Integer> group = fx(() -> {
             ConnectedButtonGroup<Integer> built = new ConnectedButtonGroup<>(List.of(2, 3, 4), String::valueOf);
             content.getChildren().add(built);
+            layOut();
             button(built, 0).fire();
             assertFalse(button(built, 0).getStyle().isEmpty(), "the corners should be moving");
             return built;
         });
-        MaterialButton button = fx(() -> {
-            MaterialButton built = new MaterialButton("Start", "ludo-button-primary");
-            content.getChildren().add(built);
+        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
+        fx(() -> {
             layOut();
-            built.arm();
-            assertFalse(built.getStyle().isEmpty(), "the corners should be moving");
-            built.disarm();
+            assertEquals("", button(group, 0).getStyle());
+            assertEquals(20, corner(button(group, 0)));
+            assertEquals(8, corner(button(group, 1)));
+            return null;
+        });
+    }
+
+    @Test
+    void pressedButtonsKeepTheirTightCornersUntilReleased() throws Exception {
+        List<ButtonBase> buttons = new ArrayList<>();
+        Alert alert = fx(() -> {
+            MaterialButton large = new MaterialButton("Start", "ludo-button-primary");
+            MaterialButton small = new MaterialButton("Save", "ludo-button-primary", "admin-action-button");
+            content.getChildren().addAll(large, small);
+            layOut();
+            Alert built = new Alert(Alert.AlertType.CONFIRMATION, "Really?", ButtonType.YES, ButtonType.NO);
+            MaterialDialog.prepare(built, stage);
+            built.show();
+            buttons.addAll(List.of(large, small, (ButtonBase) built.getDialogPane().lookupButton(ButtonType.YES)));
+            buttons.forEach(ButtonBase::arm);
             return built;
         });
         Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
         fx(() -> {
-            assertEquals("", button(group, 0).getStyle());
-            assertEquals("", button.getStyle());
+            assertEquals(List.of(12.0, 8.0, 8.0), corners(buttons), "still pressed");
+            buttons.forEach(ButtonBase::disarm);
+            return null;
+        });
+        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
+        fx(() -> {
+            for (ButtonBase button : buttons) {
+                assertEquals("", button.getStyle(), "the stylesheet decides again");
+                assertTrue(corner(button) >= button.getHeight() / 2, button.getText() + " should be round");
+            }
+            alert.close();
+            return null;
+        });
+    }
+
+    @Test
+    void typingDoesNotDelayTheLabel() throws Exception {
+        TextField field = new TextField();
+        FloatingField floating = fx(() -> {
+            FloatingField built = new FloatingField("Password", field);
+            content.getChildren().addAll(new TextField(), built);
+            layOut();
+            field.requestFocus();
+            return built;
+        });
+        // The movement takes 150 ms; without the fix each key would start it again
+        for (int key = 0; key < 8; key++) {
+            Thread.sleep(50);
+            fx(() -> {
+                field.appendText("x");
+                return null;
+            });
+        }
+        fx(() -> {
+            layOut();
+            Label label = (Label) floating.lookup(".floating-label");
+            assertEquals(0.75, ((Scale) label.getTransforms().getFirst()).getX(), 0.001);
             return null;
         });
     }
@@ -219,6 +274,16 @@ class MaterialControlsUiTest {
 
     private static RadioButton button(ConnectedButtonGroup<?> group, int index) {
         return (RadioButton) group.getChildren().get(index);
+    }
+
+    private static List<Double> corners(List<ButtonBase> buttons) {
+        buttons.forEach(Node::applyCss);
+        return buttons.stream().map(MaterialControlsUiTest::corner).toList();
+    }
+
+    /** The bottom-right corner a button is drawn with, which every button of a group but the last shares. */
+    private static double corner(Region button) {
+        return button.getBackground().getFills().getFirst().getRadii().getBottomRightHorizontalRadius();
     }
 
     private static boolean labelIsInside(FloatingField floating, Node field) {

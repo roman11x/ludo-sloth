@@ -350,11 +350,9 @@
     -ludo-state: -app-hover-on-surface;
 }
 
-/* A pressed button tightens its corners. */
+/* A pressed button also tightens its corners: see CornerMotion. */
 .ludo-button:armed {
     -ludo-state: -app-pressed-on-surface;
-    -fx-background-radius: 8;
-    -fx-border-radius: 8;
 }
 
 .ludo-button:focus-visible {
@@ -367,12 +365,6 @@
     -fx-padding: 0 24 0 24;
     -fx-pref-width: 280;
     -fx-pref-height: 56;
-}
-
-.ludo-button-primary:armed,
-.ludo-button-secondary:armed {
-    -fx-background-radius: 12;
-    -fx-border-radius: 12;
 }
 
 .ludo-button-primary {
@@ -406,11 +398,6 @@
     -fx-padding: 0 24 0 24;
     -fx-pref-width: 280;
     -fx-pref-height: 56;
-}
-
-.ludo-button-outlined:armed {
-    -fx-background-radius: 12;
-    -fx-border-radius: 12;
 }
 
 /* Narrow enough for the side panel. */
@@ -908,6 +895,11 @@
     -fx-border-color: -md-outline-variant;
     -fx-border-width: 1 0 0 0;
     -fx-padding: 12 0 0 0;
+}
+
+.surprise-option:armed {
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
 }
 
 /* A choice that cannot be picked: its text says why. */

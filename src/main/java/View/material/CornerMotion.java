@@ -9,18 +9,20 @@ import javafx.scene.layout.Region;
 import javafx.util.Duration;
 
 /**
- * Animates a control's corners between two shapes of the stylesheet, which JavaFX's own styles would
- * change at once. The stylesheet stays in charge: this class only sets the corners while they move.
+ * Animates a control's corners, which JavaFX's own styles would change at once. At rest the corners
+ * are the stylesheet's; this class sets them only while they move or a button is held down.
  */
 final class CornerMotion {
 
     private static final Duration DURATION = Duration.millis(150);
-    // From this height on, a pressed button keeps slightly rounder corners; as in ludo.css
+    // From this height on, a pressed button keeps slightly rounder corners. Only here, not in the
+    // stylesheet, so that the corners cannot change again when the animation ends
     private static final double LARGE_BUTTON_HEIGHT = 56;
     private static final double PRESSED_CORNER = 8;
     private static final double LARGE_PRESSED_CORNER = 12;
 
     private final Region region;
+    // The corners set by this class, or null while they are the stylesheet's
     private double[] shown;
     private Transition running;
 
@@ -28,23 +30,25 @@ final class CornerMotion {
         this.region = region;
     }
 
-    /** Makes a fully rounded button tighten its corners while it is pressed. */
+    /** Makes a fully rounded button tighten its corners for as long as it is pressed. */
     static void tightenOnPress(ButtonBase button) {
         CornerMotion motion = new CornerMotion(button);
         button.armedProperty().addListener((obs, was, armed) -> {
             double[] round = same(Math.min(button.getWidth(), button.getHeight()) / 2);
             double[] pressed = same(button.getHeight() < LARGE_BUTTON_HEIGHT ? PRESSED_CORNER : LARGE_PRESSED_CORNER);
-            motion.move(armed ? round : pressed, armed ? pressed : round);
+            motion.move(armed ? round : pressed, armed ? pressed : round, armed);
         });
     }
 
     /**
      * Moves to {@code to}, from the corners on screen if they are still moving and otherwise from
-     * {@code from}. Both are top-left, top-right, bottom-right, bottom-left, in pixels, and
-     * {@code to} is what the stylesheet gives the control's new state.
+     * {@code from}. Both are top-left, top-right, bottom-right, bottom-left, in pixels.
+     *
+     * @param hold whether to keep {@code to} until the next move; otherwise the stylesheet takes over
+     *             at the end, and must give the control's new state the same corners
      */
-    void move(double[] from, double[] to) {
-        double[] start = running == null ? from : shown;
+    void move(double[] from, double[] to, boolean hold) {
+        double[] start = shown == null ? from : shown;
         if (running != null) {
             running.stop();
         }
@@ -63,7 +67,12 @@ final class CornerMotion {
                 show(between(start, to, fraction));
             }
         };
-        running.setOnFinished(event -> finish());
+        running.setOnFinished(event -> {
+            running = null;
+            if (!hold) {
+                finish();
+            }
+        });
         show(start);
         running.play();
     }
@@ -77,6 +86,7 @@ final class CornerMotion {
 
     private void finish() {
         running = null;
+        shown = null;
         region.setStyle("");
     }
 
