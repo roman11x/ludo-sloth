@@ -10,31 +10,31 @@
        "On" means "drawn on top of". */
     -md-primary: #635690;
     -md-on-primary: #ffffff;
-    -md-primary-container: #e7deff;
-    -md-on-primary-container: #4a3e76;
+    -md-primary-container: #daceff;
+    -md-on-primary-container: #34275e;
     -md-secondary: #615b71;
-    -md-secondary-container: #e7dff8;
-    -md-on-secondary-container: #494458;
+    -md-secondary-container: #d6cdee;
+    -md-on-secondary-container: #322e41;
     -md-tertiary-container: #ffd9e4;
     -md-on-tertiary-container: #633b4a;
-    -md-surface: #fdf7ff;
+    -md-surface: #f8f1ff;
     -md-on-surface: #1c1b20;
     -md-on-surface-variant: #48454e;
-    -md-surface-container: #f1ecf4;
-    -md-surface-container-high: #ece6ee;
+    -md-surface-container: #ede4fe;
+    -md-surface-container-high: #e7dff8;
     -md-outline: #79757f;
     -md-outline-variant: #cac4cf;
 
     /* The board: what lies under its tiles, and a plain tile. */
-    -board-base: #d8d3db;
+    -board-base: #cac3dc;
     -board-tile: #fdf7ff;
 
     /* State layers: the content colour at Material's opacity, drawn over the container. */
     -app-hover-on-primary: #ffffff14;
-    -app-hover-on-secondary-container: #49445814;
+    -app-hover-on-secondary-container: #322e4114;
     -app-hover-on-surface: #1c1b2014;
     -app-pressed-on-primary: #ffffff1a;
-    -app-pressed-on-secondary-container: #4944581a;
+    -app-pressed-on-secondary-container: #322e411a;
     -app-pressed-on-surface: #1c1b201a;
 
     /* Disabled controls: 10% container, 38% content. */
@@ -270,6 +270,9 @@
 .ludo-board-screen,
 .history-screen {
     -fx-background-color: -md-surface;
+}
+
+.history-screen {
     -fx-padding: 16;
 }
 
@@ -596,6 +599,40 @@
     -fx-background-color: -md-surface-container;
     -fx-background-radius: 12;
     -fx-padding: 6 16 6 16;
+}
+
+/* The game screen in a small window. */
+.ludo-board-screen:compact .ludo-panel {
+    -fx-padding: 8;
+}
+
+.ludo-board-screen:compact .game-bar {
+    -fx-padding: 2 12 2 12;
+}
+
+.ludo-board-screen:compact .ludo-button-secondary {
+    -fx-pref-height: 36;
+    -fx-padding: 0 12 0 12;
+    -fx-font-size: 14px;
+}
+
+.ludo-board-screen:compact .ludo-button-primary {
+    -fx-padding: 0 8 0 8;
+    -fx-font-size: 14px;
+}
+
+.ludo-board-screen:compact .dice-name {
+    -fx-font-size: 11px;
+    -fx-text-alignment: center;
+}
+
+.ludo-board-screen:compact .dice-move,
+.ludo-board-screen:compact .dice-move-note {
+    -fx-text-alignment: center;
+}
+
+.ludo-board-screen:compact .dice-move-note {
+    -fx-font-size: 12px;
 }
 
 .turn-colour {
@@ -951,12 +988,7 @@
 
 .board-piece .player-circle {
     -fx-stroke: -player-piece-rim;
-    -fx-stroke-width: 2;
     -fx-stroke-type: inside;
-}
-
-.board-piece-crowded .player-circle {
-    -fx-stroke-width: 1.25;
 }
 
 .board-piece-number {

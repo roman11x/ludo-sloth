@@ -54,12 +54,16 @@ public class DiceView {
     private static final double SPACING = 10;
     // Medium layout, so two dice with their move and note fit the side panel at 800x600
     private static final double COMPACT_SPACING = 4;
+    private static final double DICE_SPACING = 16;
+    private static final double COMPACT_DICE_SPACING = 6;
     private static final String COMPACT_DIE_STYLE =
             "-fx-min-width: 50; -fx-min-height: 50; -fx-max-width: 50; -fx-max-height: 50;";
     private static final String COMPACT_VALUE_STYLE = "-fx-font-size: 24px;";
     private static final String COMPACT_MOVE_STYLE = "-fx-font-size: 14px;";
     private static final String COMPACT_ROLL_STYLE = "-fx-pref-height: 40;";
 
+    private final Label heading;
+    private final HBox diceRow;
     private final Label available;
     private final Label resultCaption;
     private final Label surpriseTag;
@@ -78,19 +82,26 @@ public class DiceView {
     private Mode mode = Mode.EASY;
     private boolean rollEnabled = true;
     private boolean effectResolving;
+    private boolean compact;
+    // The last two-dice roll shown, or null; kept so its lines can be written again in the other form
+    private Move move;
+
+    private record Move(int standard, int special, int steps) {
+    }
 
     /** Builds the dice panel in Easy mode with the Roll button enabled. */
     public DiceView() {
         // Heading and the dice available at the current level
-        Label heading = new Label("Dice");
+        heading = new Label("Dice");
         heading.getStyleClass().add("ludo-section-label");
+        hideable(heading);
         available = new Label();
         available.getStyleClass().add("ludo-summary-text");
         available.setWrapText(true);
         hideable(available);
 
         // Shown only during a surprise turn, so the UltraBoost die never relies on its look alone
-        surpriseTag = new Label("SURPRISE TURN: UltraBoost");
+        surpriseTag = new Label();
         surpriseTag.getStyleClass().add("ludo-tag");
         hideable(surpriseTag);
 
@@ -121,7 +132,7 @@ public class DiceView {
         specialColumn.setAlignment(Pos.TOP_CENTER);
         hideable(specialColumn);
 
-        HBox diceRow = new HBox(16, standardColumn, specialColumn);
+        diceRow = new HBox(DICE_SPACING, standardColumn, specialColumn);
         diceRow.setAlignment(Pos.TOP_CENTER);
 
         // The shared-path move a Medium roll gives, and what the Standard die alone still counts for
@@ -289,29 +300,12 @@ public class DiceView {
             throw new IllegalStateException("The dice mode cannot change while a roll is animating");
         }
         mode = newMode;
+        updateForm();
         boolean medium = newMode != Mode.EASY;
         boolean ultraBoost = newMode == Mode.ULTRABOOST;
-        available.setText("Standard die, 1–6");
         surpriseTag.setVisible(ultraBoost);
         standardName.setVisible(medium);
         specialColumn.setVisible(medium);
-        // Two dice, the move and its note must fit the side panel at the usual window size, so in
-        // Medium each die's name carries its range (instead of the range line and the "Result"
-        // caption) and the dice, the move line, the Roll button and the spacing are smaller.
-        available.setVisible(!medium);
-        resultCaption.setVisible(!medium);
-        standardName.setText(medium ? "Standard 1–" + STANDARD_FACES : "Standard");
-        specialName.setText(specialName() + " 1–" + specialFaces());
-        root.setSpacing(medium ? COMPACT_SPACING : SPACING);
-        for (StackPane box : new StackPane[]{resultBox, specialBox}) {
-            box.setStyle(medium ? COMPACT_DIE_STYLE : "");
-        }
-        resultLabel.setStyle(medium ? COMPACT_VALUE_STYLE : "");
-        specialLabel.setStyle(medium ? COMPACT_VALUE_STYLE : "");
-        moveLabel.setStyle(medium ? COMPACT_MOVE_STYLE : "");
-        rollButton.setStyle(medium ? COMPACT_ROLL_STYLE : "");
-        // Roll's focus ring reaches 5 px outside the button; keep it clear of the note above
-        VBox.setMargin(rollButton, medium ? new Insets(SPACING - COMPACT_SPACING, 0, 0, 0) : null);
         if (ultraBoost) {
             if (!specialBox.getStyleClass().contains("dice-ultraboost")) {
                 specialBox.getStyleClass().add("dice-ultraboost");
@@ -327,6 +321,46 @@ public class DiceView {
         specialLabel.setAccessibleText("No roll yet");
         specialBox.setAccessibleText(specialName() + " die result: no roll yet");
         clearMove();
+    }
+
+    /**
+     * Chooses the compact form, for a small window: no heading, smaller dice, each die's range under
+     * its name, and shorter lines for the move. Everything a turn needs is still shown whole.
+     */
+    void setCompact(boolean compact) {
+        this.compact = compact;
+        updateForm();
+    }
+
+    /** Sizes and wording for the current mode and form. Leaves the dice's values as they are. */
+    private void updateForm() {
+        boolean medium = mode != Mode.EASY;
+        // Two dice, the move and its note must fit the side panel at the usual window size, so in
+        // Medium each die's name carries its range (instead of the range line and the "Result"
+        // caption) and the dice, the move line, the Roll button and the spacing are smaller.
+        boolean small = medium || compact;
+        String range = compact ? "\n1–" : " 1–";
+        heading.setVisible(!compact);
+        available.setText("Standard die, 1–6");
+        available.setVisible(!medium);
+        resultCaption.setVisible(!small);
+        surpriseTag.setText(compact ? "SURPRISE TURN" : "SURPRISE TURN: UltraBoost");
+        standardName.setText(medium ? "Standard" + range + STANDARD_FACES : "Standard");
+        specialName.setText(specialName() + range + specialFaces());
+        diceRow.setSpacing(compact ? COMPACT_DICE_SPACING : DICE_SPACING);
+        root.setSpacing(small ? COMPACT_SPACING : SPACING);
+        for (StackPane box : new StackPane[]{resultBox, specialBox}) {
+            box.setStyle(small ? COMPACT_DIE_STYLE : "");
+        }
+        resultLabel.setStyle(small ? COMPACT_VALUE_STYLE : "");
+        specialLabel.setStyle(small ? COMPACT_VALUE_STYLE : "");
+        moveLabel.setStyle(small ? COMPACT_MOVE_STYLE : "");
+        rollButton.setStyle(small ? COMPACT_ROLL_STYLE : "");
+        // Roll's focus ring reaches 5 px outside the button; keep it clear of the note above
+        VBox.setMargin(rollButton, small ? new Insets(SPACING - COMPACT_SPACING, 0, 0, 0) : null);
+        if (move != null) {
+            writeMove();
+        }
     }
 
     private String specialName() {
@@ -404,14 +438,24 @@ public class DiceView {
 
     /** The multiplied move applies to the shared path only; the Standard die alone still counts elsewhere. */
     private void showMove(int standard, int special, int steps) {
-        moveLabel.setText("Shared path: " + standard + " × (" + special + " − 1) = " + steps
-                + (steps == 1 ? " step" : " steps"));
+        move = new Move(standard, special, steps);
+        writeMove();
         moveLabel.setVisible(true);
-        noteLabel.setText("Leaving the Castle and the Home Path use the Standard die only: " + standard + ".");
         noteLabel.setVisible(true);
     }
 
+    private void writeMove() {
+        String sum = move.standard() + " × (" + move.special() + " − 1) = " + move.steps();
+        String line = "Shared path: " + sum + (move.steps() == 1 ? " step" : " steps");
+        String note = "Leaving the Castle and the Home Path use the Standard die only: " + move.standard() + ".";
+        moveLabel.setText(compact ? "Shared path:\n" + sum : line);
+        moveLabel.setAccessibleText(line);
+        noteLabel.setText(compact ? "Castle exit and Home Path: " + move.standard() : note);
+        noteLabel.setAccessibleText(note);
+    }
+
     private void clearMove() {
+        move = null;
         moveLabel.setText("");
         moveLabel.setVisible(false);
         noteLabel.setText("");

@@ -11,17 +11,17 @@
     -md-on-secondary-container: #e7dff8;
     -md-tertiary-container: #633b4a;
     -md-on-tertiary-container: #ffd9e4;
-    -md-surface: #141318;
+    -md-surface: #191527;
     -md-on-surface: #e6e1e9;
     -md-on-surface-variant: #cac4cf;
-    -md-surface-container: #201f24;
-    -md-surface-container-high: #2b292f;
+    -md-surface-container: #252134;
+    -md-surface-container-high: #302c3f;
     -md-outline: #938f99;
     -md-outline-variant: #48454e;
 
     /* The board: what lies under its tiles, and a plain tile. */
-    -board-base: #201f24;
-    -board-tile: #3b383e;
+    -board-base: #252134;
+    -board-tile: #403b4f;
 
     /* State layers: the content colour at Material's opacity, drawn over the container. */
     -app-hover-on-primary: #34275e14;
