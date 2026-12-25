@@ -28,16 +28,21 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
 
 /**
- * The enlarged preview of a crowded square on a live board in the smallest window (opt in with
+ * The enlarged preview of a crowded square on a live board the size of the smallest window (opt in with
  * {@code -Dsloth.fx.tests=true}). Two squares, A and B, hold five pieces each.
  */
 @EnabledIfSystemProperty(named = "sloth.fx.tests", matches = "true")
 class CrowdedSquareUiTest {
 
+    // What is left of the smallest window inside its borders and title bar
+    private static final double SMALLEST_WIDTH = 484;
+    private static final double SMALLEST_HEIGHT = 441;
     private static final int GRID = 19;
     private static final GridStep A = new GridStep(9, 2);
     private static final GridStep B = new GridStep(9, 16);
@@ -73,7 +78,12 @@ class CrowdedSquareUiTest {
             place(A, PIECES_ON_A);
             place(B, PIECES_ON_B);
             view.setOnPieceChosen((colour, number) -> chosen.add(colour.toLowerCase() + number));
-            Scene scene = new Scene(view.getRoot(), 484, 441);
+            // The board keeps this size even if the desktop gives the window another one, as tiling
+            // desktops do; in a larger window fewer squares need the preview
+            Region screen = (Region) view.getRoot();
+            screen.setManaged(false);
+            screen.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT);
+            Scene scene = new Scene(new Pane(screen), SMALLEST_WIDTH, SMALLEST_HEIGHT);
             scene.getStylesheets().add(BoardView.class.getResource("/View/ludo.css").toExternalForm());
             stage = new Stage();
             stage.setScene(scene);
