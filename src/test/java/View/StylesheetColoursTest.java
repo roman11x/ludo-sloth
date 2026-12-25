@@ -42,7 +42,7 @@ class StylesheetColoursTest {
     private static final Pattern FIXED_NAME = Pattern.compile("-player-.*|-board-question-.*");
     // A rule for one player or one question level; the rest of the board follows the theme
     private static final Pattern FIXED_COLOUR_RULE = Pattern.compile(
-            "([^{}]*\\.(?:player-(?:red|green|yellow|blue)|board-question-(?:easy|medium|hard))\\b[^{}]*)\\{([^}]*)\\}");
+            "([^{}]*\\.(?:(?:player|tint)-(?:red|green|yellow|blue)|board-question-(?:badge-)?(?:easy|medium|hard))\\b[^{}]*)\\{([^}]*)\\}");
 
     private static String definitions;
     private static String rules;
@@ -83,8 +83,8 @@ class StylesheetColoursTest {
     @Test
     void playerAndQuestionLevelRulesUseFixedColoursOnly() {
         List<MatchResult> fixedRules = FIXED_COLOUR_RULE.matcher(rules).results().toList();
-        // Four players and three levels
-        assertTrue(fixedRules.size() >= 7, "ludo.css should have a rule for every player and question level");
+        // A colour and a tint for each of the four players, a mark and a badge for each of the three levels
+        assertTrue(fixedRules.size() >= 14, "ludo.css should have a rule for every player and question level");
         for (MatchResult rule : fixedRules) {
             for (String name : names(rule.group(2))) {
                 assertTrue(FIXED_NAME.matcher(name).matches(),
