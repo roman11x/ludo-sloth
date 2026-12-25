@@ -6,18 +6,24 @@ import Controller.admin.BankController;
 import Controller.admin.BankFile;
 import Controller.game.WindowCloseGuard;
 import Controller.menu.MainMenuController;
+import View.material.Typography;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.layout.Region;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 /**
  * The JavaFX application: creates the primary window and shows the first scene.
  */
 public class LudoApp extends Application {
+
+    private static final double START_WIDTH = 1024;
+    private static final double START_HEIGHT = 700;
 
     @Override
     public void start(Stage stage) {
@@ -35,10 +41,12 @@ public class LudoApp extends Application {
         }
         // Set the window title
         stage.setTitle("Ludo – Team Sloth");
-        // Create an 800x600 scene; its root is replaced by whichever screen is shown
-        Scene scene = new Scene(new Region(), 800, 600);
-        // Apply the shared look (white background, chunky square buttons)
+        // Create the scene; its root is replaced by whichever screen is shown
+        Scene scene = new Scene(new Region(), START_WIDTH, START_HEIGHT);
+        // Apply the shared Material look
+        Typography.load();
         scene.getStylesheets().add(getClass().getResource("/View/ludo.css").toExternalForm());
+        DeveloperPreviews.applyTheme(getParameters().getRaw(), scene);
         // Screens switch by replacing the scene's root, so the window keeps its size and maximised state
         Consumer<Parent> showScreen = scene::setRoot;
         // Show the first screen: a screen picked for development, or the Main Menu
@@ -56,11 +64,25 @@ public class LudoApp extends Application {
         stage.setMinHeight(480);
         // Show the window
         stage.show();
+        fitToScreen(stage);
         if (bankController.wasRestored()) {
             // Show an alert message if the bank was tampered with
             // And notify the user that the factory bank was restored
             new Alert(Alert.AlertType.INFORMATION, "The question bank was tampered with," +
                     " as a result, the factory bank was restored").showAndWait();
+        }
+    }
+
+    /** Makes a window that is larger than its screen fit the space the taskbar and docks leave free. */
+    private static void fitToScreen(Stage stage) {
+        Rectangle2D free = Screen.getPrimary().getVisualBounds();
+        if (stage.getWidth() > free.getWidth()) {
+            stage.setWidth(free.getWidth());
+            stage.setX(free.getMinX());
+        }
+        if (stage.getHeight() > free.getHeight()) {
+            stage.setHeight(free.getHeight());
+            stage.setY(free.getMinY());
         }
     }
 

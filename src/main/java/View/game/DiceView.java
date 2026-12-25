@@ -56,9 +56,9 @@ public class DiceView {
     private static final double COMPACT_SPACING = 4;
     private static final String COMPACT_DIE_STYLE =
             "-fx-min-width: 50; -fx-min-height: 50; -fx-max-width: 50; -fx-max-height: 50;";
-    private static final String COMPACT_VALUE_STYLE = "-fx-font-size: 30px;";
+    private static final String COMPACT_VALUE_STYLE = "-fx-font-size: 24px;";
     private static final String COMPACT_MOVE_STYLE = "-fx-font-size: 14px;";
-    private static final String COMPACT_ROLL_STYLE = "-fx-pref-height: 48; -fx-font-size: 20px;";
+    private static final String COMPACT_ROLL_STYLE = "-fx-pref-height: 40;";
 
     private final Label available;
     private final Label resultCaption;
@@ -310,7 +310,7 @@ public class DiceView {
         specialLabel.setStyle(medium ? COMPACT_VALUE_STYLE : "");
         moveLabel.setStyle(medium ? COMPACT_MOVE_STYLE : "");
         rollButton.setStyle(medium ? COMPACT_ROLL_STYLE : "");
-        // Roll's focus ring reaches 8 px outside the button; keep it clear of the note above
+        // Roll's focus ring reaches 5 px outside the button; keep it clear of the note above
         VBox.setMargin(rollButton, medium ? new Insets(SPACING - COMPACT_SPACING, 0, 0, 0) : null);
         if (ultraBoost) {
             if (!specialBox.getStyleClass().contains("dice-ultraboost")) {

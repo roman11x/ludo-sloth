@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
+import View.material.Typography;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
@@ -23,8 +24,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 
 /**
@@ -41,7 +40,6 @@ public class QuestionListView {
     private static final double CONTENT_MAX_WIDTH = 1100;
     private static final double MIN_TABLE_HEIGHT = 160;
     private static final double CELL_SIDE_PADDING = 16;
-    private static final double HEADER_FONT_SIZE = 14;
     private static final double HEADER_PADDING = 20;
     private static final int DELETE_PREVIEW_MAX_LENGTH = 200;
 
@@ -280,7 +278,7 @@ public class QuestionListView {
         column.setCellValueFactory(cell -> new SimpleStringProperty(value.apply(cell.getValue())));
         column.setCellFactory(c -> new WrappingCell(column, wrap));
         Text headerText = new Text(header);
-        headerText.setFont(Font.font(Font.getDefault().getFamily(), FontWeight.BOLD, HEADER_FONT_SIZE));
+        headerText.setFont(Typography.tableHeader());
         double headerWidth = Math.ceil(headerText.getLayoutBounds().getWidth()) + HEADER_PADDING;
         column.setMinWidth(Math.max(Math.min(width, 90), headerWidth));
         column.setPrefWidth(Math.max(width, headerWidth));

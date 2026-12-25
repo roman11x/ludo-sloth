@@ -83,6 +83,7 @@ public class QuestionFormView {
         Label choicesHint = new Label("Enter four distinct choices and select the circle next to the correct answer.");
         choicesHint.getStyleClass().add("ludo-hint");
         choicesHint.setWrapText(true);
+        choicesHint.setMinHeight(Region.USE_PREF_SIZE);
         VBox choicesRows = new VBox(8);
         for (int i = 0; i < CHOICE_COUNT; i++) {
             int number = i + 1;

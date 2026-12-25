@@ -1,0 +1,33 @@
+/* The dark built-in Montclair palette: replaces the application colours of ludo.css and nothing else.
+   The board and the players keep their colours. */
+
+.root {
+    -md-primary: #cdbdff;
+    -md-on-primary: #34275e;
+    -md-primary-container: #4a3e76;
+    -md-on-primary-container: #e7deff;
+    -md-secondary: #cac3dc;
+    -md-secondary-container: #494458;
+    -md-on-secondary-container: #e7dff8;
+    -md-tertiary-container: #633b4a;
+    -md-on-tertiary-container: #ffd9e4;
+    -md-surface: #141318;
+    -md-on-surface: #e6e1e9;
+    -md-on-surface-variant: #cac4cf;
+    -md-surface-container: #201f24;
+    -md-surface-container-high: #2b292f;
+    -md-outline: #938f99;
+    -md-outline-variant: #48454e;
+
+    /* State layers: the content colour at Material's opacity, drawn over the container. */
+    -app-hover-on-primary: #34275e14;
+    -app-hover-on-secondary-container: #e7dff814;
+    -app-hover-on-surface: #e6e1e914;
+    -app-pressed-on-primary: #34275e1a;
+    -app-pressed-on-secondary-container: #e7dff81a;
+    -app-pressed-on-surface: #e6e1e91a;
+
+    /* Disabled controls: 10% container, 38% content. */
+    -app-disabled-container: #e6e1e91a;
+    -app-disabled-content: #cac4cf61;
+}

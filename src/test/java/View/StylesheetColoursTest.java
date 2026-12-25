@@ -43,11 +43,7 @@ class StylesheetColoursTest {
 
     @BeforeAll
     static void readStylesheet() throws IOException {
-        String css;
-        try (InputStream file = StylesheetColoursTest.class.getResourceAsStream("/View/ludo.css")) {
-            css = new String(file.readAllBytes(), StandardCharsets.UTF_8);
-        }
-        css = css.replaceAll("(?s)/\\*.*?\\*/", "");
+        String css = readWithoutComments("/View/ludo.css");
         List<MatchResult> roots = ROOT_BLOCK.matcher(css).results().toList();
         assertEquals(1, roots.size(), "ludo.css should have exactly one .root block");
         definitions = roots.get(0).group(1);
@@ -96,6 +92,24 @@ class StylesheetColoursTest {
         assertFalse(fixedColours.isEmpty(), ".root should define the board and player colours");
         for (MatchResult colour : fixedColours) {
             assertTrue(names(colour.group(2)).isEmpty(), colour.group() + " should be a colour of its own");
+        }
+    }
+
+    @Test
+    void darkThemeReplacesEveryApplicationColourAndNothingElse() throws IOException {
+        String dark = readWithoutComments("/View/theme-dark.css");
+        List<MatchResult> roots = ROOT_BLOCK.matcher(dark).results().toList();
+        assertEquals(1, roots.size(), "theme-dark.css should have exactly one .root block");
+        assertEquals("", dark.replace(roots.get(0).group(), "").strip(), "theme-dark.css should only set colours");
+        Set<String> application = names(definitions);
+        application.removeIf(name -> name.startsWith("-board-") || name.startsWith("-player-"));
+        assertEquals(application, names(roots.get(0).group(1)));
+    }
+
+    private static String readWithoutComments(String resource) throws IOException {
+        try (InputStream file = StylesheetColoursTest.class.getResourceAsStream(resource)) {
+            String css = new String(file.readAllBytes(), StandardCharsets.UTF_8);
+            return css.replaceAll("(?s)/\\*.*?\\*/", "");
         }
     }
 
