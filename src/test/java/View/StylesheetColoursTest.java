@@ -25,11 +25,18 @@ class StylesheetColoursTest {
 
     private static final Pattern ROOT_BLOCK = Pattern.compile("\\.root \\{(.*?)\\}", Pattern.DOTALL);
     private static final Pattern COLOUR_NAME = Pattern.compile("(?<![\\w.-])-(?:md|app|board|player)-[a-z-]+");
-    // A hex colour, a colour function or one of the plain names used before the colours were named
-    private static final Pattern LITERAL_COLOUR =
-            Pattern.compile("#[0-9a-fA-F]{3,8}\\b|\\b(?:rgba?|hsba?)\\(|(?<![\\w-])(?:white|black)(?![\\w-])");
-    // A rule for the board itself; the screen around the board follows the application colours
-    private static final Pattern BOARD_RULE = Pattern.compile("(\\.board-[^{}]*)\\{([^}]*)\\}");
+    // A property whose value is a colour, with that value
+    private static final Pattern COLOUR_PROPERTY = Pattern.compile(
+            "(-fx-(?:[a-z-]*-)?(?:color|fill|stroke|accent|background)|-ludo-[a-z]+):([^;]*);");
+    // Inside such a value: a hex colour, a colour function, or a bare word such as red or lightgray.
+    // Our own names start with "-", so they never match; other functions, such as derive(), are allowed.
+    private static final Pattern LITERAL_COLOUR = Pattern.compile(
+            "#[0-9a-fA-F]+|\\b(?:rgba?|hsba?)\\(|(?<![\\w-])(?!transparent\\b)[a-zA-Z]+\\b(?![\\w(-])");
+    // A rule for the board or a player; the screen around the board follows the application colours
+    private static final Pattern FIXED_COLOUR_RULE =
+            Pattern.compile("([^{}]*\\.(?:board|tint|player)-[^{}]*)\\{([^}]*)\\}");
+    // A board or player colour in the .root block, with its value
+    private static final Pattern FIXED_COLOUR = Pattern.compile("(-(?:board|player)-[a-z-]+):([^;]*);");
 
     private static String definitions;
     private static String rules;
@@ -49,7 +56,12 @@ class StylesheetColoursTest {
 
     @Test
     void rulesUseNamedColoursOnly() {
-        assertEquals(List.of(), LITERAL_COLOUR.matcher(rules).results().map(MatchResult::group).toList());
+        List<MatchResult> properties = COLOUR_PROPERTY.matcher(rules).results().toList();
+        assertFalse(properties.isEmpty(), "ludo.css should set colours");
+        for (MatchResult property : properties) {
+            assertFalse(LITERAL_COLOUR.matcher(property.group(2)).find(),
+                    property.group() + " should use a colour named in .root");
+        }
     }
 
     @Test
@@ -67,14 +79,23 @@ class StylesheetColoursTest {
     }
 
     @Test
-    void boardRulesNeverUseApplicationColours() {
-        List<MatchResult> boardRules = BOARD_RULE.matcher(rules).results().toList();
-        assertFalse(boardRules.isEmpty(), "ludo.css should have rules for the board");
-        for (MatchResult rule : boardRules) {
+    void boardAndPlayerRulesUseFixedColoursOnly() {
+        List<MatchResult> fixedRules = FIXED_COLOUR_RULE.matcher(rules).results().toList();
+        assertFalse(fixedRules.isEmpty(), "ludo.css should have rules for the board and the players");
+        for (MatchResult rule : fixedRules) {
             for (String name : names(rule.group(2))) {
                 assertTrue(name.startsWith("-board-") || name.startsWith("-player-"),
                         rule.group(1).strip() + " uses " + name + ", which a theme can change");
             }
+        }
+    }
+
+    @Test
+    void boardAndPlayerColoursAreNotDefinedFromThemeColours() {
+        List<MatchResult> fixedColours = FIXED_COLOUR.matcher(definitions).results().toList();
+        assertFalse(fixedColours.isEmpty(), ".root should define the board and player colours");
+        for (MatchResult colour : fixedColours) {
+            assertTrue(names(colour.group(2)).isEmpty(), colour.group() + " should be a colour of its own");
         }
     }
 
