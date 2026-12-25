@@ -1,0 +1,274 @@
+package View.game;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+
+import View.game.BoardView.BoardSquare;
+import View.game.BoardView.GridStep;
+import javafx.application.Platform;
+import javafx.event.Event;
+import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.text.Text;
+import javafx.stage.Stage;
+
+/**
+ * The enlarged preview of a crowded square on a live board in the smallest window (opt in with
+ * {@code -Dsloth.fx.tests=true}). Two squares, A and B, hold five pieces each.
+ */
+@EnabledIfSystemProperty(named = "sloth.fx.tests", matches = "true")
+class CrowdedSquareUiTest {
+
+    private static final int GRID = 19;
+    private static final GridStep A = new GridStep(9, 2);
+    private static final GridStep B = new GridStep(9, 16);
+    private static final GridStep EMPTY = new GridStep(9, 9);
+    private static final String PIECES_ON_A = "red1 green1 yellow1 blue1 red2";
+    private static final String PIECES_ON_B = "red3 green2 yellow2 blue2 green3";
+
+    private final List<String> chosen = new ArrayList<>();
+    private BoardView view;
+    private Stage stage;
+    private Node boardArea;
+    private Node preview;
+
+    @BeforeEach
+    void showBoard() throws Exception {
+        try {
+            CompletableFuture<Void> ready = new CompletableFuture<>();
+            Platform.startup(() -> {
+                Platform.setImplicitExit(false);
+                ready.complete(null);
+            });
+            ready.get(15, TimeUnit.SECONDS);
+        } catch (IllegalStateException alreadyRunning) {
+            // JavaFX was started by an earlier test in the same JVM
+        }
+        fx(() -> {
+            view = new BoardView();
+            List<BoardSquare> squares = new ArrayList<>();
+            for (int column = 0; column < GRID; column++) {
+                squares.add(new BoardSquare(A.row(), column, "path", null, null, null));
+            }
+            view.showBoard(GRID, squares);
+            place(A, PIECES_ON_A);
+            place(B, PIECES_ON_B);
+            view.setOnPieceChosen((colour, number) -> chosen.add(colour.toLowerCase() + number));
+            Scene scene = new Scene(view.getRoot(), 484, 441);
+            scene.getStylesheets().add(BoardView.class.getResource("/View/ludo.css").toExternalForm());
+            stage = new Stage();
+            stage.setScene(scene);
+            stage.show();
+            view.getRoot().applyCss();
+            view.getRoot().layout();
+            preview = view.getRoot().lookup(".crowded-preview");
+            boardArea = preview.getParent();
+            // Green 1 stands on A, green 2 and 3 on B
+            view.setSelectablePieces("green", List.of(1, 2, 3));
+            return null;
+        });
+    }
+
+    @AfterEach
+    void closeBoard() throws Exception {
+        fx(() -> {
+            stage.close();
+            return null;
+        });
+    }
+
+    @Test
+    void keyboardFocusReplacesTheSquareUnderAStillMouse() throws Exception {
+        fx(() -> {
+            moveMouseTo(A);
+            assertEquals(PIECES_ON_A, shown());
+            focus("Green piece 2");
+            pressKey(KeyCode.TAB);
+            assertEquals(PIECES_ON_B, shown(), "the mouse still rests on A");
+            return null;
+        });
+    }
+
+    @Test
+    void movingTheMouseReplacesTheFocusedSquare() throws Exception {
+        fx(() -> {
+            focus("Green piece 2");
+            pressKey(KeyCode.TAB);
+            assertEquals(PIECES_ON_B, shown());
+            moveMouseTo(A);
+            assertEquals(PIECES_ON_A, shown(), "the focus is still on B");
+            pressKey(KeyCode.TAB);
+            assertEquals(PIECES_ON_B, shown());
+            moveMouseTo(EMPTY);
+            assertFalse(preview.isVisible());
+            return null;
+        });
+    }
+
+    @Test
+    void keyboardFocusOnAnUncrowdedSquareClosesTheMousePreview() throws Exception {
+        fx(() -> {
+            view.showPiece("green", 4, EMPTY.row(), EMPTY.column());
+            view.setSelectablePieces("green", List.of(1, 4));
+            moveMouseTo(A);
+            assertEquals(PIECES_ON_A, shown());
+            focus("Green piece 4");
+            pressKey(KeyCode.TAB);
+            assertFalse(preview.isVisible());
+            moveMouseTo(A);
+            assertEquals(PIECES_ON_A, shown());
+            return null;
+        });
+    }
+
+    @Test
+    void clickingAnEnlargedPieceChoosesThatPieceAndCloses() throws Exception {
+        fx(() -> {
+            for (String piece : List.of("green2", "green3")) {
+                chosen.clear();
+                moveMouseTo(B);
+                click(piece);
+                assertEquals(List.of(piece), chosen);
+                assertFalse(preview.isVisible(), "the preview would hide the moving piece");
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void unavailablePiecesCannotBeChosen() throws Exception {
+        fx(() -> {
+            moveMouseTo(B);
+            for (String piece : List.of("red3", "yellow2", "blue2")) {
+                click(piece);
+            }
+            assertEquals(List.of(), chosen);
+            assertTrue(preview.isVisible());
+            view.clearSelectablePieces();
+            click("green2");
+            assertEquals(List.of(), chosen, "no piece can move now");
+            return null;
+        });
+    }
+
+    @Test
+    void choosingWithTheKeyboardClosesAndTheNextChoiceOpensAgain() throws Exception {
+        fx(() -> {
+            focus("Green piece 1");
+            pressKey(KeyCode.ENTER);
+            assertEquals(List.of("green1"), chosen);
+            assertFalse(preview.isVisible());
+            // The same piece again, after an extra roll; it never lost the focus
+            view.setSelectablePieces("green", List.of(1, 2));
+            assertEquals(PIECES_ON_A, shown());
+            return null;
+        });
+    }
+
+    @Test
+    void previewStaysClosedAfterAMoveAndThenShowsWhoIsLeft() throws Exception {
+        CompletableFuture<Void> arrived = new CompletableFuture<>();
+        fx(() -> {
+            moveMouseTo(A);
+            view.animatePiece("green", 1, List.of(new GridStep(9, 3), new GridStep(9, 4)),
+                    () -> arrived.complete(null));
+            assertFalse(preview.isVisible());
+            return null;
+        });
+        arrived.get(10, TimeUnit.SECONDS);
+        fx(() -> {
+            assertFalse(preview.isVisible());
+            moveMouseTo(A);
+            assertEquals("red1 yellow1 blue1 red2", shown());
+            return null;
+        });
+    }
+
+    private void place(GridStep square, String names) {
+        for (String name : names.split(" ")) {
+            view.showPiece(name.substring(0, name.length() - 1),
+                    Integer.parseInt(name.substring(name.length() - 1)), square.row(), square.column());
+        }
+    }
+
+    private void moveMouseTo(GridStep square) {
+        double cell = boardArea.getLayoutBounds().getWidth() / GRID;
+        fireMouse(boardArea, MouseEvent.MOUSE_MOVED,
+                new Point2D((square.column() + 0.5) * cell, (square.row() + 0.5) * cell));
+    }
+
+    private void click(String piece) {
+        Node node = enlarged().get(names().indexOf(piece));
+        Bounds bounds = node.getLayoutBounds();
+        fireMouse(node, MouseEvent.MOUSE_CLICKED, new Point2D(bounds.getCenterX(), bounds.getCenterY()));
+    }
+
+    private static void fireMouse(Node node, javafx.event.EventType<MouseEvent> type, Point2D point) {
+        Point2D scene = node.localToScene(point);
+        Event.fireEvent(node, new MouseEvent(type, scene.getX(), scene.getY(), scene.getX(), scene.getY(),
+                MouseButton.PRIMARY, 1, false, false, false, false, false, false, false, false, false, true, null));
+    }
+
+    private void focus(String accessibleName) {
+        view.getRoot().lookupAll(".board-piece").stream()
+                .filter(node -> node.getAccessibleText().startsWith(accessibleName))
+                .findFirst().orElseThrow().requestFocus();
+    }
+
+    /** Presses a key on the focused piece. Tab is stopped there: only which device was used matters. */
+    private void pressKey(KeyCode key) {
+        Node focused = stage.getScene().getFocusOwner();
+        focused.addEventHandler(KeyEvent.KEY_PRESSED, Event::consume);
+        Event.fireEvent(focused, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false, false, false, false));
+    }
+
+    private String shown() {
+        assertTrue(preview.isVisible(), "the preview should be open");
+        return String.join(" ", names());
+    }
+
+    /** The enlarged pieces in order, such as "green2". */
+    private List<String> names() {
+        return enlarged().stream().map(piece -> {
+            Text number = (Text) piece.lookup(".board-piece-number");
+            String colour = number.getStyleClass().stream()
+                    .filter(style -> style.startsWith("board-piece-number-")).findFirst().orElseThrow();
+            return colour.substring("board-piece-number-".length()) + number.getText();
+        }).collect(Collectors.toList());
+    }
+
+    private List<Node> enlarged() {
+        return List.copyOf(preview.lookupAll(".crowded-preview-piece"));
+    }
+
+    private static <T> T fx(Supplier<T> action) throws Exception {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                result.complete(action.get());
+            } catch (Throwable failure) {
+                result.completeExceptionally(failure);
+            }
+        });
+        return result.get(10, TimeUnit.SECONDS);
+    }
+}

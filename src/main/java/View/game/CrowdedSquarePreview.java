@@ -20,7 +20,7 @@ import javafx.util.Duration;
 /**
  * Shows the pieces of a crowded square enlarged beside it, when they are too small to read on the
  * board. It opens while the mouse is over the square, or while one of its pieces has the keyboard
- * focus. A piece that can move can be clicked here as well as on the board.
+ * focus: whichever of the two the player used last decides. A piece that can move can be clicked here as well as on the board.
  * <p>
  * It never covers the square itself, so a click aimed at a small piece still reaches that piece.
  */
@@ -98,6 +98,9 @@ final class CrowdedSquarePreview extends VBox {
     private void setUsingKeyboard(boolean usingKeyboard) {
         if (this.usingKeyboard != usingKeyboard) {
             this.usingKeyboard = usingKeyboard;
+            // The square under a resting mouse counts again only once the mouse moves
+            hovered = null;
+            closing.stop();
             refresh();
         }
     }
@@ -112,6 +115,14 @@ final class CrowdedSquarePreview extends VBox {
     /** Tells the preview which square's piece has the keyboard focus, or {@code null} for none. */
     void setFocused(Cell cell) {
         focused = cell;
+        refresh();
+    }
+
+    /** Closes the preview until the mouse or the focus reaches a crowded square again. */
+    void close() {
+        closing.stop();
+        hovered = null;
+        focused = null;
         refresh();
     }
 
@@ -140,7 +151,7 @@ final class CrowdedSquarePreview extends VBox {
 
     /** Shows the pieces as they are now, or closes the preview if they no longer need it. */
     void refresh() {
-        Cell cell = hovered != null ? hovered : usingKeyboard ? focused : null;
+        Cell cell = usingKeyboard ? focused : hovered;
         double cellSize = board.getWidth() / gridSize;
         List<Piece> pieces = cell == null ? List.of() : piecesAt.apply(cell);
         if (!isNeeded(pieces, cellSize)) {

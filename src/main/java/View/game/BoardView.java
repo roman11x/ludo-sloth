@@ -427,6 +427,7 @@ public class BoardView {
 
         int startRow = node.row;
         int startCol = node.column;
+        crowdedPreview.close();
         movingNode = node;
         movingDestinationRow = destination.row();
         movingDestinationColumn = destination.column();
@@ -575,6 +576,8 @@ public class BoardView {
         crowdedPreview.refresh();
         if (first != null) {
             first.requestFocus();
+            // Also when it already had the focus, which is then not reported again
+            crowdedPreview.setFocused(new CrowdedSquarePreview.Cell(first.row, first.column));
         }
     }
 
@@ -611,6 +614,8 @@ public class BoardView {
 
     private void choose(PieceNode node) {
         if (node.selectable && onPieceChosen != null) {
+            // It would hide the board while the piece moves
+            crowdedPreview.close();
             onPieceChosen.accept(COLOUR_NAMES[node.colourIndex], node.number);
         }
     }
