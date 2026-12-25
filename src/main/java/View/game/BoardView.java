@@ -106,8 +106,11 @@ public class BoardView {
     private static final double QUESTION_BADGE_SIZE = 29;
     private static final int CASTLE_CELLS = 6;
     private static final double CASTLE_INSET = 30;
-    // Set on the screen in a small window; the stylesheet has the compact sizes
+    // Set on the screen in a small or a large window; the stylesheet has the sizes for them
     private static final PseudoClass COMPACT = PseudoClass.getPseudoClass("compact");
+    private static final PseudoClass LARGE = PseudoClass.getPseudoClass("large");
+    private static final double TURN_CIRCLE_RADIUS = 9;
+    private static final double LARGE_TURN_CIRCLE_RADIUS = 12;
     private static final String MAIN_MENU_TEXT = "Back to Main Menu";
     private static final double MIN_MESSAGE_HEIGHT = 40;
 
@@ -145,7 +148,7 @@ public class BoardView {
     private final DiceView diceView = new DiceView();
     private final Button mainMenuButton = new Button(MAIN_MENU_TEXT);
     private final Label turnLine = new Label();
-    private final Circle turnCircle = new Circle(9);
+    private final Circle turnCircle = new Circle(TURN_CIRCLE_RADIUS);
     private final Label turnColour = new Label();
     private final Label elapsedTime = new Label(formatElapsed(0));
     private final Label messagesHeading = text("Messages", "ludo-section-label");
@@ -225,12 +228,14 @@ public class BoardView {
         root.getStyleClass().addAll("ludo-setup", "ludo-board-screen");
     }
 
-    /** Switches the parts around the board between their full and their compact form. */
+    /** Draws the parts around the board in the size that suits the arrangement. */
     private void arranged(BoardLayoutPane.Arrangement arrangement) {
-        boolean compact = arrangement.isCompact();
-        root.pseudoClassStateChanged(COMPACT, compact);
-        diceView.setCompact(compact);
-        messagesHeading.setVisible(!compact);
+        PanelSize size = arrangement.panelSize();
+        root.pseudoClassStateChanged(COMPACT, size == PanelSize.COMPACT);
+        root.pseudoClassStateChanged(LARGE, size == PanelSize.LARGE);
+        diceView.setSize(size);
+        turnCircle.setRadius(size == PanelSize.LARGE ? LARGE_TURN_CIRCLE_RADIUS : TURN_CIRCLE_RADIUS);
+        messagesHeading.setVisible(size != PanelSize.COMPACT);
         mainMenuButton.setText(arrangement == BoardLayoutPane.Arrangement.SLIM ? "Main Menu" : MAIN_MENU_TEXT);
     }
 

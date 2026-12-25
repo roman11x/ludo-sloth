@@ -9,7 +9,7 @@ import javafx.scene.layout.Region;
  * Arranges the parts of the game screen so the whole board is always visible (UI-016): the bar at
  * the top, the board, and the side panel's dice, messages and Main Menu button.
  * <p>
- * There are three {@linkplain Arrangement arrangements}, chosen only from the window's size and the
+ * There are four {@linkplain Arrangement arrangements}, chosen only from the window's size and the
  * board's grid, so the screen never rearranges itself while a turn is played. When the room runs
  * out the messages give way first; they scroll. This class only places nodes; what they show is up
  * to {@link BoardView}.
@@ -18,16 +18,23 @@ final class BoardLayoutPane extends Region {
 
     /** Where the side panel goes. */
     enum Arrangement {
-        /** Full-size panel beside the board: the usual window. */
-        BESIDE,
+        /** Wide panel with larger controls beside the board: a large window. */
+        LARGE(PanelSize.LARGE),
+        /** Panel beside the board: the usual window. */
+        BESIDE(PanelSize.REGULAR),
         /** Narrow, compact panel beside the board: a small window. */
-        SLIM,
+        SLIM(PanelSize.COMPACT),
         /** Compact panel under the board: a tall, narrow window. */
-        BELOW;
+        BELOW(PanelSize.COMPACT);
 
-        /** Whether the dice and the Main Menu button use their compact form. */
-        boolean isCompact() {
-            return this != BESIDE;
+        private final PanelSize panelSize;
+
+        Arrangement(PanelSize panelSize) {
+            this.panelSize = panelSize;
+        }
+
+        PanelSize panelSize() {
+            return panelSize;
         }
     }
 
@@ -44,8 +51,17 @@ final class BoardLayoutPane extends Region {
     // panel can still prevent it
     static final double MIN_CELL = 17;
 
+    // A roomier arrangement may cost the board this part of its size, and no more. Without the limit
+    // the board would shrink suddenly while the window grows.
+    static final double MAX_BOARD_LOSS = 0.06;
+
+    // For each of the two larger panels: its width, and its height with every line a turn can show.
+    // The large panel widens with the board.
+    private static final double MIN_LARGE_SIDE_WIDTH = 360;
+    private static final double MAX_LARGE_SIDE_WIDTH = 480;
+    private static final double LARGE_SIDE_PART = 0.38;
+    private static final double LARGE_SIDE_HEIGHT = 780;
     private static final double SIDE_WIDTH = 250;
-    // The panel beside the board at full size, with every line a turn can show
     private static final double SIDE_HEIGHT = 490;
     private static final double SLIM_WIDTH = 160;
     // The narrowest panel in which both dice names still show whole
@@ -53,13 +69,38 @@ final class BoardLayoutPane extends Region {
     private static final double BELOW_HEIGHT = 236;
     private static final double BELOW_DICE_WIDTH = 230;
 
-    private static final double PADDING = 16;
-    private static final double COMPACT_PADDING = 8;
-    private static final double GAP = 12;
-    private static final double SIDE_GAP = 16;
-    private static final double COMPACT_GAP = 8;
-    private static final double BAR_HEIGHT = 60;
-    private static final double COMPACT_BAR_HEIGHT = 52;
+    /**
+     * The space around and between the parts.
+     *
+     * @param padding   around everything
+     * @param barHeight height of the bar at the top
+     * @param gap       under the bar
+     * @param sideGap   between the board and the panel, and between the parts of the panel
+     */
+    private record Spacing(double padding, double barHeight, double gap, double sideGap) {
+
+        private static final Spacing LARGE = new Spacing(24, 84, 16, 24);
+        private static final Spacing REGULAR = new Spacing(16, 60, 12, 16);
+        private static final Spacing COMPACT = new Spacing(8, 52, 8, 8);
+
+        private static Spacing of(PanelSize size) {
+            return switch (size) {
+                case LARGE -> LARGE;
+                case REGULAR -> REGULAR;
+                case COMPACT -> COMPACT;
+            };
+        }
+
+        /** What is left of the window's height under the bar. */
+        private double roomHigh(double height) {
+            return height - 2 * padding - barHeight - gap;
+        }
+
+        /** The width left for a board with a panel beside it. */
+        private double roomWide(double width, double sideWidth) {
+            return width - 2 * padding - sideGap - sideWidth;
+        }
+    }
 
     private final Region bar;
     private final Region board;
@@ -112,28 +153,43 @@ final class BoardLayoutPane extends Region {
     }
 
     /**
-     * Chooses the arrangement for a window: the full-size panel if it and a readable board both fit;
-     * otherwise whichever compact arrangement leaves the larger board.
+     * Chooses the arrangement for a window: the largest panel that fits and costs the board almost
+     * nothing; otherwise whichever compact arrangement leaves the larger board.
      */
     static Plan plan(double width, double height, int gridSize) {
-        double readableBoard = gridSize * MIN_CELL;
-        double roomHigh = height - 2 * PADDING - BAR_HEIGHT - GAP;
-        double beside = Math.min(width - 2 * PADDING - SIDE_GAP - SIDE_WIDTH, roomHigh);
-        if (roomHigh >= SIDE_HEIGHT && beside >= readableBoard) {
-            return new Plan(Arrangement.BESIDE, beside, SIDE_WIDTH);
+        Plan compact = compactPlan(width, height, gridSize);
+        double beside = boardBeside(Spacing.REGULAR, width, height, SIDE_WIDTH, SIDE_HEIGHT);
+        if (beside < gridSize * MIN_CELL || beside < compact.boardSize() * (1 - MAX_BOARD_LOSS)) {
+            return compact;
         }
+        double largeSide = clamp(Spacing.LARGE.roomHigh(height) * LARGE_SIDE_PART,
+                MIN_LARGE_SIDE_WIDTH, MAX_LARGE_SIDE_WIDTH);
+        double large = boardBeside(Spacing.LARGE, width, height, largeSide, LARGE_SIDE_HEIGHT);
+        return large < beside * (1 - MAX_BOARD_LOSS)
+                ? new Plan(Arrangement.BESIDE, beside, SIDE_WIDTH)
+                : new Plan(Arrangement.LARGE, large, largeSide);
+    }
 
-        double compactWide = width - 2 * COMPACT_PADDING;
-        double compactHigh = height - 2 * COMPACT_PADDING - COMPACT_BAR_HEIGHT - COMPACT_GAP;
+    /** The board next to a panel of this size, or 0 if the window is too low for the panel. */
+    private static double boardBeside(Spacing spacing, double width, double height, double sideWidth,
+                                      double sideHeight) {
+        double roomHigh = spacing.roomHigh(height);
+        return roomHigh < sideHeight ? 0 : Math.max(0, Math.min(spacing.roomWide(width, sideWidth), roomHigh));
+    }
+
+    private static Plan compactPlan(double width, double height, int gridSize) {
+        Spacing spacing = Spacing.COMPACT;
+        double readableBoard = gridSize * MIN_CELL;
+        double roomHigh = spacing.roomHigh(height);
         // The panel takes the width the board cannot use, and gives some back to a board that is
         // still too small to read
-        double forBoardAndSide = compactWide - COMPACT_GAP;
-        double sideWidth = clamp(forBoardAndSide - compactHigh, SLIM_WIDTH, SIDE_WIDTH);
+        double forBoardAndSide = spacing.roomWide(width, 0);
+        double sideWidth = clamp(forBoardAndSide - roomHigh, SLIM_WIDTH, SIDE_WIDTH);
         if (forBoardAndSide - sideWidth < readableBoard) {
             sideWidth = clamp(forBoardAndSide - readableBoard, MIN_SLIM_WIDTH, sideWidth);
         }
-        double slim = Math.min(forBoardAndSide - sideWidth, compactHigh);
-        double below = Math.min(compactWide, compactHigh - COMPACT_GAP - BELOW_HEIGHT);
+        double slim = Math.min(forBoardAndSide - sideWidth, roomHigh);
+        double below = Math.min(width - 2 * spacing.padding(), roomHigh - spacing.gap() - BELOW_HEIGHT);
         return below > slim
                 ? new Plan(Arrangement.BELOW, Math.max(0, below), 0)
                 : new Plan(Arrangement.SLIM, Math.max(0, slim), sideWidth);
@@ -148,13 +204,13 @@ final class BoardLayoutPane extends Region {
         if (plan == null) {
             return;
         }
-        boolean compact = plan.arrangement().isCompact();
-        double padding = compact ? COMPACT_PADDING : PADDING;
-        double gap = compact ? COMPACT_GAP : GAP;
-        double barHeight = compact ? COMPACT_BAR_HEIGHT : BAR_HEIGHT;
+        Spacing spacing = Spacing.of(plan.arrangement().panelSize());
+        double padding = spacing.padding();
+        double gap = spacing.gap();
+        double barHeight = spacing.barHeight();
         double boardSize = plan.boardSize();
         double top = padding + barHeight + gap;
-        double roomHigh = getHeight() - padding - top;
+        double roomHigh = spacing.roomHigh(getHeight());
 
         if (plan.arrangement() == Arrangement.BELOW) {
             double wide = getWidth() - 2 * padding;
@@ -169,17 +225,16 @@ final class BoardLayoutPane extends Region {
         }
 
         // Beside each other and centred, the bar as wide as both
-        double sideGap = compact ? COMPACT_GAP : SIDE_GAP;
+        double sideGap = spacing.sideGap();
         double wide = boardSize + sideGap + plan.sideWidth();
         double left = (getWidth() - wide) / 2;
         place(bar, left, padding, wide, barHeight);
         place(board, left, top + (roomHigh - boardSize) / 2, boardSize, boardSize);
         double sideLeft = left + boardSize + sideGap;
-        double sideGapHigh = compact ? COMPACT_GAP : SIDE_GAP;
         double diceHeight = Math.min(roomHigh, dice.prefHeight(plan.sideWidth()));
         place(dice, sideLeft, top, plan.sideWidth(), diceHeight);
-        double below = top + diceHeight + sideGapHigh;
-        stack(sideLeft, below, plan.sideWidth(), top + roomHigh - below, sideGapHigh, false);
+        double below = top + diceHeight + sideGap;
+        stack(sideLeft, below, plan.sideWidth(), top + roomHigh - below, sideGap, false);
     }
 
     /**

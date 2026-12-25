@@ -2,6 +2,7 @@ package View.game;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,15 +24,21 @@ class BoardLayoutPaneTest {
 
     @ParameterizedTest
     @CsvSource({
-            // The window the application opens with, and a full HD one
+            // Full HD and 2560×1440 screens, less the title bar and taskbar
+            "1920, 1001, LARGE",
+            "2560, 1360, LARGE",
+            // The window the application opens with
             "1024, 661, BESIDE",
-            "1920, 1040, BESIDE",
+            "1366, 700, BESIDE",
+            // High enough for the large panel, but it would take too much from the board
+            "1200, 1001, BESIDE",
             // Too low for the full panel, though wide enough
             "800, 561, SLIM",
             "1000, 450, SLIM",
             "484, 441, SLIM",
             // Too narrow for a panel beside the board
             "560, 800, BELOW",
+            "621, 1000, BELOW",
             "484, 1000, BELOW"})
     void choosesTheArrangementFromTheWindow(double width, double height, Arrangement expected) {
         assertEquals(expected, BoardLayoutPane.plan(width, height, HARD).arrangement());
@@ -47,8 +54,8 @@ class BoardLayoutPaneTest {
     @Test
     void boardAndPanelAlwaysFitTheWindow() {
         for (int gridSize : new int[]{EASY, MEDIUM, HARD}) {
-            for (double width = SMALLEST_WIDTH; width <= 2000; width += 7) {
-                for (double height = SMALLEST_HEIGHT; height <= 1200; height += 7) {
+            for (double width = SMALLEST_WIDTH; width <= 2600; width += 7) {
+                for (double height = SMALLEST_HEIGHT; height <= 1500; height += 7) {
                     Plan plan = BoardLayoutPane.plan(width, height, gridSize);
                     String window = width + "×" + height + ", grid " + gridSize + ": " + plan;
                     assertTrue(plan.boardSize() >= gridSize * BoardLayoutPane.MIN_CELL, window);
@@ -69,5 +76,38 @@ class BoardLayoutPaneTest {
             before = plan.boardSize();
         }
         assertEquals(560 - 16, before);
+    }
+
+    @Test
+    void oneMorePixelOfWidthDoesNotHalveTheBoard() {
+        // The full panel used to return as soon as it left a barely readable board: 604, then 323
+        double narrower = BoardLayoutPane.plan(620, 1000, HARD).boardSize();
+        double wider = BoardLayoutPane.plan(621, 1000, HARD).boardSize();
+        assertTrue(wider >= narrower, narrower + " became " + wider);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {EASY, MEDIUM, HARD})
+    void enlargingTheWindowNeverCostsTheBoardMoreThanTheAllowedPart(int gridSize) {
+        for (double height = SMALLEST_HEIGHT; height <= 1500; height += 13) {
+            for (double width = SMALLEST_WIDTH; width <= 2600; width++) {
+                assertBoardKept(width, height, width + 1, height, gridSize);
+            }
+        }
+        for (double width = SMALLEST_WIDTH; width <= 2600; width += 13) {
+            for (double height = SMALLEST_HEIGHT; height <= 1500; height++) {
+                assertBoardKept(width, height, width, height + 1, gridSize);
+            }
+        }
+    }
+
+    private static void assertBoardKept(double width, double height, double newWidth, double newHeight, int gridSize) {
+        double before = BoardLayoutPane.plan(width, height, gridSize).boardSize();
+        double after = BoardLayoutPane.plan(newWidth, newHeight, gridSize).boardSize();
+        // One pixel more than the allowed part, because the window itself changed by one
+        if (after < before * (1 - BoardLayoutPane.MAX_BOARD_LOSS) - 1) {
+            fail("From " + width + "×" + height + " to " + newWidth + "×" + newHeight + " the board went from "
+                    + before + " to " + after);
+        }
     }
 }

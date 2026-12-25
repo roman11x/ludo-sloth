@@ -54,6 +54,10 @@ public class DiceView {
     private static final double SPACING = 10;
     // Medium layout, so two dice with their move and note fit the side panel at 800x600
     private static final double COMPACT_SPACING = 4;
+    private static final double LARGE_SPACING = 12;
+    private static final String LARGE_DIE_STYLE =
+            "-fx-min-width: 120; -fx-min-height: 120; -fx-max-width: 120; -fx-max-height: 120;";
+    private static final String LARGE_VALUE_STYLE = "-fx-font-size: 56px;";
     private static final double DICE_SPACING = 16;
     private static final double COMPACT_DICE_SPACING = 6;
     private static final String COMPACT_DIE_STYLE =
@@ -82,7 +86,7 @@ public class DiceView {
     private Mode mode = Mode.EASY;
     private boolean rollEnabled = true;
     private boolean effectResolving;
-    private boolean compact;
+    private PanelSize size = PanelSize.REGULAR;
     // The last two-dice roll shown, or null; kept so its lines can be written again in the other form
     private Move move;
 
@@ -324,11 +328,12 @@ public class DiceView {
     }
 
     /**
-     * Chooses the compact form, for a small window: no heading, smaller dice, each die's range under
-     * its name, and shorter lines for the move. Everything a turn needs is still shown whole.
+     * Sets how large the area is drawn. The compact form has no heading, smaller dice, each die's
+     * range under its name and shorter lines for the move; everything a turn needs is still shown
+     * whole. The large form has larger dice; its text sizes are in the stylesheet.
      */
-    void setCompact(boolean compact) {
-        this.compact = compact;
+    void setSize(PanelSize size) {
+        this.size = size;
         updateForm();
     }
 
@@ -338,22 +343,26 @@ public class DiceView {
         // Two dice, the move and its note must fit the side panel at the usual window size, so in
         // Medium each die's name carries its range (instead of the range line and the "Result"
         // caption) and the dice, the move line, the Roll button and the spacing are smaller.
-        boolean small = medium || compact;
+        boolean compact = size == PanelSize.COMPACT;
+        boolean large = size == PanelSize.LARGE;
+        boolean small = !large && (medium || compact);
         String range = compact ? "\n1–" : " 1–";
         heading.setVisible(!compact);
         available.setText("Standard die, 1–6");
         available.setVisible(!medium);
-        resultCaption.setVisible(!small);
+        resultCaption.setVisible(!medium && !compact);
         surpriseTag.setText(compact ? "SURPRISE TURN" : "SURPRISE TURN: UltraBoost");
         standardName.setText(medium ? "Standard" + range + STANDARD_FACES : "Standard");
         specialName.setText(specialName() + range + specialFaces());
         diceRow.setSpacing(compact ? COMPACT_DICE_SPACING : DICE_SPACING);
-        root.setSpacing(small ? COMPACT_SPACING : SPACING);
+        root.setSpacing(small ? COMPACT_SPACING : large ? LARGE_SPACING : SPACING);
+        String dieStyle = small ? COMPACT_DIE_STYLE : large ? LARGE_DIE_STYLE : "";
+        String valueStyle = small ? COMPACT_VALUE_STYLE : large ? LARGE_VALUE_STYLE : "";
         for (StackPane box : new StackPane[]{resultBox, specialBox}) {
-            box.setStyle(small ? COMPACT_DIE_STYLE : "");
+            box.setStyle(dieStyle);
         }
-        resultLabel.setStyle(small ? COMPACT_VALUE_STYLE : "");
-        specialLabel.setStyle(small ? COMPACT_VALUE_STYLE : "");
+        resultLabel.setStyle(valueStyle);
+        specialLabel.setStyle(valueStyle);
         moveLabel.setStyle(small ? COMPACT_MOVE_STYLE : "");
         rollButton.setStyle(small ? COMPACT_ROLL_STYLE : "");
         // Roll's focus ring reaches 5 px outside the button; keep it clear of the note above
@@ -445,6 +454,7 @@ public class DiceView {
     }
 
     private void writeMove() {
+        boolean compact = size == PanelSize.COMPACT;
         String sum = move.standard() + " × (" + move.special() + " − 1) = " + move.steps();
         String line = "Shared path: " + sum + (move.steps() == 1 ? " step" : " steps");
         String note = "Leaving the Castle and the Home Path use the Standard die only: " + move.standard() + ".";

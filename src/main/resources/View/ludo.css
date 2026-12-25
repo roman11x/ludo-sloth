@@ -627,12 +627,58 @@
 }
 
 .ludo-board-screen:compact .dice-move,
-.ludo-board-screen:compact .dice-move-note {
+.ludo-board-screen:compact .dice-move-note,
+.ludo-board-screen:large .dice-move,
+.ludo-board-screen:large .dice-move-note {
     -fx-text-alignment: center;
 }
 
 .ludo-board-screen:compact .dice-move-note {
     -fx-font-size: 12px;
+}
+
+/* The game screen in a large window. */
+.ludo-board-screen:large .ludo-panel {
+    -fx-background-radius: 20;
+    -fx-padding: 24;
+}
+
+.ludo-board-screen:large .game-bar {
+    -fx-background-radius: 20;
+    -fx-padding: 8 24 8 24;
+}
+
+.ludo-board-screen:large .ludo-turn-line,
+.ludo-board-screen:large .ludo-elapsed-time {
+    -fx-font-size: 32px;
+}
+
+.ludo-board-screen:large .ludo-section-label {
+    -fx-font-size: 22px;
+}
+
+.ludo-board-screen:large .ludo-message,
+.ludo-board-screen:large .ludo-summary-text,
+.ludo-board-screen:large .dice-move {
+    -fx-font-size: 20px;
+}
+
+.ludo-board-screen:large .dice-move-note {
+    -fx-font-size: 18px;
+}
+
+.ludo-board-screen:large .dice-name,
+.ludo-board-screen:large .ludo-hint,
+.ludo-board-screen:large .ludo-tag {
+    -fx-font-size: 16px;
+}
+
+.ludo-board-screen:large .ludo-button-primary,
+.ludo-board-screen:large .ludo-button-secondary {
+    /* As wide as the panel */
+    -fx-pref-width: 480;
+    -fx-pref-height: 72;
+    -fx-font-size: 20px;
 }
 
 .turn-colour {
