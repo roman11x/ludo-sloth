@@ -18,8 +18,8 @@ import javafx.stage.StageStyle;
 import javafx.stage.Window;
 
 /**
- * Gives windows that open over the application Material's look: rounded corners, no title bar, and
- * in alerts a badge instead of JavaFX's own icon. What the windows ask and how they close does not
+ * Gives windows that open over the application Material's look: rounded corners, no title bar, the
+ * application darkened behind them, and in alerts a badge instead of JavaFX's own icon. What the windows ask and how they close does not
  * change.
  */
 public final class MaterialDialog {
@@ -44,6 +44,7 @@ public final class MaterialDialog {
             pane.getStylesheets().add(MaterialDialog.class.getResource("/View/ludo.css").toExternalForm());
         } else {
             alert.initOwner(owner);
+            Scrim.darken(owner, alert.showingProperty());
         }
         alert.initStyle(windowStyle());
         pane.getScene().setFill(Color.TRANSPARENT);
@@ -60,12 +61,18 @@ public final class MaterialDialog {
         }
     }
 
-    /** A window without a frame for {@code content}, whose stylesheet rounds its corners. */
-    public static Stage roundedStage() {
-        return new Stage(windowStyle());
+    /**
+     * A window without a frame that opens over {@code owner}, which is darkened while it is open. Its
+     * content's stylesheet rounds the corners.
+     */
+    public static Stage roundedStage(Window owner) {
+        Stage stage = new Stage(windowStyle());
+        stage.initOwner(owner);
+        Scrim.darken(owner, stage.showingProperty());
+        return stage;
     }
 
-    /** The scene for a {@link #roundedStage()}. */
+    /** The scene for a {@link #roundedStage(Window)}. */
     public static Scene roundedScene(javafx.scene.Parent content) {
         markSquare(content);
         Scene scene = new Scene(content);

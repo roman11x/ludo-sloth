@@ -181,8 +181,7 @@ public class QuestionView {
         scroll.setVvalue(0);
         content.setAccessibleText(playerName + ", " + level + " question: " + question);
 
-        stage = MaterialDialog.roundedStage();
-        stage.initOwner(owner);
+        stage = MaterialDialog.roundedStage(owner);
         stage.initModality(Modality.WINDOW_MODAL);
         stage.setTitle(level + " question");
         // The dialog itself is never dismissed without answering. Closing it (Alt+F4) means

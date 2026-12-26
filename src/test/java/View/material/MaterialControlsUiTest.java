@@ -29,6 +29,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.TextField;
+import javafx.scene.effect.ColorAdjust;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Region;
@@ -268,6 +269,37 @@ class MaterialControlsUiTest {
             // Closing it from the keyboard or the desktop still counts as the cancelling answer
             alert.close();
             assertEquals(ButtonType.NO, alert.getResult());
+            return null;
+        });
+    }
+
+    @Test
+    void windowIsDarkOnlyWhileAnotherIsOpenOverIt() throws Exception {
+        List<Alert> alerts = fx(() -> {
+            List<Alert> opened = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                Alert alert = new Alert(Alert.AlertType.INFORMATION, "Saved");
+                MaterialDialog.prepare(alert, stage);
+                alert.show();
+                opened.add(alert);
+            }
+            return opened;
+        });
+        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
+        fx(() -> {
+            assertEquals(-0.32, ((ColorAdjust) content.getEffect()).getBrightness(), 0.001);
+            alerts.get(0).close();
+            return null;
+        });
+        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
+        fx(() -> {
+            assertEquals(-0.32, ((ColorAdjust) content.getEffect()).getBrightness(), 0.001, "one is still open");
+            alerts.get(1).close();
+            return null;
+        });
+        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
+        fx(() -> {
+            assertNull(content.getEffect());
             return null;
         });
     }

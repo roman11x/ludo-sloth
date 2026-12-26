@@ -318,8 +318,7 @@ public class SurpriseView {
         scroll.setVvalue(0);
         content.setAccessibleText("Surprise: " + eventTitle);
 
-        stage = MaterialDialog.roundedStage();
-        stage.initOwner(owner);
+        stage = MaterialDialog.roundedStage(owner);
         stage.initModality(Modality.WINDOW_MODAL);
         stage.setTitle("Surprise: " + eventTitle);
         // The screen itself is never dismissed without finishing. Closing it (Alt+F4) means
