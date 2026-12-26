@@ -12,6 +12,7 @@ import Controller.game.GameController;
 import Controller.game.ResultsController;
 import Controller.history.HistoryController;
 import Controller.menu.MainMenuController;
+import Controller.theme.ThemeController;
 import View.admin.ChangePasswordView;
 import View.admin.QuestionFormView;
 import View.admin.QuestionListView;
@@ -24,7 +25,6 @@ import View.menu.SetupView;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
-import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -40,12 +40,12 @@ final class DeveloperPreviews {
     }
 
     /**
-     * Development only: --dev-dark shows the application in the dark palette, on its own or together
-     * with one of the screens below.
+     * Development only: --dev-dark shows the application in the dark theme, whatever is saved, on its
+     * own or together with one of the screens below.
      */
-    static void applyTheme(List<String> launchArgs, Scene scene) {
+    static void applyTheme(List<String> launchArgs, ThemeController theme) {
         if (launchArgs.contains("--dev-dark")) {
-            scene.getStylesheets().add(DeveloperPreviews.class.getResource("/View/theme-dark.css").toExternalForm());
+            theme.preview(theme.settings().withDark(true));
         }
     }
 
@@ -55,7 +55,7 @@ final class DeveloperPreviews {
      * --dev-question, --dev-surprise, --dev-results,
      * --dev-results-save-error, --dev-history, --dev-history-empty, --dev-history-error,
      * --dev-admin-login, --dev-admin-list (the question list with made-up questions),
-     * --dev-admin-form or --dev-admin-password opens that screen directly instead of the Main Menu.
+     * --dev-admin-form, --dev-admin-password or --dev-appearance opens that screen directly instead of the Main Menu.
      * Returns {@code false} for a normal launch.
      */
     static boolean show(List<String> launchArgs, Consumer<Parent> showScreen, MainMenuController mainMenu) {
@@ -126,6 +126,9 @@ final class DeveloperPreviews {
             showScreen.accept(devDicePreview());
         } else if (launchArgs.contains("--dev-setup")) {
             showScreen.accept(new SetupView().getRoot());
+        } else if (launchArgs.contains("--dev-appearance")) {
+            // The real settings: a choice made here is saved
+            mainMenu.openAppearance();
         } else if (launchArgs.contains("--dev-admin-login")) {
             mainMenu.openAdministration();
         } else if (launchArgs.contains("--dev-admin-list")) {

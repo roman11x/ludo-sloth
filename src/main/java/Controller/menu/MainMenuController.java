@@ -6,6 +6,8 @@ import java.util.function.Consumer;
 import Controller.admin.AdminController;
 import Controller.admin.BankController;
 import Controller.history.HistoryController;
+import Controller.theme.AppearanceController;
+import Controller.theme.ThemeController;
 import Model.question.QuestionBank;
 import View.menu.MainMenuView;
 import javafx.scene.Parent;
@@ -19,19 +21,23 @@ public class MainMenuController {
     private final MainMenuView view = new MainMenuView();
     private final BankController bankController;
     private final QuestionBank bank;
+    private final ThemeController theme;
 
     /**
      * @param showScreen puts a screen's root node into the application window
      * @param bankController the startup bank loading; its question bank is passed on to Game Setup
      *                       and its admin bank to Question Administration
+     * @param theme the application's theme, changed on the Appearance screen
      */
-    public MainMenuController(Consumer<Parent> showScreen, BankController bankController) {
+    public MainMenuController(Consumer<Parent> showScreen, BankController bankController, ThemeController theme) {
         this.showScreen = Objects.requireNonNull(showScreen, "showScreen");
         this.bankController = Objects.requireNonNull(bankController, "bankController");
         this.bank = bankController.getBank();
+        this.theme = Objects.requireNonNull(theme, "theme");
         view.setOnStartNewGame(this::openSetup);
         view.setOnGameHistory(this::openHistory);
         view.setOnQuestionAdministration(this::openAdministration);
+        view.setOnAppearance(this::openAppearance);
     }
 
     /**
@@ -53,6 +59,13 @@ public class MainMenuController {
      */
     public void openAdministration() {
         new AdminController(showScreen, this::show, bankController).showLogin();
+    }
+
+    /**
+     * Opens the Appearance screen.
+     */
+    public void openAppearance() {
+        new AppearanceController(showScreen, this::show, theme).show();
     }
 
     private void openHistory() {

@@ -29,6 +29,10 @@ Finished games are saved to `Ludo Sloth/history.csv` in your home folder
 (e.g. `C:\Users\<name>\Ludo Sloth\history.csv` on Windows, `~/Ludo Sloth/history.csv` on macOS and Linux).
 The folder and file are created automatically.
 
+## Appearance
+"Appearance" on the Main Menu changes the game's colours (three palettes) and turns the dark theme on or off.
+Your choice is saved to `Ludo Sloth/appearance.properties` in the same folder; delete that file to go back to the original look.
+
 ## Question bank
 Medium and Hard games ask questions from an encrypted file, `Ludo Sloth/questions.enc`, in the same folder.
 The game creates it on first start. If the file is missing it is restored silently; if it is damaged,

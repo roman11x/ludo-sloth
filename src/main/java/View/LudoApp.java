@@ -6,8 +6,11 @@ import Controller.admin.BankController;
 import Controller.admin.BankFile;
 import Controller.game.WindowCloseGuard;
 import Controller.menu.MainMenuController;
+import Controller.theme.AppearanceFile;
+import Controller.theme.ThemeController;
 import View.material.MaterialDialog;
 import View.material.Typography;
+import View.theme.ThemeStylesheet;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Rectangle2D;
@@ -47,13 +50,15 @@ public class LudoApp extends Application {
         stage.setTitle("Ludo – Team Sloth");
         // Create the scene; its root is replaced by whichever screen is shown
         Scene scene = new Scene(new Region(), START_WIDTH, START_HEIGHT);
-        // Apply the shared Material look
-        scene.getStylesheets().add(getClass().getResource("/View/ludo.css").toExternalForm());
-        DeveloperPreviews.applyTheme(getParameters().getRaw(), scene);
+        // Show it in the colours the player chose
+        ThemeController theme = new ThemeController(AppearanceFile.path(),
+                colours -> ThemeStylesheet.apply(scene, colours));
+        theme.apply();
+        DeveloperPreviews.applyTheme(getParameters().getRaw(), theme);
         // Screens switch by replacing the scene's root, so the window keeps its size and maximised state
         Consumer<Parent> showScreen = scene::setRoot;
         // Show the first screen: a screen picked for development, or the Main Menu
-        MainMenuController mainMenu = new MainMenuController(showScreen, bankController);
+        MainMenuController mainMenu = new MainMenuController(showScreen, bankController, theme);
         if (!DeveloperPreviews.show(getParameters().getRaw(), showScreen, mainMenu)) {
             mainMenu.show();
         }

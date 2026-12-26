@@ -23,6 +23,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import Model.theme.BuiltInPalette;
+import Model.theme.ThemeSettings;
+import View.theme.ThemeStylesheet;
+
 /**
  * Checks that {@code ludo.css} names every colour once, in its {@code .root} block, so a theme can
  * replace the application colours there and reach every screen. Reads the file as text; no window is
@@ -153,14 +157,18 @@ class StylesheetColoursTest {
     }
 
     @Test
-    void darkThemeReplacesEveryThemeColourAndNothingElse() throws IOException {
-        String dark = readWithoutComments("/View/theme-dark.css");
-        List<MatchResult> roots = ROOT_BLOCK.matcher(dark).results().toList();
-        assertEquals(1, roots.size(), "theme-dark.css should have exactly one .root block");
-        assertEquals("", dark.replace(roots.get(0).group(), "").strip(), "theme-dark.css should only set colours");
-        Set<String> themeColours = new TreeSet<>(declarations(definitions).keySet());
-        themeColours.removeIf(name -> FIXED_NAME.matcher(name).matches());
-        assertEquals(themeColours, declarations(roots.get(0).group(1)).keySet());
+    void themeReplacesEveryThemeColourAndNothingElse() {
+        Map<String, String> themeColours = declarations(definitions);
+        themeColours.keySet().removeIf(name -> FIXED_NAME.matcher(name).matches());
+        // The same values too: ludo.css holds the default theme, and a theme is made while running
+        assertEquals(themeColours, themeDeclarations(ThemeSettings.DEFAULT));
+        for (BuiltInPalette palette : BuiltInPalette.values()) {
+            assertEquals(themeColours.keySet(), themeDeclarations(new ThemeSettings(palette, true)).keySet());
+        }
+    }
+
+    private static Map<String, String> themeDeclarations(ThemeSettings settings) {
+        return declarations(ThemeStylesheet.css(settings.palette().colors(settings.dark()).asHex()));
     }
 
     private static String readWithoutComments(String resource) throws IOException {
