@@ -96,9 +96,7 @@ class AppearanceUiTest {
             options().get(1).fire();
             assertEquals(surface(new ThemeSettings(BuiltInPalette.MERMAID, false)), background());
             // The words beside the switch work too, once per click
-            Node words = stage.getScene().lookup(".setting-heading");
-            words.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 1, 1, 1, 1, MouseButton.PRIMARY, 1,
-                    false, false, false, false, true, false, false, true, false, true, null));
+            clickDarkThemeWords(MouseButton.PRIMARY);
             assertTrue(darkSwitch().isSelected());
             assertEquals(surface(new ThemeSettings(BuiltInPalette.MERMAID, true)), background());
             assertFalse(message().isVisible());
@@ -121,6 +119,19 @@ class AppearanceUiTest {
     }
 
     @Test
+    void onlyThePrimaryMouseButtonUsesTheWordsBesideTheSwitch() throws Exception {
+        fx(() -> {
+            // Checked after each click, because two would switch it on and off again
+            for (MouseButton button : List.of(MouseButton.SECONDARY, MouseButton.MIDDLE)) {
+                clickDarkThemeWords(button);
+                assertFalse(darkSwitch().isSelected(), button + " button");
+                assertEquals(ThemeSettings.DEFAULT, theme.settings());
+            }
+            return null;
+        });
+    }
+
+    @Test
     void failedSaveIsShownUntilAChoiceIsSavedAgain() throws Exception {
         Path blocked = settings.getParent();
         Files.createFile(blocked);
@@ -136,6 +147,12 @@ class AppearanceUiTest {
             assertFalse(message().isVisible());
             return null;
         });
+    }
+
+    private void clickDarkThemeWords(MouseButton button) {
+        stage.getScene().lookup(".setting-heading").fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED,
+                1, 1, 1, 1, button, 1, false, false, false, false, button == MouseButton.PRIMARY,
+                button == MouseButton.MIDDLE, button == MouseButton.SECONDARY, true, false, true, null));
     }
 
     private List<RadioButton> options() {

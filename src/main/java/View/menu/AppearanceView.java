@@ -21,6 +21,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Skin;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.skin.ToggleButtonSkin;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -79,7 +80,11 @@ public class AppearanceView {
         });
         VBox darkHeading = heading("Dark theme", "Easier on the eyes in a dark room.");
         // The words are part of the switch, as in other settings
-        darkHeading.setOnMouseClicked(event -> darkSwitch.fire());
+        darkHeading.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY) {
+                darkSwitch.fire();
+            }
+        });
         darkHeading.getStyleClass().add("setting-heading");
         HBox.setHgrow(darkHeading, Priority.ALWAYS);
         HBox darkRow = new HBox(16, darkHeading, darkSwitch);

@@ -2,6 +2,7 @@ package Model.theme;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -57,10 +58,12 @@ public final class ThemeSettingsFile {
     }
 
     /**
-     * Saves the settings, creating the file and its folder if needed. The old file is replaced only
-     * once the new one is complete.
+     * Saves the settings, creating the file and its folder if needed. They are written to a temporary
+     * file first, which then takes the place of the old one: in a single step where the file system
+     * can do that, so that there is always a complete file.
      *
-     * @throws IOException if they cannot be written; the old file is then unchanged
+     * @throws IOException if the settings cannot be saved. The old file is then unchanged, unless the
+     *                     file system has no single-step replacement and the replacement itself failed
      */
     public void save(ThemeSettings settings) throws IOException {
         Path folder = path.toAbsolutePath().getParent();
@@ -70,9 +73,17 @@ public final class ThemeSettingsFile {
             Files.write(complete, List.of(
                     PALETTE + "=" + settings.palette().name().toLowerCase(Locale.ROOT),
                     THEME + "=" + (settings.dark() ? DARK : LIGHT)));
-            Files.move(complete, path, StandardCopyOption.REPLACE_EXISTING);
+            replace(complete);
         } finally {
             Files.deleteIfExists(complete);
+        }
+    }
+
+    private void replace(Path complete) throws IOException {
+        try {
+            Files.move(complete, path, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException notSupported) {
+            Files.move(complete, path, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 }
