@@ -7,10 +7,13 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.Properties;
+import java.util.regex.Pattern;
 
 /**
  * Reads and writes the appearance settings, as lines such as {@code palette=mermaid}.
@@ -24,6 +27,9 @@ public final class ThemeSettingsFile {
     private static final String THEME = "theme";
     private static final String DARK = "dark";
     private static final String LIGHT = "light";
+    private static final String MATCH_DESKTOP = "match-desktop";
+    private static final String DESKTOP_COLOR = "desktop-color";
+    private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
 
     private final Path path;
 
@@ -32,16 +38,28 @@ public final class ThemeSettingsFile {
         this.path = Objects.requireNonNull(path, "path");
     }
 
-    /** Reads the settings, with the default for each one that is missing or not understood. */
-    public ThemeSettings load() {
+    /**
+     * Reads the settings, with the default for each one that is missing or not understood. A file from
+     * before the game could match the desktop therefore keeps its palette.
+     *
+     * @param firstLook the settings to use if there is no file that can be read
+     */
+    public ThemeSettings load(ThemeSettings firstLook) {
         Properties lines = new Properties();
         try (Reader reader = Files.newBufferedReader(path)) {
             lines.load(reader);
         } catch (IOException | IllegalArgumentException unreadable) {
             // Missing, not accessible, or not a text file of this kind
-            return ThemeSettings.DEFAULT;
+            return firstLook;
         }
-        return new ThemeSettings(palette(lines.getProperty(PALETTE)), isDark(lines.getProperty(THEME)));
+        return new ThemeSettings("true".equalsIgnoreCase(lines.getProperty(MATCH_DESKTOP, "").strip()),
+                color(lines.getProperty(DESKTOP_COLOR, "").strip()),
+                palette(lines.getProperty(PALETTE)), isDark(lines.getProperty(THEME)));
+    }
+
+    private static OptionalInt color(String hex) {
+        return COLOR.matcher(hex).matches()
+                ? OptionalInt.of(Integer.parseInt(hex.substring(1), 16)) : OptionalInt.empty();
     }
 
     private static BuiltInPalette palette(String name) {
@@ -71,9 +89,13 @@ public final class ThemeSettingsFile {
         Files.createDirectories(folder);
         Path complete = Files.createTempFile(folder, "appearance", ".tmp");
         try {
-            Files.write(complete, List.of(
+            List<String> lines = new ArrayList<>(List.of(
+                    MATCH_DESKTOP + "=" + settings.matchDesktop(),
                     PALETTE + "=" + settings.palette().name().toLowerCase(Locale.ROOT),
                     THEME + "=" + (settings.dark() ? DARK : LIGHT)));
+            settings.desktopColor().ifPresent(color ->
+                    lines.add(DESKTOP_COLOR + "=" + String.format("#%06x", color)));
+            Files.write(complete, lines);
             replace(complete);
         } finally {
             Files.deleteIfExists(complete);

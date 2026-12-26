@@ -29,6 +29,8 @@ public class LudoApp extends Application {
     private static final double START_WIDTH = 1024;
     private static final double START_HEIGHT = 700;
 
+    private ThemeController theme;
+
     @Override
     public void start(Stage stage) {
         // The fonts first, so that every window has them
@@ -51,9 +53,15 @@ public class LudoApp extends Application {
         // Create the scene; its root is replaced by whichever screen is shown
         Scene scene = new Scene(new Region(), START_WIDTH, START_HEIGHT);
         // Show it in the colours the player chose
-        ThemeController theme = new ThemeController(AppearanceFile.path(),
-                colours -> ThemeStylesheet.apply(scene, colours));
+        theme = new ThemeController(AppearanceFile.path(), colours -> ThemeStylesheet.apply(scene, colours));
         theme.apply();
+        theme.checkDesktop();
+        // The player may have changed the wallpaper while another window was in use
+        stage.focusedProperty().addListener((obs, was, focused) -> {
+            if (focused) {
+                theme.checkDesktop();
+            }
+        });
         DeveloperPreviews.applyTheme(getParameters().getRaw(), theme);
         // Screens switch by replacing the scene's root, so the window keeps its size and maximised state
         Consumer<Parent> showScreen = scene::setRoot;
@@ -81,6 +89,15 @@ public class LudoApp extends Application {
             alert.setHeaderText("Question bank restored");
             MaterialDialog.prepare(alert, stage);
             alert.showAndWait();
+        }
+    }
+
+    /** Called by JavaFX when the application closes. */
+    @Override
+    public void stop() {
+        // There is none if the application closed because the question bank could not be loaded
+        if (theme != null) {
+            theme.close();
         }
     }
 

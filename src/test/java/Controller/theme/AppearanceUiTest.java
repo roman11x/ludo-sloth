@@ -7,8 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
@@ -44,6 +47,9 @@ class AppearanceUiTest {
     private Path settings;
     private ThemeController theme;
     private Stage stage;
+    private final WaitingTasks background = new WaitingTasks();
+    private final WaitingTasks javaFx = new WaitingTasks();
+    private OptionalInt wallpaper = OptionalInt.of(0x2060C0);
 
     @BeforeEach
     void openScreen() throws Exception {
@@ -60,7 +66,7 @@ class AppearanceUiTest {
         settings = folder.resolve("Ludo Sloth").resolve("appearance.properties");
         fx(() -> {
             Scene scene = new Scene(new Pane(), 800, 600);
-            theme = new ThemeController(settings, colours -> ThemeStylesheet.apply(scene, colours));
+            theme = controller(colours -> ThemeStylesheet.apply(scene, colours));
             theme.apply();
             new AppearanceController(scene::setRoot, () -> { }, theme).show();
             stage = new Stage();
@@ -101,7 +107,7 @@ class AppearanceUiTest {
             assertEquals(surface(new ThemeSettings(BuiltInPalette.MERMAID, true)), background());
             assertFalse(message().isVisible());
             assertEquals(new ThemeSettings(BuiltInPalette.MERMAID, true),
-                    new ThemeController(settings, colours -> { }).settings());
+                    controller(colours -> { }).settings());
             return null;
         });
     }
@@ -147,6 +153,10 @@ class AppearanceUiTest {
             assertFalse(message().isVisible());
             return null;
         });
+    }
+
+    private ThemeController controller(Consumer<Map<String, String>> showColours) {
+        return new ThemeController(settings, showColours, ThemeSettings.DEFAULT, () -> wallpaper, background, javaFx);
     }
 
     private void clickDarkThemeWords(MouseButton button) {
