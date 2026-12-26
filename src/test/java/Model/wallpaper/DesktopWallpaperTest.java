@@ -38,8 +38,9 @@ class DesktopWallpaperTest {
     private static final class Answers extends SystemCommand {
         private final Map<String, String> answers = new HashMap<>();
         private final List<String> run = new ArrayList<>();
-        /** What sips writes; null if it fails. */
+        /** What sips writes; null for nothing. */
         private Path converted;
+        private boolean conversionFails;
 
         @Override
         Optional<String> run(Duration limit, String... command) {
@@ -60,7 +61,7 @@ class DesktopWallpaperTest {
             } catch (IOException e) {
                 throw new AssertionError(e);
             }
-            return Optional.of("");
+            return conversionFails ? Optional.empty() : Optional.of("");
         }
     }
 
@@ -192,6 +193,21 @@ class DesktopWallpaperTest {
         assertEquals(OptionalInt.empty(), desktop(MAC).color());
         commands.converted = Pictures.save(home.resolve("converted"), "jpg", Pictures.ORANGE);
         assertHue(Pictures.ORANGE, desktop(MAC).color());
+        assertEquals(before, temporaryCopies());
+    }
+
+    @Test
+    void resultOfAFailedConversionIsNotUsedAndTheNextLookTriesAgain() throws IOException {
+        commands.answers.put("osascript", Files.writeString(home.resolve("a.heic"), "heic") + "\n");
+        commands.converted = Pictures.save(home.resolve("half"), "jpg", Pictures.ORANGE);
+        commands.conversionFails = true;
+        long before = temporaryCopies();
+        DesktopWallpaper desktop = desktop(MAC);
+        assertEquals(OptionalInt.empty(), desktop.color());
+        assertEquals(before, temporaryCopies());
+        commands.converted = Pictures.save(home.resolve("whole"), "jpg", Pictures.BLUE);
+        commands.conversionFails = false;
+        assertHue(Pictures.BLUE, desktop.color());
         assertEquals(before, temporaryCopies());
     }
 

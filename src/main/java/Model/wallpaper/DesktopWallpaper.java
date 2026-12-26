@@ -120,8 +120,12 @@ public class DesktopWallpaper {
     private OptionalInt convertAndRead(Path path) throws IOException {
         Path copy = Files.createTempFile("ludo-wallpaper", ".jpg");
         try {
-            commands.run(CONVERSION, "sips", "-s", "format", "jpeg", "-Z", String.valueOf(CONVERTED_SIZE),
-                    path.toString(), "--out", copy.toString());
+            Optional<String> done = commands.run(CONVERSION, "sips", "-s", "format", "jpeg",
+                    "-Z", String.valueOf(CONVERTED_SIZE), path.toString(), "--out", copy.toString());
+            // What a failed or stopped conversion leaves behind may well open, but is not the wallpaper
+            if (done.isEmpty()) {
+                throw new IOException("Could not be converted: " + path);
+            }
             return WallpaperColor.of(copy);
         } finally {
             Files.deleteIfExists(copy);

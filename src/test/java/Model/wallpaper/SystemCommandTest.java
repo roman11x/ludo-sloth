@@ -1,12 +1,14 @@
 package Model.wallpaper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
@@ -15,6 +17,7 @@ class SystemCommandTest {
 
     private static final String JAVA = Path.of(System.getProperty("java.home"), "bin", "java").toString();
     private static final Duration LONG = Duration.ofSeconds(30);
+    private static final long WAIT_SECONDS = 10;
 
     private final SystemCommand commands = new SystemCommand();
 
@@ -47,26 +50,41 @@ class SystemCommandTest {
     }
 
     @Test
-    void interruptionStopsTheProgram() throws InterruptedException {
-        Thread worker = new Thread(() -> {
-            run(LONG, "wait");
-            assertTrue(Thread.currentThread().isInterrupted());
+    void interruptionStopsTheProgram() throws Exception {
+        // A task hands on its result, and any failure, to this thread
+        FutureTask<Boolean> work = new FutureTask<>(() -> {
+            assertEquals(Optional.empty(), run(LONG, "wait"));
+            return Thread.currentThread().isInterrupted();
         });
+        Thread worker = new Thread(work);
         worker.start();
-        while (ProcessHandle.current().children().findAny().isEmpty()) {
-            Thread.sleep(10);
+        try {
+            assertTrue(soon(SystemCommandTest::programIsRunning), "the program should have started");
+        } finally {
+            worker.interrupt();
         }
-        worker.interrupt();
-        worker.join(5_000);
-        assertFalse(worker.isAlive());
+        assertTrue(work.get(WAIT_SECONDS, TimeUnit.SECONDS), "the thread should stay marked as interrupted");
         assertNoProgramIsLeft();
     }
 
     private static void assertNoProgramIsLeft() throws InterruptedException {
-        for (int i = 0; i < 200 && ProcessHandle.current().children().anyMatch(ProcessHandle::isAlive); i++) {
+        assertTrue(soon(() -> !programIsRunning()), "the program should have ended");
+    }
+
+    private static boolean programIsRunning() {
+        return ProcessHandle.current().children().anyMatch(ProcessHandle::isAlive);
+    }
+
+    /** Waits until something is true, but not for ever. */
+    private static boolean soon(BooleanSupplier isTrue) throws InterruptedException {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+        while (!isTrue.getAsBoolean()) {
+            if (System.nanoTime() > end) {
+                return false;
+            }
             Thread.sleep(10);
         }
-        assertFalse(ProcessHandle.current().children().anyMatch(ProcessHandle::isAlive));
+        return true;
     }
 
     private Optional<String> run(Duration limit, String argument) {
