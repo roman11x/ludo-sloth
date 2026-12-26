@@ -3,6 +3,7 @@ package Model.theme;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -82,7 +83,8 @@ public final class ThemeSettingsFile {
     private void replace(Path complete) throws IOException {
         try {
             Files.move(complete, path, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException notSupported) {
+        } catch (AtomicMoveNotSupportedException | FileAlreadyExistsException notSupported) {
+            // Java leaves it to the file system whether a single step may replace an existing file
             Files.move(complete, path, StandardCopyOption.REPLACE_EXISTING);
         }
     }

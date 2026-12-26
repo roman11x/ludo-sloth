@@ -4,8 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -66,6 +69,22 @@ class ThemeSettingsFileTest {
         assertEquals(ThemeSettings.DEFAULT, file.load());
         Files.write(path, new byte[] {(byte) 0xFF, (byte) 0xFE, 0, (byte) 0xC3});
         assertEquals(ThemeSettings.DEFAULT, file.load());
+    }
+
+    @Test
+    void savesAgainWhereASingleStepCannotReplaceAFile() throws IOException {
+        // Java's ZIP file system refuses an atomic move onto a file that exists
+        try (FileSystem zip = FileSystems.newFileSystem(folder.resolve("test.zip"), Map.of("create", "true"))) {
+            Path inZip = zip.getPath("/Ludo Sloth/appearance.properties");
+            ThemeSettingsFile fileInZip = new ThemeSettingsFile(inZip);
+            fileInZip.save(ThemeSettings.DEFAULT);
+            ThemeSettings changed = new ThemeSettings(BuiltInPalette.MERMAID, true);
+            fileInZip.save(changed);
+            assertEquals(changed, fileInZip.load());
+            try (Stream<Path> files = Files.list(inZip.getParent())) {
+                assertEquals(1, files.count());
+            }
+        }
     }
 
     @Test
