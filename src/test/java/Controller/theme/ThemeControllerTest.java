@@ -53,7 +53,7 @@ class ThemeControllerTest {
 
     @Test
     void changeIsShownAtOnceAndKeptForTheNextStart() {
-        assertTrue(start(ThemeSettings.DEFAULT).change(DARK_MERMAID));
+        assertTrue(start(ThemeSettings.DEFAULT).change(now -> DARK_MERMAID));
         assertEquals(List.of(colors(DARK_MERMAID)), shown);
         assertEquals(DARK_MERMAID, start(DESKTOP).settings());
     }
@@ -70,9 +70,42 @@ class ThemeControllerTest {
         // The settings' folder cannot be created, because a file has its name
         Files.createFile(settingsFile().getParent());
         ThemeController theme = start(ThemeSettings.DEFAULT);
-        assertFalse(theme.change(DARK_MERMAID));
+        assertFalse(theme.change(now -> DARK_MERMAID));
         assertEquals(DARK_MERMAID, theme.settings());
         assertEquals(List.of(colors(DARK_MERMAID)), shown);
+    }
+
+    @Test
+    void previewStaysOutOfTheFileWhenTheDesktopsColourIsSaved() {
+        // As with --dev-dark, both before and during the look
+        for (boolean previewFirst : new boolean[] {true, false}) {
+            ThemeController theme = start(DESKTOP);
+            wallpaper = OptionalInt.of(previewFirst ? BLUE : ORANGE);
+            if (previewFirst) {
+                theme.preview(theme.settings().withDark(true));
+                theme.checkDesktop();
+            } else {
+                theme.checkDesktop();
+                background.runNext();
+                theme.preview(theme.settings().withDark(true));
+            }
+            while (background.count() > 0) {
+                background.runNext();
+            }
+            javaFx.runNext();
+            ThemeSettings onScreen = DESKTOP.withDesktopColor(wallpaper.getAsInt()).withDark(true);
+            assertEquals(onScreen, theme.settings());
+            assertEquals(onScreen.withDark(false), start(DESKTOP).settings());
+        }
+    }
+
+    @Test
+    void previewStaysOutOfTheFileWhenThePlayerChoosesSomethingElse() {
+        ThemeController theme = start(ThemeSettings.DEFAULT);
+        theme.preview(theme.settings().withDark(true));
+        theme.change(now -> now.withPalette(BuiltInPalette.MERMAID));
+        assertEquals(DARK_MERMAID, theme.settings());
+        assertEquals(DARK_MERMAID.withDark(false), start(ThemeSettings.DEFAULT).settings());
     }
 
     // ----- The desktop's colours
@@ -118,8 +151,8 @@ class ThemeControllerTest {
     void desktopThatNeverGaveAColourLeavesTheLastPalette() {
         ThemeController theme = start(ThemeSettings.DEFAULT);
         wallpaper = OptionalInt.empty();
-        theme.change(DARK_MERMAID);
-        theme.change(theme.settings().withDesktop());
+        theme.change(now -> DARK_MERMAID);
+        theme.change(now -> now.withDesktop());
         finishLook();
         assertTrue(theme.isDesktopUnreadable());
         assertEquals(colors(DARK_MERMAID), shown.getLast());
@@ -163,7 +196,7 @@ class ThemeControllerTest {
         theme.checkDesktop();
         background.runNext();
         theme.checkDesktop();
-        theme.change(DARK_MERMAID);
+        theme.change(now -> DARK_MERMAID);
         javaFx.runNext();
         assertEquals(DARK_MERMAID, theme.settings());
         assertEquals(List.of(colors(DARK_MERMAID)), shown);
@@ -175,9 +208,9 @@ class ThemeControllerTest {
         ThemeController theme = start(DESKTOP);
         theme.checkDesktop();
         background.runNext();
-        theme.change(theme.settings().withPalette(BuiltInPalette.MERMAID));
+        theme.change(now -> now.withPalette(BuiltInPalette.MERMAID));
         wallpaper = OptionalInt.of(ORANGE);
-        theme.change(theme.settings().withDesktop());
+        theme.change(now -> now.withDesktop());
         // The answer of the first look arrives only now
         javaFx.runNext();
         assertEquals(OptionalInt.empty(), theme.settings().desktopColor());
@@ -191,7 +224,7 @@ class ThemeControllerTest {
         ThemeController theme = start(DESKTOP);
         theme.checkDesktop();
         background.runNext();
-        theme.change(theme.settings().withDark(true));
+        theme.change(now -> now.withDark(true));
         javaFx.runNext();
         ThemeSettings expected = DESKTOP.withDesktopColor(BLUE).withDark(true);
         assertEquals(expected, theme.settings());

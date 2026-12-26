@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 import Controller.DisplayNames;
 import Model.theme.BuiltInPalette;
@@ -39,9 +40,9 @@ public class AppearanceController {
             theme.setOnDesktopChecked(null);
             onBack.run();
         });
-        view.setOnPaletteChosen(index -> change(index == DESKTOP
-                ? theme.settings().withDesktop() : theme.settings().withPalette(PALETTES.get(index - 1))));
-        view.setOnDarkChanged(dark -> change(theme.settings().withDark(dark)));
+        view.setOnPaletteChosen(index -> change(now ->
+                index == DESKTOP ? now.withDesktop() : now.withPalette(PALETTES.get(index - 1))));
+        view.setOnDarkChanged(dark -> change(now -> now.withDark(dark)));
         theme.setOnDesktopChecked(this::showSettings);
         showSettings();
     }
@@ -51,8 +52,8 @@ public class AppearanceController {
         showScreen.accept(view.getRoot());
     }
 
-    private void change(ThemeSettings settings) {
-        view.setSaveFailed(!theme.change(settings));
+    private void change(UnaryOperator<ThemeSettings> choice) {
+        view.setSaveFailed(!theme.change(choice));
         showSettings();
     }
 

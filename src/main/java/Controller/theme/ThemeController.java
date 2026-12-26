@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import Model.theme.ThemeSettings;
 import Model.theme.ThemeSettingsFile;
@@ -32,7 +33,10 @@ public class ThemeController {
     private final ExecutorService background;
     private final Executor javaFx;
     private final Consumer<Map<String, String>> showColors;
+    /** The settings on screen. */
     private ThemeSettings settings;
+    /** The settings in the file: those on screen without what is only previewed. */
+    private ThemeSettings kept;
     private Runnable onDesktopChecked = () -> { };
     private boolean desktopUnreadable;
 
@@ -81,6 +85,7 @@ public class ThemeController {
         this.background = Objects.requireNonNull(background, "background");
         this.javaFx = Objects.requireNonNull(javaFx, "javaFx");
         this.settings = file.load(firstLook);
+        this.kept = settings;
     }
 
     /** The settings in use. */
@@ -93,7 +98,7 @@ public class ThemeController {
         showColors.accept(settings.colors().asHex());
     }
 
-    /** Uses other settings until the application closes, without saving them. */
+    /** Uses other settings until the application closes. They are never saved, whatever is saved later. */
     public void preview(ThemeSettings newSettings) {
         boolean matched = settings.matchDesktop();
         settings = Objects.requireNonNull(newSettings, "newSettings");
@@ -105,12 +110,15 @@ public class ThemeController {
     }
 
     /**
-     * Uses other settings from now on.
+     * Changes one of the settings from now on.
      *
+     * @param choice makes the new settings from the old ones, such as {@code now -> now.withDark(true)}
      * @return whether they were saved; if not, they still apply until the application closes
      */
-    public boolean change(ThemeSettings newSettings) {
-        preview(newSettings);
+    public boolean change(UnaryOperator<ThemeSettings> choice) {
+        // For the file, made from what is in it, so that a preview does not get there with the choice
+        kept = choice.apply(kept);
+        preview(choice.apply(settings));
         return save();
     }
 
@@ -152,6 +160,7 @@ public class ThemeController {
         if (color.isPresent() && !color.equals(settings.desktopColor())) {
             // The settings of now, not of when the look began: the dark theme may have been switched
             settings = settings.withDesktopColor(color.getAsInt());
+            kept = kept.withDesktopColor(color.getAsInt());
             apply();
             // Only saves the next start a moment in other colours, so a failure needs no message
             save();
@@ -194,7 +203,7 @@ public class ThemeController {
 
     private boolean save() {
         try {
-            file.save(settings);
+            file.save(kept);
             return true;
         } catch (IOException notSaved) {
             return false;
