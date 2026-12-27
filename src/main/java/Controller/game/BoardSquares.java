@@ -2,10 +2,10 @@ package Controller.game;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
+import Controller.DisplayNames;
 import Model.board.Board;
 import Model.board.PlayerRoute;
 import Model.board.PlayerRouteFactory;
@@ -146,12 +146,12 @@ public final class BoardSquares {
 
     /** "Red", "Green", "Yellow" or "Blue"; {@code null} for a square of no colour. */
     static String colourWord(SquareColor colour) {
-        return colour == SquareColor.NEUTRAL ? null : capitalised(colour.name());
+        return colour == SquareColor.NEUTRAL ? null : DisplayNames.of(colour);
     }
 
     /** "Easy", "Medium" or "Hard"; {@code null} for a square that is not a question. */
     static String levelWord(QuestionDifficulty level) {
-        return level == null ? null : capitalised(level.name());
+        return level == null ? null : DisplayNames.of(level);
     }
 
     private static String arrowDirection(Square arrow, Map<PlayerColor, PlayerRoute> routes) {
@@ -168,9 +168,5 @@ public final class BoardSquares {
             throw new IllegalArgumentException("Arrow " + arrow.position() + " turns diagonally");
         }
         return rowStep < 0 ? "up" : rowStep > 0 ? "down" : columnStep < 0 ? "left" : "right";
-    }
-
-    private static String capitalised(String name) {
-        return name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT);
     }
 }

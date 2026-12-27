@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Consumer;
 
+import Controller.DisplayNames;
 import Model.question.Question;
 import Model.question.QuestionDifficulty;
 import Model.question.admin.DuplicateQuestionException;
@@ -171,7 +172,7 @@ public class AdminController {
         editingQuestion = selected;
         ensureFormView();
         formView.showEdit(selected.text(), selected.answers(), selected.correctIndex(),
-                difficultyName(selected.difficulty()));
+                DisplayNames.of(selected.difficulty()));
         showScreen.accept(formView.getRoot());
     }
 
@@ -323,7 +324,7 @@ public class AdminController {
         int[] counts = new int[QuestionDifficulty.values().length];
         for (Question question : questions) {
             texts.add(question.text());
-            difficulties.add(difficultyName(question.difficulty()));
+            difficulties.add(DisplayNames.of(question.difficulty()));
             correctAnswers.add((question.correctIndex() + 1) + ". "
                     + question.answers().get(question.correctIndex()));
             counts[question.difficulty().ordinal()]++;
@@ -461,10 +462,5 @@ public class AdminController {
             case "HARD" -> QuestionDifficulty.HARD;
             default -> null;
         };
-    }
-
-    private static String difficultyName(QuestionDifficulty difficulty) {
-        String name = difficulty.name();
-        return name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT);
     }
 }

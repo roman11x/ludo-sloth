@@ -59,12 +59,13 @@ class GameListenerTest {
         List<Player> players = new ArrayList<>();
         List<PlayerColor> order = List.of(PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE, PlayerColor.RED);
         for (int i = 0; i < count; i++) players.add(new Player(order.get(i).name(), order.get(i)));
-        return new Game(players, die, new Random(42), firstAt(0));
+        return new GameBuilder(players).standardDie(die).boardRandom(new Random(42))
+                .firstPlayerRandom(firstAt(0)).build();
     }
 
     private Game twoPlayers(Die die) {
-        return new Game(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
-                die, new Random(42), firstAt(0));
+        return new GameBuilder(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)))
+                .standardDie(die).boardRandom(new Random(42)).firstPlayerRandom(firstAt(0)).build();
     }
 
     private Die rolls(int... values) {

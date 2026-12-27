@@ -11,8 +11,6 @@ import Model.board.SquareColor;
 import Model.board.SquareStatus;
 import Model.board.SquareType;
 import Model.dice.Die;
-import Model.dice.UltraBoostDie;
-import Model.dice.UltraBoostStrategy;
 import Model.player.Piece;
 import Model.player.Player;
 import Model.player.PlayerColor;
@@ -22,7 +20,6 @@ import Model.question.StubQuestionBank;
 
 import org.junit.jupiter.api.Test;
 
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -74,10 +71,10 @@ class OpponentBackwardSurpriseTest {
             assertTrue(index < rolls.length, "Unexpected additional die draw");
             return rolls[index];
         };
-        Game game = new Game(COLORS.stream().filter(colors::contains).map(c -> new Player(c.name(), c)).toList(),
-                Difficulty.MEDIUM, standardDie, () -> 2, new Random() { @Override public int nextInt(int bound) { return 0; } },
-                board, routes, Clock.systemUTC(), () -> 0L,
-                new UltraBoostStrategy(standardDie, new UltraBoostDie()), new QuestionPicker(new StubQuestionBank()));
+        Game game = new GameBuilder(COLORS.stream().filter(colors::contains).map(c -> new Player(c.name(), c)).toList())
+                .difficulty(Difficulty.MEDIUM).standardDie(standardDie).boostDie(() -> 2).firstPlayerStarts()
+                .board(board, routes).nanoTime(() -> 0L)
+                .questions(new QuestionPicker(new StubQuestionBank())).build();
         return new Fixture(game, draws, rolls[0]);
     }
 

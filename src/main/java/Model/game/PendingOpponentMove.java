@@ -9,7 +9,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
- * Immutable S03 choice snapshot, tied to one PendingSquareEffect ID.
+ * Immutable snapshot of a "move an opponent back" choice (SPC-002), tied to one PendingSquareEffect ID.
  * A roll of zero means an opponent has not been chosen and no die has been rolled.
  * After the roll, movesByOpponent contains each opponent's legal reverse-path choices,
  * including empty lists; the same roll is retained when choosing another opponent.
@@ -30,7 +30,9 @@ public record PendingOpponentMove(long effectId, List<Player> opponents, Player 
     }
 
     /** Half the Standard result, rounded up; zero before the event roll. */
-    public int steps() { return (roll + 1) / 2; }
+    public int steps() { return stepsFor(roll); }
+
+    static int stepsFor(int roll) { return (roll + 1) / 2; }
 
     /** The selected opponent's choices, in piece-number order; empty before selection or if blocked. */
     public List<MoveCandidate> moves() {

@@ -11,8 +11,6 @@ import Model.question.StubQuestionBank;
 
 import org.junit.jupiter.api.Test;
 import java.util.List;
-import java.util.Random;
-import java.time.Clock;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -20,30 +18,17 @@ class GameSupportedDifficultyTest {
     private final List<Player> players = List.of(new Player("Razi", PlayerColor.GREEN), new Player("Roman", PlayerColor.RED));
 
     @Test
-    void allThreeDifficultiesAreSupported() {
-        assertTrue(Game.isSupported(Difficulty.EASY));
-        assertTrue(Game.isSupported(Difficulty.MEDIUM));
-        assertTrue(Game.isSupported(Difficulty.HARD));
-        assertThrows(NullPointerException.class, () -> Game.isSupported(null));
-    }
-
-    @Test
-    void bankConstructorAcceptsSupportedDifficultiesAndRejectsUnsupportedOnes() {
+    void bankConstructorAcceptsEveryDifficultyAndRejectsNull() {
         for (Difficulty difficulty : Difficulty.values()) {
-            if (Game.isSupported(difficulty)) {
-                assertEquals(difficulty, new Game(players, difficulty, new StubQuestionBank()).difficulty());
-            } else {
-                assertThrows(IllegalArgumentException.class, () -> new Game(players, difficulty, new StubQuestionBank()), difficulty.name());
-            }
+            assertEquals(difficulty, new Game(players, difficulty, new StubQuestionBank()).difficulty());
         }
+        assertThrows(NullPointerException.class, () -> new Game(players, null, new StubQuestionBank()));
     }
 
     @Test
     void supportedGamesBuildTheirOwnBoardAndAllFourMatchingRoutes() {
         for (Difficulty difficulty : List.of(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD)) {
-            Game game = new Game(players, difficulty, () -> 6, () -> 2,
-                    new Random(42), new Random(42), Clock.systemUTC(), () -> 0L,
-                    new StubQuestionBank());
+            Game game = new Game(players, difficulty, new StubQuestionBank());
             var expectedRoutes = switch (difficulty) {
                 case EASY -> PlayerRouteFactory.createEasy();
                 case MEDIUM -> PlayerRouteFactory.createMedium();
@@ -85,17 +70,5 @@ class GameSupportedDifficultyTest {
         });
         assertEquals(Difficulty.HARD, game.difficulty());
         assertEquals(1, bankReads.get());
-    }
-
-    @Test
-    void hardStillRequiresABankForBothQuestionlessConstructors() {
-        IllegalArgumentException defaultDice = assertThrows(IllegalArgumentException.class,
-                () -> new Game(players, Difficulty.HARD));
-        IllegalArgumentException controlledDice = assertThrows(IllegalArgumentException.class,
-                () -> new Game(players, Difficulty.HARD, () -> 6,
-                        new Random(42), new Random(42)));
-
-        assertTrue(defaultDice.getMessage().contains("require a question bank"));
-        assertTrue(controlledDice.getMessage().contains("require a question bank"));
     }
 }

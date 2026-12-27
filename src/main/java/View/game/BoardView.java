@@ -43,7 +43,7 @@ import javafx.util.Duration;
  * Displays the game board screen.
  * <p>
  * The board is drawn from the squares given to {@link #showBoard(int, List)}, so any board the
- * game describes (Easy 15×15, Medium 17×17) is shown, special squares included. Squares are
+ * game describes (Easy 15×15, Medium 17×17, Hard 19×19) is shown, special squares included. Squares are
  * addressed in board grid coordinates: row and column 0 to the grid size - 1, from the top-left
  * corner. Colours are named "Red", "Green", "Yellow" or "Blue" (any case).
  */

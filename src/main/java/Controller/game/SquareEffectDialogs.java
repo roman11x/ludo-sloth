@@ -1,5 +1,6 @@
 package Controller.game;
 
+import Controller.DisplayNames;
 import Model.game.PendingOpponentMove;
 import Model.game.PendingSurpriseEffect;
 import Model.player.Player;
@@ -24,7 +25,7 @@ final class SquareEffectDialogs implements SquareEffectController.Screen {
     @Override public void surprise(PendingSurpriseEffect selected, Runnable next) {
         var effect = selected.effect();
         String player = effect.player().name();
-        String color = GameController.colourName(effect.piece().color());
+        String color = DisplayNames.of(effect.piece().color());
         int piece = effect.piece().number();
         switch (selected.event()) {
             case MOVE_TO_FINISH -> surprise.showStraightToFinish(owner, player, color, piece, next);
@@ -40,14 +41,14 @@ final class SquareEffectDialogs implements SquareEffectController.Screen {
                                     List<Player> offered, IntConsumer onChoose) {
         surprise.showOpponentSelection(owner, effect.effect().player().name(),
                 offered.stream().map(Player::name).toList(),
-                offered.stream().map(p -> GameController.colourName(p.color())).toList(), choice.roll(), onChoose);
+                offered.stream().map(p -> DisplayNames.of(p.color())).toList(), choice.roll(), onChoose);
     }
 
     @Override public void pieces(PendingSurpriseEffect effect, PendingOpponentMove choice, IntConsumer onChoose) {
         Map<Integer, Integer> steps = choice.moves().stream().collect(Collectors.toMap(
                 move -> move.piece().number(), move -> move.path().size()));
         surprise.showOpponentPieces(owner, effect.effect().player().name(), choice.selectedOpponent().name(),
-                GameController.colourName(choice.selectedOpponent().color()), choice.roll(), steps, onChoose);
+                DisplayNames.of(choice.selectedOpponent().color()), choice.roll(), steps, onChoose);
     }
 
     @Override public void cancelled(PendingSurpriseEffect effect, int roll, Runnable onContinue) {

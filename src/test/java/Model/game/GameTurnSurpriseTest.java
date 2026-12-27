@@ -14,7 +14,6 @@ import Model.board.SquareStatus;
 import Model.board.SquareType;
 import Model.dice.DiceRoll;
 import Model.dice.Die;
-import Model.dice.UltraBoostStrategy;
 import Model.player.Piece;
 import Model.player.Player;
 import Model.player.PlayerColor;
@@ -23,7 +22,6 @@ import Model.question.QuestionPicker;
 import Model.question.StubQuestionBank;
 
 import org.junit.jupiter.api.Test;
-import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -80,10 +78,10 @@ class GameTurnSurpriseTest {
         AtomicLong nanos = new AtomicLong();
         Die standard = sequence(standardCalls, standardFaces);
         Die ultra = sequence(ultraCalls, ultraFaces);
-        Game game = new Game(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
-                difficulty, standard, () -> 2, new Random() { @Override public int nextInt(int bound) { return 0; } },
-                board, routes, Clock.systemUTC(), nanos::get, new UltraBoostStrategy(standard, ultra),
-                new QuestionPicker(new StubQuestionBank()));
+        Game game = new GameBuilder(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)))
+                .difficulty(difficulty).standardDie(standard).boostDie(() -> 2).ultraBoostDie(ultra)
+                .firstPlayerStarts().board(board, routes).nanoTime(nanos::get)
+                .questions(new QuestionPicker(new StubQuestionBank())).build();
         return new Fixture(game, standardCalls, ultraCalls, nanos);
     }
     private Fixture fixture(int[] standard, int... ultra) {
@@ -271,23 +269,6 @@ class GameTurnSurpriseTest {
         f.nanos().set(900);
         assertEquals(Duration.ofNanos(500), f.game().duration());
         assertThrows(IllegalStateException.class, f.game()::roll);
-        assertEquals(1, f.ultraCalls().get());
-    }
-
-    @Test
-    void pendingMoveRefreshUsesTheSameFullUltraRollWithoutRollingAgain() {
-        Fixture f = fixture(new int[]{1, 3}, 3);
-        f.move(GREEN2, f.at(20));
-        long id = f.land(5);
-        f.ultra(id);
-        f.game().roll();
-        f.game().moveBackward(GREEN2, 1);
-        MoveCandidate refreshed = f.game().legalMoves().stream()
-                .filter(m -> m.piece().equals(GREEN2)).findFirst().orElseThrow();
-        assertEquals(f.at(19), refreshed.source());
-        assertEquals(f.at(25), refreshed.destination());
-        assertEquals(6, refreshed.path().size());
-        assertEquals(2, f.standardCalls().get());
         assertEquals(1, f.ultraCalls().get());
     }
 

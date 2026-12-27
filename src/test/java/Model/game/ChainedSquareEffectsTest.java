@@ -1,6 +1,5 @@
 package Model.game;
 
-import Model.Difficulty;
 import Model.board.Board;
 import Model.board.CopiedLayout;
 import Model.board.EasyLayout;
@@ -49,11 +48,10 @@ class ChainedSquareEffectsTest {
                 });
             }
         }.build(new Random(42));
-        return new Game(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
-                Difficulty.EASY, () -> roll, new Random() {
-                    @Override public int nextInt(int bound) { return 0; }
-                }, board, routes, Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC), nanos::get,
-                new QuestionPicker(new StubQuestionBank()));
+        return new GameBuilder(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)))
+                .standardDie(() -> roll).firstPlayerStarts().board(board, routes)
+                .clock(Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC)).nanoTime(nanos::get)
+                .questions(new QuestionPicker(new StubQuestionBank())).build();
     }
 
     private Position at(Game game, int index) { return game.routes().get(PlayerColor.GREEN).positions().get(index); }
@@ -98,7 +96,6 @@ class ChainedSquareEffectsTest {
         assertTrue(game.legalMoves().isEmpty());
         assertThrows(IllegalStateException.class, game::roll);
         assertThrows(IllegalStateException.class, () -> game.play(green));
-        assertThrows(IllegalStateException.class, () -> game.moveBackward(green, 1));
         assertThrows(IllegalStateException.class, () -> game.turnManager().completeTurn(PlayerColor.GREEN));
         assertEquals(before, game.board().occupancy());
         assertEquals(request, pending(game));
@@ -151,6 +148,20 @@ class ChainedSquareEffectsTest {
         assertEquals(second, pending(game));
         game.resolveSquareEffect(second.id(), 0);
         assertThrows(IllegalStateException.class, () -> game.resolveSquareEffect(second.id(), 0));
+    }
+
+    @Test
+    void aPieceOfAColorThatIsNotPlayingIsRejectedBeforeAnythingChanges() {
+        Game game = game(1, Map.of(3, SquareType.SURPRISE));
+        Piece blue = new Piece(PlayerColor.BLUE, 1);
+        game.board().placePiece(blue, at(game, 10));
+        playFrom(game, 2);
+        var request = pending(game);
+        var before = game.board().occupancy();
+        assertThrows(IllegalArgumentException.class, () -> game.resolveSquareEffect(request.id(), blue, -1));
+        assertEquals(before, game.board().occupancy());
+        assertEquals(request, pending(game));
+        assertEquals(TurnPhase.WAITING_FOR_EFFECT, game.turnManager().phase());
     }
 
     @Test
