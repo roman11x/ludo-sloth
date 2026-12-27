@@ -27,6 +27,11 @@
             <artifactId>javafx-controls</artifactId> <!-- UI controls; brings javafx-base and javafx-graphics with it -->
             <version>${javafx.version}</version> <!-- uses the property above -->
         </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-media</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
     </dependencies>
 
     <build> <!-- configuration for how the project is built -->
@@ -63,6 +68,10 @@
                                 <extraArtifact>org.openjfx:javafx-graphics:jar:mac-aarch64:${javafx.version}</extraArtifact>
                                 <extraArtifact>org.openjfx:javafx-graphics:jar:mac:${javafx.version}</extraArtifact>
                                 <extraArtifact>org.openjfx:javafx-graphics:jar:linux:${javafx.version}</extraArtifact>
+                                <extraArtifact>org.openjfx:javafx-media:jar:win:${javafx.version}</extraArtifact>
+                                <extraArtifact>org.openjfx:javafx-media:jar:mac-aarch64:${javafx.version}</extraArtifact>
+                                <extraArtifact>org.openjfx:javafx-media:jar:mac:${javafx.version}</extraArtifact>
+                                <extraArtifact>org.openjfx:javafx-media:jar:linux:${javafx.version}</extraArtifact>
                             </extraArtifacts>
                             <filters>
                                 <filter>
