@@ -1,6 +1,5 @@
 package Model.game;
 
-import Model.Difficulty;
 import Model.board.Board;
 import Model.board.CopiedLayout;
 import Model.board.EasyLayout;
@@ -129,11 +128,10 @@ class QuestionAnswerTest {
             }
         }.build(new Random(42));
         QuestionPicker picker = new QuestionPicker(() -> List.of(QUESTION));
-        return new Game(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)),
-                Difficulty.EASY, () -> 1, new Random() {
-                    @Override public int nextInt(int bound) { return 0; }   // Green goes first
-                }, board, routes, Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC),
-                nanos::get, picker);
+        return new GameBuilder(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)))
+                .standardDie(() -> 1).firstPlayerStarts().board(board, routes)
+                .clock(Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC)).nanoTime(nanos::get)
+                .questions(picker).build();
     }
 
     private Position at(Game game, int index) {

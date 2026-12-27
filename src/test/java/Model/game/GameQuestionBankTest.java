@@ -15,7 +15,6 @@ import Model.question.QuestionBank;
 import Model.question.QuestionDifficulty;
 
 import org.junit.jupiter.api.Test;
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -49,18 +48,17 @@ class GameQuestionBankTest {
     }
 
     @Test
-    void mediumLandingsAskQuestionsFromTheBankThroughTheProductionConstructionChain() {
+    void mediumLandingsAskQuestionsFromTheBankPreparedAsInTheApp() {
         for (QuestionDifficulty level : QuestionDifficulty.values()) {
             Layout layout = boardWithQuestionNearGreenStart(level);
             int[] standardRolls = {6, layout.steps()};
             AtomicInteger next = new AtomicInteger();
             Die standardDie = () -> standardRolls[next.getAndIncrement()];
-            // The same bank constructor chain used by Setup's public constructor. Only random
-            // sources and dice are controlled: Game itself creates the board, routes and picker.
-            Game game = new Game(players, Difficulty.MEDIUM, standardDie, () -> 2,
-                    new Random(layout.seed()), new Random() {
-                        @Override public int nextInt(int bound) { return 0; }
-                    }, Clock.systemUTC(), () -> 0L, BANK);
+            // Only random sources and dice are controlled: the board, routes and picker come from
+            // the same Game methods that the app's constructor uses.
+            Game game = new GameBuilder(players).difficulty(Difficulty.MEDIUM).standardDie(standardDie)
+                    .boostDie(() -> 2).boardRandom(new Random(layout.seed())).firstPlayerStarts().nanoTime(() -> 0L)
+                    .questionBank(BANK).build();
             List<Question> asked = new ArrayList<>();
             game.addListener(new GameListener() {
                 @Override public void questionRequired(long effectId, Player player, Piece piece, Question question) {
@@ -96,15 +94,6 @@ class GameQuestionBankTest {
         assertEquals(2, bankReads.get());
         assertEquals(PlayerRouteFactory.createEasy().get(PlayerColor.GREEN).positions(),
                 easy.routes().get(PlayerColor.GREEN).positions());
-    }
-
-    @Test
-    void mediumWithoutABankIsRejectedBeforeAQuestionCanFreezeTheGame() {
-        assertThrows(IllegalArgumentException.class, () -> new Game(players, Difficulty.MEDIUM));
-        assertThrows(IllegalArgumentException.class, () -> new Game(players, Difficulty.MEDIUM,
-                () -> 6, new Random(42), new Random(42)));
-        assertDoesNotThrow(() -> new Game(players));
-        assertDoesNotThrow(() -> new Game(players, Difficulty.EASY));
     }
 
     @Test

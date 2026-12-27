@@ -19,8 +19,9 @@ import java.util.Objects;
  * <p>
  * The file is never readable on disk (SEC-002): it is decrypted only into memory, once, in the
  * constructor. Restoring the factory bank follows SEC-003; {@link #wasRestored()} tells the caller
- * whether the player must be told about it. The factory bank holds 10 questions per difficulty
- * (DATA-004), and a bank missing any difficulty is treated as broken
+ * whether the player must be told about it.
+ * The factory bank holds at least 40 questions.
+ * A bank missing any difficulty is treated as broken
  * (part of DATA-003).
  * <p>
  * {@link QuestionBankFormat} parses the decrypted text.

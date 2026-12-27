@@ -22,8 +22,8 @@ class GameRollTest {
     }
 
     private Game game(Die die) {
-        return new Game(List.of(new Player("Green", PlayerColor.GREEN),
-                new Player("Red", PlayerColor.RED)), die, new Random(42), firstAt(0));
+        return new GameBuilder(List.of(new Player("Green", PlayerColor.GREEN), new Player("Red", PlayerColor.RED)))
+                .standardDie(die).boardRandom(new Random(42)).firstPlayerRandom(firstAt(0)).build();
     }
 
     private void relocate(Game game, PlayerColor color, int number, Position destination) {
@@ -136,7 +136,8 @@ class GameRollTest {
                 players.add(new Player(color.name(), color));
             }
             for (int first = 0; first < count; first++) {
-                Game game = new Game(players, () -> 6, new Random(42), firstAt(first));
+                Game game = new GameBuilder(players).standardDie(() -> 6).boardRandom(new Random(42))
+                        .firstPlayerRandom(firstAt(first)).build();
                 PlayerColor active = game.turnManager().currentPlayer().color();
                 game.roll();
                 assertEquals(4, game.legalMoves().size());

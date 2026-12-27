@@ -3,11 +3,11 @@ package Controller.game;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Random;
 import java.util.function.Consumer;
 
+import Controller.DisplayNames;
 import Controller.history.HistoryFile;
 import Model.Difficulty;
 import Model.game.Game;
@@ -94,9 +94,9 @@ public class ResultsController {
             List<String> colours = new ArrayList<>();
             for (Player player : game.ranking()) {
                 names.add(player.name());
-                colours.add(GameController.colourName(player.color()));
+                colours.add(DisplayNames.of(player.color()));
             }
-            view.showResults(names, colours, game.duration().toSeconds(), difficultyName(game.difficulty()));
+            view.showResults(names, colours, game.duration().toSeconds(), DisplayNames.of(game.difficulty()));
             pendingSave = new ResultSave(
                     new GameRecord(game.difficulty(), game.startTime(), names, game.duration()), historyFile);
             retrySave();
@@ -111,7 +111,7 @@ public class ResultsController {
      * {@link #show(Game)}, which saves it like a real game.
      */
     public void showRandomGame(List<String> names, List<String> colours) {
-        Game game = new Game(GameController.players(names, colours));
+        Game game = new Game(GameController.players(names, colours), Difficulty.EASY, List::of);
         Random random = new Random();
         int rolls = 0;
         while (!game.isFinished()) {
@@ -151,10 +151,5 @@ public class ResultsController {
                     // A failed retry leaves results intact and offers the same choices again.
             }
         }
-    }
-
-    private static String difficultyName(Difficulty difficulty) {
-        String name = difficulty.name();
-        return name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT);
     }
 }

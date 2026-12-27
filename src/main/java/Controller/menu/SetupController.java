@@ -26,9 +26,6 @@ public class SetupController {
     private final SetupView view = new SetupView();
     private boolean gameStarted;
     private final QuestionBank bank;
-    // The messages currently in the "Please fix" panel, and the board-availability warning among them
-    private List<String> shownMessages = List.of();
-    private String availabilityWarning;
 
     /**
      * @param showScreen puts a screen's root node into the application window
@@ -41,7 +38,6 @@ public class SetupController {
         this.bank = bank;
         view.setOnBack(onBack);
         view.setOnStartGame(this::startGame);
-        view.setOnDifficultyChanged(this::difficultyChanged);
     }
 
     /** Shows the setup screen. */
@@ -54,16 +50,11 @@ public class SetupController {
         Difficulty difficulty = parseDifficulty(view.getDifficulty());
         Validation input = parseAndValidateSetup(view.getPlayerNames(), view.getPlayerColours(), difficulty);
         if (!input.errors().isEmpty()) {
-            showMessages(input.errors(), null);
+            view.showValidationMessages(input.errors());
             return;
         }
         Game game = createGame(input.players(), difficulty, bank);
-        if (game == null) {
-            String warning = boardNotAvailableMessage(difficulty);
-            showMessages(List.of(warning), warning);
-            return;
-        }
-        showMessages(List.of(), null);
+        view.clearValidationMessages();
         BoardView board = new BoardView();
         GameController controller = new GameController(board, game);
         Runnable mainMenu = () -> {
@@ -81,27 +72,6 @@ public class SetupController {
         showScreen.accept(board.getRoot());
     }
 
-    private void showMessages(List<String> messages, String warning) {
-        shownMessages = List.copyOf(messages);
-        availabilityWarning = warning;
-        if (messages.isEmpty()) {
-            view.clearValidationMessages();
-        } else {
-            view.showValidationMessages(messages);
-        }
-    }
-
-    /** A board-availability warning belongs to the difficulty it was shown for; other messages stay. */
-    private void difficultyChanged() {
-        if (availabilityWarning == null) return;
-        showMessages(withoutWarning(shownMessages, availabilityWarning), null);
-    }
-
-    /** The shown messages without the board-availability warning, in their order. */
-    static List<String> withoutWarning(List<String> shown, String warning) {
-        return shown.stream().filter(message -> !message.equals(warning)).toList();
-    }
-
     /** "Easy", "Medium" or "Hard" (any case) as the screen shows it; {@code null} for anything else. */
     static Difficulty parseDifficulty(String name) {
         if (name == null) return null;
@@ -113,25 +83,9 @@ public class SetupController {
         };
     }
 
-    /**
-     * Creates a game for validated players whose questions come from {@code bank}, or returns
-     * {@code null} if the game does not support this difficulty yet. Any other failure to create
-     * the game is not caught.
-     */
+    /** Creates a game for validated players whose questions come from {@code bank}. */
     static Game createGame(List<PlayerSetup> players, Difficulty difficulty, QuestionBank bank) {
-        if (!Game.isSupported(difficulty)) {
-            return null;
-        }
         return new Game(players.stream().map(Player::new).toList(), difficulty, bank);
-    }
-
-    /**
-     * @param difficulty a difficulty that {@code Game.isSupported} rejects (reserved for future unimplemented levels)
-     * @return the message shown on the setup screen instead of starting a game
-     */
-    static String boardNotAvailableMessage(Difficulty difficulty) {
-        String name = difficulty.name();
-        return "The " + name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT) + " board is not available yet";
     }
 
     /** Parse raw form values and delegate setup rules to SetupValidator without changing the input. */

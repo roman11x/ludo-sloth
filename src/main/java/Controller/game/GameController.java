@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
+import Controller.DisplayNames;
 import Model.Difficulty;
 import Model.board.Position;
 import Model.game.Game;
@@ -34,9 +35,9 @@ import javafx.util.Duration;
 /**
  * Handles rolling, piece selection and board updates during play.
  * <p>
- * Plays one Easy game on a board screen. The game is changed only through {@link Game#roll()}
- * and {@link Game#play(Piece)}; the screen is updated from the game's {@link GameListener}
- * notifications.
+ * Plays one game of any difficulty on a board screen. This class changes the game only through
+ * {@link Game#roll()} and {@link Game#play(Piece)}; {@link SquareEffectController} resolves question
+ * and surprise squares. The screen is updated from the game's {@link GameListener} notifications.
  */
 public class GameController implements GameListener {
 
@@ -51,7 +52,7 @@ public class GameController implements GameListener {
     private final MoveStepQueue moveQueue = new MoveStepQueue();
     private boolean pieceMoving;
     private boolean effectResolving;
-    private int diceMode = -1;
+    private DiceView.Mode diceMode; // null until the first configureDiceMode
     // How long the board shows its final message before the game end is reported
     private final PauseTransition resultsDelay = new PauseTransition(Duration.seconds(3));
     private Consumer<Game> onGameOver;
@@ -71,22 +72,14 @@ public class GameController implements GameListener {
     private boolean diceRolling;
 
     /**
-     * Starts a new Easy game on the board screen: {@code names.get(i)} plays
-     * {@code colours.get(i)} ("Red", "Green", "Yellow" or "Blue", any case).
+     * Developer previews only: starts an Easy game where {@code names.get(i)} plays
+     * {@code colours.get(i)} ("Red", "Green", "Yellow" or "Blue", any case). The app creates its
+     * games in {@code SetupController}.
      *
      * @throws IllegalArgumentException if the players are not a valid Easy setup
      */
     public GameController(BoardView boardView, List<String> names, List<String> colours) {
-        this(boardView, names, colours, Difficulty.EASY);
-    }
-
-    /**
-     * Starts a game with an explicit difficulty. Only Easy works here, because Medium and Hard games need
-     * a question bank; the app starts Medium/Hard games through {@code SetupController}.
-     */
-    public GameController(BoardView boardView, List<String> names, List<String> colours,
-                          Difficulty difficulty) {
-        this(boardView, new Game(players(names, colours), difficulty));
+        this(boardView, new Game(players(names, colours), Difficulty.EASY, List::of));
     }
 
     /**
@@ -103,7 +96,7 @@ public class GameController implements GameListener {
         List<String> colours = new ArrayList<>();
         List<String> names = new ArrayList<>();
         for (Player player : game.players()) {
-            colours.add(colourName(player.color()));
+            colours.add(DisplayNames.of(player.color()));
             names.add(player.name());
         }
         boardSquares.showOn(boardView);
@@ -328,14 +321,14 @@ public class GameController implements GameListener {
             choosingMoves = rolledMoves;
             List<Integer> numbers = rolledMoves.stream().map(move -> move.piece().number()).toList();
             diceView.setRollEnabled(false);
-            boardView.setSelectablePieces(colourName(roller.color()), numbers);
+            boardView.setSelectablePieces(DisplayNames.of(roller.color()), numbers);
             boardView.showMessage(turnText + " Choose a piece to move: " + joinNumbers(numbers) + ".");
         }
     }
 
     private void pieceChosen(String colour, int number) {
         if (stopped || pieceMoving || moveQueue.isRunning() || effectResolving
-                || choosingPlayer == null || !colourName(choosingPlayer.color()).equalsIgnoreCase(colour)) {
+                || choosingPlayer == null || !DisplayNames.of(choosingPlayer.color()).equalsIgnoreCase(colour)) {
             return;
         }
         MoveCandidate chosen = choosingMoves.stream()
@@ -354,42 +347,25 @@ public class GameController implements GameListener {
     @Override
     public void pieceMoved(Player player, MoveCandidate move) {
         if (stopped) return;
-        List<BoardView.GridStep> path = gridPath(boardSquares, move.path());
-        String colour = colourName(move.piece().color());
-        int number = move.piece().number();
-        String movedSentence = " " + player.name() + " moved piece " + number + ".";
-        moveQueue.enqueue(next -> {
-            if (stopped) return;
-            pieceMoving = true;
-            boardView.clearSelectablePieces();
-            diceView.setRollEnabled(false);
-            boardView.setMainMenuEnabled(canUseMainMenu());
-            boolean started = false;
-            try {
-                boardView.animatePiece(colour, number, path, () -> {
-                    pieceMoving = false;
-                    if (stopped) return;
-                    turnText.append(movedSentence);
-                    boardView.showMessage(turnText.toString().stripLeading());
-                    next.run();
-                });
-                started = true;
-            } finally {
-                if (!started) {
-                    pieceMoving = false;
-                }
-            }
-        });
+        enqueuePieceAnimation(move.piece(), gridPath(boardSquares, move.path()),
+                " " + player.name() + " moved piece " + move.piece().number() + ".");
     }
 
     @Override
     public void pieceCaptured(Player owner, Piece piece, Position castleSlot) {
         if (stopped) return;
-        List<BoardView.GridStep> path = relocationPath(boardSquares, castleSlot);
-        String colour = colourName(piece.color());
+        enqueuePieceAnimation(piece, relocationPath(boardSquares, castleSlot),
+                " It captured " + owner.name() + "'s piece " + piece.number() + ", which goes back to the Castle.");
+    }
+
+    /**
+     * Queues the piece's animation along {@code path}. While it runs, pieces can't be chosen and
+     * Roll is disabled; when it ends, {@code sentence} is added to the turn's message and the next
+     * queued step starts.
+     */
+    private void enqueuePieceAnimation(Piece piece, List<BoardView.GridStep> path, String sentence) {
+        String colour = DisplayNames.of(piece.color());
         int number = piece.number();
-        String capturedSentence = " It captured " + owner.name() + "'s piece "
-                + number + ", which goes back to the Castle.";
         moveQueue.enqueue(next -> {
             if (stopped) return;
             pieceMoving = true;
@@ -401,7 +377,7 @@ public class GameController implements GameListener {
                 boardView.animatePiece(colour, number, path, () -> {
                     pieceMoving = false;
                     if (stopped) return;
-                    turnText.append(capturedSentence);
+                    turnText.append(sentence);
                     boardView.showMessage(turnText.toString().stripLeading());
                     next.run();
                 });
@@ -512,18 +488,20 @@ public class GameController implements GameListener {
                 : next == roller && roll != null && roll.value() == 6
                 ? " Rolled a 6: " + roller.name() + " rolls again."
                 : " Now it's " + next.name() + "'s turn.";
-        boardView.showTurn(next.name(), colourName(next.color()));
+        boardView.showTurn(next.name(), DisplayNames.of(next.color()));
         boardView.showMessage(turnText + nextText);
         diceView.setRollEnabled(true);
     }
 
-    private void configureDiceMode(boolean ultra, boolean twoDice) {
-        int mode = ultra ? 2 : game.difficulty() == Difficulty.HARD ? 3 : twoDice ? 1 : 0;
+    /** Shows the dice of the coming turn; keeps the last result on screen if the dice stay the same. */
+    private void configureDiceMode(boolean ultraBoostTurn, boolean twoDice) {
+        DiceView.Mode mode;
+        if (ultraBoostTurn) mode = DiceView.Mode.ULTRABOOST;
+        else if (game.difficulty() == Difficulty.HARD) mode = DiceView.Mode.HARD;
+        else if (twoDice) mode = DiceView.Mode.MEDIUM;
+        else mode = DiceView.Mode.EASY;
         if (mode == diceMode) return;
-        if (mode == 2) diceView.setUltraBoostTurn();
-        else if (mode == 3) diceView.setHardMode();
-        else if (mode == 1) diceView.setMediumMode();
-        else diceView.setEasyMode();
+        diceView.setMode(mode);
         diceMode = mode;
     }
 
@@ -562,7 +540,7 @@ public class GameController implements GameListener {
         showElapsedTime();
         List<Player> ranking = game.ranking();
         Player winner = ranking.getFirst();
-        boardView.showWinner(winner.name(), colourName(winner.color()));
+        boardView.showWinner(winner.name(), DisplayNames.of(winner.color()));
         StringBuilder order = new StringBuilder();
         for (int i = 0; i < ranking.size(); i++) {
             order.append(i == 0 ? "" : ", ").append(PLACES[i]).append(' ').append(ranking.get(i).name());
@@ -575,7 +553,7 @@ public class GameController implements GameListener {
 
     private void showTurn() {
         Player player = currentPlayer();
-        boardView.showTurn(player.name(), colourName(player.color()));
+        boardView.showTurn(player.name(), DisplayNames.of(player.color()));
     }
 
     private void showElapsedTime() {
@@ -592,7 +570,7 @@ public class GameController implements GameListener {
     }
 
     private void showPiece(Piece piece, Position position) {
-        boardView.showPiece(colourName(piece.color()), piece.number(),
+        boardView.showPiece(DisplayNames.of(piece.color()), piece.number(),
                 boardSquares.gridRow(position), boardSquares.gridColumn(position));
     }
 
@@ -636,15 +614,6 @@ public class GameController implements GameListener {
 
     private Player currentPlayer() {
         return game.turnManager().currentPlayer();
-    }
-
-    /**
-     * @param color a player color
-     * @return its name as the View shows it, for example "Green"
-     */
-    static String colourName(PlayerColor color) {
-        String name = color.name();
-        return name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT);
     }
 
     private static String joinNumbers(List<Integer> numbers) {

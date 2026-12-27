@@ -7,6 +7,7 @@ import Controller.game.GameController;
 import Controller.game.ResultsController;
 import Controller.game.WindowCloseGuard;
 import View.game.BoardView;
+import View.game.DiceView;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.event.Event;
@@ -126,7 +127,8 @@ class SurpriseUiSmokeTest {
                 assertEquals(TurnPhase.WAITING_FOR_EFFECT, fx(() -> run.f().game.turnManager().phase()));
                 clickContinue(run);
                 waitFor(() -> run.f().game.pendingSquareEffect().isEmpty() && dialog(run) == null);
-                assertFalse(fx(() -> button(run.board().getDiceView().getRoot(), t -> t.startsWith("Roll")).isDisabled()));
+                // Some events move the piece, and Roll stays disabled until that animation ends (PER-003).
+                waitFor(() -> !button(run.board().getDiceView().getRoot(), t -> t.startsWith("Roll")).isDisabled());
                 assertEquals(1, run.f().draws.get());
                 if (event == 90) {
                     assertTrue(fx(() -> run.f().game.turnManager().isUltraBoostTurn()));
@@ -227,12 +229,12 @@ class SurpriseUiSmokeTest {
                 assertEquals(HardGameIntegrationTest.at(game, 10),
                         HardGameIntegrationTest.location(game, HardGameIntegrationTest.GREEN));
                 var dice = run.board().getDiceView();
-                dice.setUltraBoostTurn();
+                dice.setMode(DiceView.Mode.ULTRABOOST);
                 assertTrue(dice.getRoot().lookupAll(".label").stream()
                         .filter(javafx.scene.control.Label.class::isInstance)
                         .map(javafx.scene.control.Label.class::cast)
                         .anyMatch(l -> l.isVisible() && l.getText().startsWith("SURPRISE TURN")));
-                dice.setHardMode();
+                dice.setMode(DiceView.Mode.HARD);
                 assertFalse(dice.getRoot().lookupAll(".label").stream()
                         .filter(javafx.scene.control.Label.class::isInstance)
                         .map(javafx.scene.control.Label.class::cast)
@@ -251,12 +253,10 @@ class SurpriseUiSmokeTest {
     /** A real controller finishes its final move via the die animation, not by bypassing the UI. */
     private PendingResultsRun finishingGame(Path history) throws Exception {
         return fx(() -> {
-            Game game = new Game(List.of(
+            Game game = new GameBuilder(List.of(
                     new Model.player.Player("Green", PlayerColor.GREEN),
-                    new Model.player.Player("Blue", PlayerColor.BLUE)), () -> 1,
-                    new java.util.Random(42), new java.util.Random() {
-                        @Override public int nextInt(int bound) { return 0; }
-                    });
+                    new Model.player.Player("Blue", PlayerColor.BLUE)))
+                    .standardDie(() -> 1).boardRandom(new Random(42)).firstPlayerStarts().build();
             var green = game.players().getFirst();
             var route = game.routes().get(PlayerColor.GREEN);
             for (int i = 0; i < 4; i++) {
@@ -499,12 +499,10 @@ class SurpriseUiSmokeTest {
     private ExitRun exitGame(BoardView board, int face, boolean pieceOnTrack) throws Exception {
         Path history = exitFolder.resolve("history.csv");
         return fx(() -> {
-            Game game = new Game(List.of(
+            Game game = new GameBuilder(List.of(
                     new Model.player.Player("Green", PlayerColor.GREEN),
-                    new Model.player.Player("Blue", PlayerColor.BLUE)),
-                    () -> face, new Random(42), new Random() {
-                        @Override public int nextInt(int bound) { return 0; }
-                    });
+                    new Model.player.Player("Blue", PlayerColor.BLUE)))
+                    .standardDie(() -> face).boardRandom(new Random(42)).firstPlayerStarts().build();
             if (pieceOnTrack) {
                 var piece = game.players().getFirst().pieces().getFirst();
                 var source = game.board().occupancy().entrySet().stream()

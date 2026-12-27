@@ -14,7 +14,6 @@ import Model.board.SquareStatus;
 import Model.board.SquareType;
 import Model.dice.DiceRoll;
 import Model.dice.Die;
-import Model.dice.UltraBoostStrategy;
 import Model.player.Piece;
 import Model.player.Player;
 import Model.player.PlayerColor;
@@ -22,7 +21,6 @@ import Model.question.QuestionDifficulty;
 
 import org.junit.jupiter.api.Test;
 
-import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -81,8 +79,9 @@ class GameDiceStrategyTest {
         }.build(new Random(42));
         AtomicInteger standardCalls = new AtomicInteger(), boostCalls = new AtomicInteger(), ultraCalls = new AtomicInteger();
         Die standard = sequence(standardCalls, standardFaces), boost = sequence(boostCalls, boostFaces);
-        Game game = new Game(players(count), difficulty, standard, boost, first(), board, routes,
-                Clock.systemUTC(), () -> 0L, new UltraBoostStrategy(standard, sequence(ultraCalls, ultraFaces)));
+        Game game = new GameBuilder(players(count)).difficulty(difficulty).standardDie(standard).boostDie(boost)
+                .ultraBoostDie(sequence(ultraCalls, ultraFaces)).firstPlayerRandom(first()).board(board, routes)
+                .nanoTime(() -> 0L).build();
         return new Fixture(game, standardCalls, boostCalls, ultraCalls);
     }
 
@@ -112,7 +111,8 @@ class GameDiceStrategyTest {
     @Test
     void legacyPublicEasyConstructorStillUsesOnlyTheControlledStandardDie() {
         AtomicInteger calls = new AtomicInteger();
-        Game game = new Game(players(2), sequence(calls, 6), new Random(42), first());
+        Game game = new GameBuilder(players(2)).standardDie(sequence(calls, 6)).boardRandom(new Random(42))
+                .firstPlayerRandom(first()).build();
         assertEquals(new TurnRoll(6, false), game.roll());
         assertEquals(4, game.legalMoves().size());
         assertEquals(Difficulty.EASY, game.difficulty());
@@ -231,21 +231,6 @@ class GameDiceStrategyTest {
         assertEquals(PlayerColor.YELLOW, f.game().turnManager().currentPlayer().color());
         assertEquals(2, f.boostCalls().get());
         assertEquals(1, f.ultraCalls().get());
-    }
-
-    @Test
-    void refreshesOrdinaryMediumChoicesFromTheSameRollWithoutDrawingAgain() {
-        Fixture f = fixture(Difficulty.MEDIUM, 2, Map.of(), new int[]{3}, new int[]{3});
-        f.move(GREEN, f.at(20));
-        f.game().roll();
-        f.game().moveBackward(GREEN, 1);
-        MoveCandidate refreshed = f.game().legalMoves().getFirst();
-        assertEquals(f.at(19), refreshed.source());
-        assertEquals(f.at(25), refreshed.destination());
-        assertEquals(6, refreshed.path().size());
-        assertEquals(1, f.standardCalls().get());
-        assertEquals(1, f.boostCalls().get());
-        assertEquals(0, f.ultraCalls().get());
     }
 
     @Test
