@@ -188,10 +188,9 @@ public class BoardView {
         messageScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         messageScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         messageScroll.setFocusTraversable(false);
-        // No frame of its own; the viewport is opaque white like the panel, so the text keeps the
+        // No frame of its own; the viewport is opaque like the panel, so the text keeps the
         // same (LCD) smoothing it has outside a scroll pane
-        messageScroll.setStyle("-fx-background-color: transparent; -fx-background: white; "
-                + "-fx-background-insets: 0; -fx-padding: 0;");
+        messageScroll.getStyleClass().add("ludo-plain-scroll");
         // As tall as the message really is once laid out, so it shows whole whenever there is room
         messageScroll.prefViewportHeightProperty().bind(message.heightProperty());
         messageScroll.setMinViewportHeight(MIN_MESSAGE_HEIGHT);
@@ -226,8 +225,7 @@ public class BoardView {
         screenScroll.setFitToHeight(true);
         // Never takes focus, so arrow keys, Enter and Tab keep reaching the pieces and buttons
         screenScroll.setFocusTraversable(false);
-        screenScroll.setStyle("-fx-background-color: transparent; -fx-background: white; "
-                + "-fx-background-insets: 0; -fx-padding: 0;");
+        screenScroll.getStyleClass().add("ludo-plain-scroll");
         // While the screen scrolls vertically (the side panel is taller than the window), the board
         // keeps to the top so it stays whole in view with the turn line; otherwise it is centred
         Runnable alignBoard = () -> boardHolder.setAlignment(
@@ -707,6 +705,8 @@ public class BoardView {
         board.setPrefSize(boardSize, boardSize);
         board.setMaxSize(boardSize, boardSize);
         board.setAccessibleText("Ludo board");
+        // The board's own base colour, so nothing behind it shows through its gaps and faded Castles
+        board.getStyleClass().add("board-base");
 
         for (BoardSquare square : squares) {
             if (PATH_KINDS.contains(square.kind())) {
