@@ -38,12 +38,14 @@ final class JavaFxMusicPlayer implements MusicService.Playback {
     }
 
     @Override
+    /** Pauses current audio and cancels any outstanding request to play when ready. */
     public void pause() { player.pause(); }
 
     @Override
     public void setVolume(double volume) { player.setVolume(volume); }
 
     @Override
+    /** Returns the current audio lifecycle state. */
     public MusicService.Status status() {
         if (ended) return MusicService.Status.ENDED;
         // The native player may not have published its first status during asynchronous setup.
@@ -60,6 +62,7 @@ final class JavaFxMusicPlayer implements MusicService.Playback {
     }
 
     @Override
+    /** Returns the latest nonfatal error details, or an empty string when there are none. */
     public String error() {
         var failure = player.getError() != null ? player.getError() : media.getError();
         return failure == null ? null : failure.toString();

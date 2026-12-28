@@ -30,6 +30,7 @@ import java.util.function.Function;
  * or exceptions that could interrupt a game. The application closes this service in its stop hook.
  */
 public final class MusicService implements AutoCloseable {
+    /** Observable audio lifecycle states; failures never signal a game failure. */
     public enum Status { EMPTY, LOADING, READY, PLAYING, PAUSED, ENDED, FAILED, CLOSED }
 
     // The small backend boundary lets lifecycle/error tests run without an audio device or toolkit.
@@ -52,10 +53,13 @@ public final class MusicService implements AutoCloseable {
     private final ObservableList<Path> tracks = FXCollections.observableArrayList();
     private final ObservableList<Path> publicTracks = FXCollections.unmodifiableObservableList(tracks);
     private final ReadOnlyIntegerWrapper currentIndex = new ReadOnlyIntegerWrapper(-1);
+    private final java.util.Set<Path> failedTracks = new java.util.HashSet<>();
+    private boolean advancing;
     private Playback player;
     private Path currentTrack;
     private final ReadOnlyBooleanWrapper playbackRequested = new ReadOnlyBooleanWrapper(false);
 
+    /** Creates a silent application-owned player without opening an audio device. */
     public MusicService() {
         this(JavaFxMusicPlayer::new, () -> {
             if (!Platform.isFxApplicationThread()) {
@@ -75,6 +79,7 @@ public final class MusicService implements AutoCloseable {
      */
     public boolean load(Path file) {
         checkOpen();
+        if (!advancing) failedTracks.clear();
         Path normalized = readableMp3(file);
         if (normalized == null) return false;
         Playback next = null;
@@ -104,6 +109,7 @@ public final class MusicService implements AutoCloseable {
                         status.set(value);
                         if (value == Status.ENDED && player == selected && playbackRequested.get()) {
                             playbackRequested.set(false);
+                            failedTracks.clear();
                             if (!tracks.isEmpty()) advance(1, true);
                         }
                     }
@@ -125,12 +131,14 @@ public final class MusicService implements AutoCloseable {
     /** Requests playback (also valid while loading); resumes a pause without resetting position. */
     public boolean play() {
         checkOpen();
+        failedTracks.clear();
         if (player == null && !tracks.isEmpty()) {
             if (!advance(1, false)) return false;
         }
         return control(true);
     }
 
+    /** Pauses current audio and cancels any outstanding request to play when ready. */
     public boolean pause() {
         checkOpen();
         return control(false);
@@ -143,10 +151,10 @@ public final class MusicService implements AutoCloseable {
         try {
             if (play) selected.play();
             else selected.pause();
-            return player == selected;
+            return player == selected || (play && player != null && playbackRequested.get());
         } catch (RuntimeException | LinkageError failure) {
             fail(selected, message(failure));
-            return false;
+            return play && player != null && playbackRequested.get();
         }
     }
 
@@ -185,26 +193,61 @@ public final class MusicService implements AutoCloseable {
     /** Wraps to the first track; continues playing only if playback was already requested. */
     public boolean next() {
         checkOpen();
+        failedTracks.clear();
         return advance(1, playbackRequested.get());
     }
 
     /** Wraps to the last track. A paused playlist remains silent after either navigation action. */
     public boolean previous() {
         checkOpen();
+        failedTracks.clear();
         return advance(-1, playbackRequested.get());
     }
 
     private boolean advance(int direction, boolean resume) {
         int count = tracks.size();
         int start = currentIndex.get();
-        for (int step = 1; step <= count; step++) {
-            int index = start < 0
-                    ? (direction > 0 ? step - 1 : count - step)
-                    : Math.floorMod(start + direction * step, count);
-            if (load(tracks.get(index))) return !resume || control(true);
+        advancing = true;
+        try {
+            for (int step = 1; step <= count; step++) {
+                int index = start < 0 ? (direction > 0 ? step - 1 : count - step)
+                        : Math.floorMod(start + direction * step, count);
+                Path path = tracks.get(index);
+                if (failedTracks.contains(path)) continue;
+                if (load(path) && (!resume || control(true))) return true;
+                failedTracks.add(path);
+            }
+            playbackRequested.set(false);
+            return false;
+        } finally { advancing = false; }
+    }
+
+    /** Removes metadata only. Removing the playing entry continues at the next remaining song. */
+    public boolean removeTrack(Path file) {
+        checkOpen();
+        Path path = Objects.requireNonNull(file).toAbsolutePath().normalize();
+        int removed = tracks.indexOf(path);
+        if (removed < 0) return false;
+        boolean selected = path.equals(currentTrack);
+        boolean resume = playbackRequested.get();
+        tracks.remove(removed);
+        failedTracks.remove(path);
+        if (!selected) {
+            currentIndex.set(tracks.indexOf(currentTrack));
+            return true;
         }
-        // Bounded attempts: missing/unsupported entries must never cause an endless event loop.
-        return false;
+        Playback old = player;
+        player = null;
+        playbackRequested.set(false);
+        currentTrack = null;
+        currentIndex.set(-1);
+        dispose(old);
+        status.set(Status.EMPTY);
+        if (!tracks.isEmpty()) {
+            currentIndex.set(removed == 0 ? tracks.size() - 1 : removed - 1);
+            advance(1, resume);
+        }
+        return true;
     }
 
     private Path readableMp3(Path file) {
@@ -221,12 +264,15 @@ public final class MusicService implements AutoCloseable {
         return null;
     }
 
-    /** An observable read-only view; files are referenced locally, not copied or bundled. */
+    /** An observable read-only playlist; library ownership and persistence are managed separately. */
     public ObservableList<Path> tracks() { return publicTracks; }
     /** -1 when no playlist entry is selected (standalone load is still supported). */
     public int currentIndex() { return currentIndex.get(); }
+    /** Observes the selected playlist index, or minus one for no selected entry. */
     public ReadOnlyIntegerProperty currentIndexProperty() { return currentIndex.getReadOnlyProperty(); }
+    /** Returns whether playback has been requested rather than paused. */
     public boolean isPlaybackRequested() { return playbackRequested.get(); }
+    /** Observes whether playback should continue, including while the decoder is loading. */
     public ReadOnlyBooleanProperty playbackRequestedProperty() { return playbackRequested.getReadOnlyProperty(); }
 
     /** Per-player volume, from 0 (silent) to 1 (full); never changes the computer's volume. */
@@ -246,11 +292,17 @@ public final class MusicService implements AutoCloseable {
         }
     }
 
+    /** Returns the current player volume from zero to one. */
     public double volume() { return volume.get(); }
+    /** Observes volume without granting external mutation of the property. */
     public ReadOnlyDoubleProperty volumeProperty() { return volume.getReadOnlyProperty(); }
+    /** Returns the current audio lifecycle state. */
     public Status status() { return status.get(); }
+    /** Observes audio lifecycle state independently of game state. */
     public ReadOnlyObjectProperty<Status> statusProperty() { return status.getReadOnlyProperty(); }
+    /** Returns the latest nonfatal error details, or an empty string when there are none. */
     public String error() { return error.get(); }
+    /** Observes nonfatal error details for inline presentation. */
     public ReadOnlyStringProperty errorProperty() { return error.getReadOnlyProperty(); }
     /** Null until a file has been successfully selected, and after closing. */
     public Path currentTrack() { return currentTrack; }
@@ -276,11 +328,15 @@ public final class MusicService implements AutoCloseable {
 
     private void fail(Playback failed, String message) {
         if (player != failed) return;
+        boolean resume = playbackRequested.get();
+        if (currentTrack != null) failedTracks.add(currentTrack);
         player = null;
         playbackRequested.set(false);
         error.set(message == null || message.isBlank() ? "Unable to play this MP3 file." : message);
         status.set(Status.FAILED);
         dispose(failed);
+        // A recovery chain visits each failed path at most once, including asynchronous errors.
+        if (resume && !advancing && !tracks.isEmpty()) advance(1, true);
     }
 
     private void dispose(Playback previous) {

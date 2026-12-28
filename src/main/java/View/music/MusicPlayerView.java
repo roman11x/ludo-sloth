@@ -35,11 +35,14 @@ public final class MusicPlayerView {
     private final Label percent = new Label("50%");
     private final ListView<Path> playlist = new ListView<>();
     private final Button playSelected = button("Play selected", "music-play-selected");
-    private final VBox playlistBox = new VBox(6, playlist, playSelected);
+    private final Button remove = button("Remove", "music-remove");
+    private final VBox playlistBox = new VBox(6, playlist, new HBox(8, playSelected, remove));
     private DoubleConsumer onVolume;
     private Consumer<Path> onSelect;
+    private Consumer<Path> onRemove;
     private int displayedIndex = -2;
 
+    /** Builds persistent playback controls without creating an audio player. */
     public MusicPlayerView() {
         root.setId("music-player");
         root.getStyleClass().add("music-player");
@@ -85,7 +88,12 @@ public final class MusicPlayerView {
                 setTooltip(empty || item == null ? null : new Tooltip(item.toString()));
             }
         });
-        playSelected.disableProperty().bind(playlist.getSelectionModel().selectedItemProperty().isNull());
+        remove.disableProperty().bind(playlist.getSelectionModel().selectedItemProperty().isNull().or(playlist.disabledProperty()));
+        remove.setOnAction(event -> {
+            Path selected = playlist.getSelectionModel().getSelectedItem();
+            if (selected != null && onRemove != null) onRemove.accept(selected);
+        });
+        playSelected.disableProperty().bind(playlist.getSelectionModel().selectedItemProperty().isNull().or(playlist.disabledProperty()));
         playSelected.setOnAction(event -> selectTrack());
         playlist.setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) selectTrack();
@@ -123,15 +131,26 @@ public final class MusicPlayerView {
         if (selected != null && onSelect != null) onSelect.accept(selected);
     }
 
+    /** Returns the reusable root containing the player controls. */
     public Parent getRoot() { return root; }
+    /** Displays the supplied read-only playlist without creating playback resources. */
     public void setTracks(ObservableList<Path> tracks) { playlist.setItems(tracks); }
+    /** Installs or clears the previous-track action. */
     public void setOnPrevious(Runnable action) { previous.setOnAction(action == null ? null : e -> action.run()); }
+    /** Installs or clears the play/pause action. */
     public void setOnPlayPause(Runnable action) { play.setOnAction(action == null ? null : e -> action.run()); }
+    /** Installs or clears the next-track action. */
     public void setOnNext(Runnable action) { next.setOnAction(action == null ? null : e -> action.run()); }
+    /** Installs or clears the native file selection action. */
     public void setOnAdd(Runnable action) { add.setOnAction(action == null ? null : e -> action.run()); }
+    /** Receives volume slider edits in the range zero to one hundred. */
     public void setOnVolumeChanged(DoubleConsumer action) { onVolume = action; }
+    /** Installs or clears the selected-entry removal action. */
+    public void setOnRemove(Consumer<Path> action) { onRemove = action; }
+    /** Receives an explicitly selected playlist path. */
     public void setOnTrackSelected(Consumer<Path> action) { onSelect = action; }
 
+    /** Refreshes the current song and lifecycle label without disturbing manual row selection. */
     public void showTrack(Path file, int index, String state, int count) {
         track.setText(file == null ? "Background music" : file.getFileName().toString());
         track.setTooltip(file == null ? null : new Tooltip(file.toString()));
@@ -146,6 +165,7 @@ public final class MusicPlayerView {
         }
     }
 
+    /** Updates playback labels and availability without changing the model. */
     public void showControls(boolean hasMusic, boolean hasPlaylist, boolean playing, boolean closed) {
         play.setText(playing ? "Pause" : "Play");
         play.setAccessibleText(playing ? "Pause music" : "Play music");
@@ -158,6 +178,7 @@ public final class MusicPlayerView {
         playlist.setDisable(closed);
     }
 
+    /** Displays the service volume, expressed from zero to one. */
     public void showVolume(double value) {
         volume.setValue(value * 100);
         percent.setText(Math.round(value * 100) + "%");
@@ -165,7 +186,11 @@ public final class MusicPlayerView {
 
     /** Errors stay in the bar, without modal dialogs that could interrupt a game turn. */
     public void showError(String message) {
-        error.setText(message);
+        long importFailures = message.lines().filter(line -> line.contains("Could not import ")).count();
+        String summary = importFailures > 1 ? importFailures + " songs could not be imported"
+                : message.lines().findFirst().orElse("");
+        error.setText(summary);
+        error.setWrapText(false);
         error.setAccessibleText(message);
         error.setTooltip(message.isBlank() ? null : new Tooltip(message));
         error.setVisible(!message.isBlank());

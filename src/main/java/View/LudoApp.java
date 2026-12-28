@@ -9,8 +9,8 @@ import Controller.menu.MainMenuController;
 import Controller.music.MusicService;
 import Controller.music.MusicController;
 import Controller.music.MusicSettingsController;
-import Controller.music.MusicSettingsFile;
-import Controller.music.MusicLibrary;
+import Model.music.MusicSettingsFile;
+import Model.music.MusicLibrary;
 import View.music.MusicPlayerView;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -65,15 +65,14 @@ public class LudoApp extends Application {
         stage.setTitle("Ludo – Team Sloth");
         MusicPlayerView musicView = new MusicPlayerView();
         musicSettings = new MusicSettingsController(musicService,
-                new MusicSettingsFile(MusicSettingsFile.defaultPath()),
-                new MusicLibrary(MusicLibrary.defaultDirectory()));
+                new MusicSettingsFile(Controller.music.MusicPaths.settingsFile()),
+                new MusicLibrary(Controller.music.MusicPaths.libraryDirectory()));
         musicController = new MusicController(musicService, musicView, musicSettings);
         ApplicationLayout layout = new ApplicationLayout(musicView.getRoot());
         // Preserve the previous 800x600 content area, with room for the compact music bar below.
         Scene scene = new Scene(layout, 800, 690);
         // Apply the shared look (white background, chunky square buttons)
         scene.getStylesheets().add(getClass().getResource("/View/ludo.css").toExternalForm());
-        scene.getStylesheets().add(getClass().getResource("/View/music.css").toExternalForm());
         // Only the central screen changes; the same music view and player stay alive.
         Consumer<Parent> showScreen = layout::showScreen;
         // Show the first screen: a screen picked for development, or the Main Menu

@@ -14,17 +14,18 @@ public final class ApplicationLayout extends BorderPane {
     // the music bar in traversal order and steals the initial keyboard focus from the game/menu.
     private final ScrollPane screens = new ScrollPane(new Region());
 
+    /** Creates a stable screen container with the supplied music controls below it. */
     public ApplicationLayout(Parent musicBar) {
         screens.setMinSize(0, 0);
         screens.setFitToWidth(true);
         screens.setFitToHeight(true);
         screens.setFocusTraversable(false);
-        screens.setStyle("-fx-background-color: transparent; -fx-background: white; "
-                + "-fx-background-insets: 0; -fx-padding: 0;");
+        screens.getStyleClass().add("application-screens");
         setCenter(screens);
         setBottom(Objects.requireNonNull(musicBar, "musicBar"));
     }
 
+    /** Replaces only the central screen and resets its scroll position. */
     public void showScreen(Parent screen) {
         Objects.requireNonNull(screen, "screen");
         if (currentScreen() != screen) {

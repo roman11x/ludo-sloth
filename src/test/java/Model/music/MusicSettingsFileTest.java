@@ -1,4 +1,4 @@
-package Controller.music;
+package Model.music;
 
 import Model.game.Game;
 import Model.game.GameBuilder;
@@ -44,9 +44,19 @@ class MusicSettingsFileTest {
         assertFalse(Files.exists(file().getParent()));
     }
 
+    @Test void savingOverDamagedMetadataKeepsAnExactBackup() throws Exception {
+        Files.createDirectories(file().getParent());
+        byte[] damaged={0,1,2,3,100,50};Files.write(file(),damaged);
+        assertTrue(store().save(settings("new.mp3",0.4)).saved());
+        try(var files=Files.list(file().getParent())) {
+            var backups=files.filter(p->p.getFileName().toString().startsWith("settings-corrupt-")).toList();
+            assertEquals(1,backups.size());assertArrayEquals(damaged,Files.readAllBytes(backups.getFirst()));
+        }
+    }
+
     @Test void defaultPathIsInsideTheApplicationsMusicDirectory() {
         assertEquals(Path.of(System.getProperty("user.home"), "Ludo Sloth", "music", "settings.properties"),
-                MusicSettingsFile.defaultPath());
+                Controller.music.MusicPaths.settingsFile());
     }
 
     @Test void roundTripPreservesOrderUnicodeSpacesAndPropertiesPunctuation() throws Exception {

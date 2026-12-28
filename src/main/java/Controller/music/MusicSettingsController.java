@@ -1,5 +1,9 @@
 package Controller.music;
 
+import Model.music.MusicSettingsFile;
+
+import Model.music.MusicLibrary;
+
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
@@ -14,7 +18,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,16 +38,26 @@ public final class MusicSettingsController implements AutoCloseable {
     private final ExecutorService io;
     private final Executor ui;
     private final MusicLibrary library;
-    // Accessed only by the serial worker; includes imports whose UI callback has not run yet.
-    private final ArrayList<Path> importedOnWorker = new ArrayList<>();
+    // Completed copies, including imports whose UI callback has not run yet; safe for close fallback.
+    private final java.util.concurrent.CopyOnWriteArrayList<Path> importedOnWorker = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final java.util.concurrent.ConcurrentMap<Path, Path> ownedSources = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicLong playlistOperation = new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.ConcurrentMap<Path, Long> removedAt = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Object writeLock = new Object();
+    private volatile boolean metadataAvailable;
     private final ReadOnlyBooleanWrapper importing = new ReadOnlyBooleanWrapper(false);
     private final ReadOnlyBooleanWrapper loaded = new ReadOnlyBooleanWrapper(false);
     private final ReadOnlyStringWrapper error = new ReadOnlyStringWrapper("");
-    private final CompletableFuture<MusicSettingsFile.LoadResult> initialRead = new CompletableFuture<>();
+    private final AtomicReference<MusicSettingsFile.LoadResult> initialRead = new AtomicReference<>(
+            new MusicSettingsFile.LoadResult(MusicSettingsFile.DEFAULTS, ""));
     private final PauseTransition delay = new PauseTransition(Duration.millis(250));
     private final ListChangeListener<Path> tracksChanged = change -> edited(false);
     // A value-change listener observes every edit even when no view reads the restored property.
     private final ChangeListener<Number> volumeChanged = (observable, before, now) -> edited(true);
+    private final java.util.List<java.util.concurrent.Future<?>> importTasks = new ArrayList<>();
+    private final Object migrationLock = new Object();
+    private Thread migrationThread;
+    private volatile boolean closing;
     private boolean restoring;
     private boolean volumeEdited;
     private boolean dirty;
@@ -54,6 +68,7 @@ public final class MusicSettingsController implements AutoCloseable {
     private String libraryError = "";
     private record ReadOutcome(MusicSettingsFile.LoadResult result, String importError) { }
 
+    /** Coordinates background restoration, imports and autosaves for the application-owned player. */
     public MusicSettingsController(MusicService music, MusicSettingsFile file) {
         this(music, file, null);
     }
@@ -92,13 +107,15 @@ public final class MusicSettingsController implements AutoCloseable {
                 ReadOutcome result;
                 try { result = readWithLibrary(); }
                 catch (RuntimeException | LinkageError failure) { result = new ReadOutcome(failedRead(failure), ""); }
-                initialRead.complete(result.result());
+                initialRead.set(result.result());
+                metadataAvailable = true;
                 ReadOutcome answer = result;
                 post(() -> restore(answer));
             });
         } catch (RuntimeException failure) {
             var result = failedRead(failure);
-            initialRead.complete(result);
+            initialRead.set(result);
+            metadataAvailable = true;
             restore(new ReadOutcome(result, ""));
         }
     }
@@ -106,7 +123,16 @@ public final class MusicSettingsController implements AutoCloseable {
     private ReadOutcome readWithLibrary() {
         MusicSettingsFile.LoadResult result = Objects.requireNonNull(read.get());
         if (library == null || !result.succeeded()) return new ReadOutcome(result, "");
-        MusicLibrary.ImportResult migration = library.importTracks(result.settings().tracks());
+        initialRead.set(result); // Metadata is available even if migration must be cancelled.
+        metadataAvailable = true;
+        synchronized (migrationLock) { migrationThread = Thread.currentThread(); }
+        MusicLibrary.ImportResult migration;
+        try {
+            if (closing) Thread.currentThread().interrupt();
+            migration = library.importTracks(result.settings().tracks(), resultEntry -> completedOnWorker(resultEntry, 0));
+        } finally {
+            synchronized (migrationLock) { migrationThread = null; Thread.interrupted(); }
+        }
         var relocated = new MusicSettingsFile.Settings(migration.restoredTracks(), result.settings().volume());
         String message = result.error();
         if (!relocated.equals(result.settings())) {
@@ -153,27 +179,16 @@ public final class MusicSettingsController implements AutoCloseable {
     private void savePending() {
         if ((!dirty && pendingImports == 0) || music.status() == MusicService.Status.CLOSED) return;
         boolean hasEdits = dirty;
+        boolean finalSave = closed;
         var request = snapshot();
         boolean mergeInitial = !loaded.get();
         boolean changedVolume = volumeEdited;
         long version = revision;
         try {
             io.execute(() -> {
-                var settings = request;
-                if (mergeInitial) {
-                    // Shutdown can occur before the UI received the load result. The serial worker
-                    // has finished reading it, so merge without waiting for a JavaFX callback.
-                    var original = initialRead.getNow(new MusicSettingsFile.LoadResult(
-                            MusicSettingsFile.DEFAULTS, ""));
-                    settings = combine(original.settings(), request, changedVolume);
-                }
-                if (!importedOnWorker.isEmpty()) {
-                    var paths = new LinkedHashSet<>(settings.tracks());
-                    paths.addAll(importedOnWorker);
-                    settings = new MusicSettingsFile.Settings(new ArrayList<>(paths), settings.volume());
-                }
+                var settings = settingsWithCompletedImports(request, mergeInitial, changedVolume);
                 if (!hasEdits && importedOnWorker.isEmpty()) return;
-                MusicSettingsFile.SaveResult result = writeSafely(settings);
+                MusicSettingsFile.SaveResult result = writeSafely(settings, finalSave);
                 MusicSettingsFile.SaveResult answer = result;
                 post(() -> saved(version, answer));
             });
@@ -200,28 +215,45 @@ public final class MusicSettingsController implements AutoCloseable {
         var sources = java.util.List.copyOf(selected);
         if (sources.isEmpty()) return;
         if (library == null) { music.addTracks(sources); return; }
+        long operation = playlistOperation.incrementAndGet();
         pendingImports++;
         importing.set(true);
         try {
-            io.execute(() -> {
+            importTasks.removeIf(java.util.concurrent.Future::isDone);
+            importTasks.add(io.submit(() -> {
                 MusicLibrary.ImportResult result;
-                try { result = library.importTracks(sources); }
+                try { result = library.importTracks(sources, entry -> completedOnWorker(entry, operation)); }
                 catch (RuntimeException | LinkageError failure) {
                     result = new MusicLibrary.ImportResult(sources.stream().map(source ->
                             new MusicLibrary.TrackResult(source, null, message("Could not import music", failure))).toList());
                 }
-                for (Path stored : result.storedTracks()) {
-                    if (!importedOnWorker.contains(stored)) importedOnWorker.add(stored);
-                }
                 MusicLibrary.ImportResult answer = result;
                 post(() -> imported(answer));
-            });
+            }));
         } catch (RuntimeException failure) {
             pendingImports--;
             importing.set(pendingImports > 0);
             libraryError = message("Could not import music", failure);
             updateError();
         }
+    }
+
+    private void completedOnWorker(MusicLibrary.TrackResult result, long operation) {
+        if (result.stored() != null && removedAt.getOrDefault(result.stored(), -1L) <= operation) {
+            removedAt.remove(result.stored());
+            ownedSources.put(result.source(), result.stored());
+            importedOnWorker.addIfAbsent(result.stored());
+        }
+    }
+
+    /** Removes a playlist entry, retaining its audio file for other sessions or later re-import. */
+    public void removeTrack(Path path) {
+        if (closed || !music.removeTrack(path)) return;
+        Path normalized = path.toAbsolutePath().normalize();
+        removedAt.put(normalized, playlistOperation.incrementAndGet());
+        importedOnWorker.remove(normalized);
+        libraryError = "";
+        updateError();
     }
 
     private void imported(MusicLibrary.ImportResult result) {
@@ -232,16 +264,46 @@ public final class MusicSettingsController implements AutoCloseable {
         updateError();
         if (!result.storedTracks().isEmpty()) {
             var paths = new LinkedHashSet<>(music.tracks());
-            paths.addAll(result.storedTracks());
+            result.storedTracks().stream().filter(path -> !removedAt.containsKey(path)).forEach(paths::add);
             music.restorePlaylist(new ArrayList<>(paths));
         }
     }
 
+    private MusicSettingsFile.Settings settingsWithCompletedImports(MusicSettingsFile.Settings request,
+                                                                    boolean mergeInitial, boolean changedVolume) {
+        var settings = mergeInitial ? combine(initialRead.get().settings(), request, changedVolume) : request;
+        var paths = new LinkedHashSet<Path>();
+        for (Path path : settings.tracks()) paths.add(ownedSources.getOrDefault(path, path));
+        paths.addAll(importedOnWorker);
+        paths.removeIf(removedAt::containsKey);
+        return new MusicSettingsFile.Settings(new ArrayList<>(paths), settings.volume());
+    }
+
     private MusicSettingsFile.SaveResult writeSafely(MusicSettingsFile.Settings snapshot) {
-        try { return Objects.requireNonNull(write.apply(snapshot)); }
-        catch (RuntimeException | LinkageError failure) {
-            return new MusicSettingsFile.SaveResult(false, message("Could not save music settings", failure));
+        return writeSafely(snapshot, false);
+    }
+
+    private MusicSettingsFile.SaveResult writeSafely(MusicSettingsFile.Settings snapshot, boolean finalSave) {
+        synchronized (writeLock) {
+            // A late copy/migration must not overwrite the final close snapshot.
+            if (closing && !finalSave) return new MusicSettingsFile.SaveResult(false, "Application is closing");
+            try { return Objects.requireNonNull(write.apply(snapshot)); }
+            catch (RuntimeException | LinkageError failure) {
+                return new MusicSettingsFile.SaveResult(false, message("Could not save music settings", failure));
+            }
         }
+    }
+
+    private void saveWithoutWaitingForCopy(MusicSettingsFile.Settings request,
+                                           boolean mergeInitial, boolean changedVolume) {
+        if (!metadataAvailable) return; // Never replace preferences whose contents are still unknown.
+        ExecutorService finalWriter = Executors.newSingleThreadExecutor(work -> {
+            Thread thread = new Thread(work, "music final save"); thread.setDaemon(true); return thread;
+        });
+        finalWriter.execute(() -> writeSafely(settingsWithCompletedImports(request, mergeInitial, changedVolume), true));
+        finalWriter.shutdown();
+        try { if (!finalWriter.awaitTermination(1, TimeUnit.SECONDS)) finalWriter.shutdownNow(); }
+        catch (InterruptedException interrupted) { finalWriter.shutdownNow(); Thread.currentThread().interrupt(); }
     }
 
     private void updateError() {
@@ -264,11 +326,17 @@ public final class MusicSettingsController implements AutoCloseable {
         }
     }
 
+    /** Returns whether initial metadata restoration has reached the JavaFX thread. */
     public boolean isLoaded() { return loaded.get(); }
+    /** Observes completion of initial metadata restoration without allowing callers to mutate it. */
     public ReadOnlyBooleanProperty loadedProperty() { return loaded.getReadOnlyProperty(); }
+    /** Returns the latest nonfatal error details, or an empty string when there are none. */
     public String error() { return error.get(); }
+    /** Observes nonfatal error details for inline presentation. */
     public ReadOnlyStringProperty errorProperty() { return error.getReadOnlyProperty(); }
+    /** Returns whether one or more import requests remain outstanding. */
     public boolean isImporting() { return importing.get(); }
+    /** Observes background import activity without allowing callers to mutate it. */
     public ReadOnlyBooleanProperty importingProperty() { return importing.getReadOnlyProperty(); }
 
     /** Called on JavaFX after exit was accepted, before the service itself is closed. */
@@ -277,11 +345,26 @@ public final class MusicSettingsController implements AutoCloseable {
         music.tracks().removeListener(tracksChanged);
         music.volumeProperty().removeListener(volumeChanged);
         delay.stop();
+        boolean needsSave = dirty || pendingImports > 0;
+        var finalSnapshot = snapshot();
+        boolean mergeInitial = !loaded.get();
+        boolean changedVolume = volumeEdited;
         closed = true;
+        closing = true;
+        // Cancel copies, not the save queued behind them. Per-file successes are already recorded.
+        importTasks.forEach(task -> task.cancel(true));
+        synchronized (migrationLock) {
+            if (migrationThread != null) migrationThread.interrupt();
+        }
         savePending();
         io.shutdown();
         try {
-            if (!io.awaitTermination(1, TimeUnit.SECONDS)) io.shutdownNow();
+            if (!io.awaitTermination(1, TimeUnit.SECONDS)) {
+                io.shutdownNow();
+                // Some native file reads ignore interruption. Save completed work on a separate
+                // worker instead of cancelling the final save behind the blocked second file.
+                if (needsSave) saveWithoutWaitingForCopy(finalSnapshot, mergeInitial, changedVolume);
+            }
         } catch (InterruptedException interrupted) {
             io.shutdownNow();
             Thread.currentThread().interrupt();

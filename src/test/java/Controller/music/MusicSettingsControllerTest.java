@@ -1,5 +1,7 @@
 package Controller.music;
 
+import Model.music.MusicSettingsFile;
+
 import View.music.MusicPlayerView;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
@@ -148,7 +150,7 @@ class MusicSettingsControllerTest {
         });
     }
 
-    @Test void corruptStartupDataIsReportedAndNotOverwrittenUntilTheUserMakesAChange() throws Exception {
+    @Test void corruptStartupDataIsBackedUpBeforeTheUserMakesAChange() throws Exception {
         Path path = folder.resolve("music/settings.properties");
         Files.createDirectories(path.getParent());
         Files.writeString(path, "corrupt settings");
@@ -158,6 +160,10 @@ class MusicSettingsControllerTest {
         assertEquals("corrupt settings", Files.readString(path));
         fx(() -> { rig.music().setVolume(0.4); return null; });
         awaitSaved(data(List.of(), 0.4));
+        try (var files = Files.list(path.getParent())) {
+            var backups = files.filter(p -> p.getFileName().toString().startsWith("settings-corrupt-")).toList();
+            assertEquals(1, backups.size()); assertEquals("corrupt settings", Files.readString(backups.getFirst()));
+        }
         waitFor(() -> rig.settings().error().isEmpty());
     }
 

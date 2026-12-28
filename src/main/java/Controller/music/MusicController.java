@@ -25,10 +25,12 @@ public final class MusicController implements AutoCloseable {
     private boolean closed;
     private String inputError = "";
 
+    /** Connects the music view to one application-owned service and optional persistence. */
     public MusicController(MusicService music, MusicPlayerView view) {
         this(music, view, MusicController::chooseMp3Files, null);
     }
 
+    /** Connects the music view to one application-owned service and optional persistence. */
     public MusicController(MusicService music, MusicPlayerView view, MusicSettingsController settings) {
         this(music, view, MusicController::chooseMp3Files, Objects.requireNonNull(settings, "settings"));
     }
@@ -53,6 +55,10 @@ public final class MusicController implements AutoCloseable {
         view.setOnAdd(() -> act(this::addFiles));
         view.setOnTrackSelected(file -> act(() -> {
             if (music.load(file)) music.play();
+        }));
+        view.setOnRemove(path -> act(() -> {
+            if (settings != null) settings.removeTrack(path);
+            else music.removeTrack(path);
         }));
         view.setOnVolumeChanged(value -> {
             if (!refreshing) act(() -> music.setVolume(value / 100));
@@ -155,6 +161,7 @@ public final class MusicController implements AutoCloseable {
         view.setOnAdd(null);
         view.setOnVolumeChanged(null);
         view.setOnTrackSelected(null);
+        view.setOnRemove(null);
         view.setTracks(FXCollections.emptyObservableList());
         view.showControls(false, false, false, true);
     }

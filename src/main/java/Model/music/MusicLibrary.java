@@ -1,4 +1,4 @@
-package Controller.music;
+package Model.music;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
@@ -17,9 +17,13 @@ import java.util.stream.Collectors;
 
 /** Owns complete copies of imported audio. Source files are only ever read, never changed. */
 public final class MusicLibrary {
+    /** One attempted import: original path, owned path if successful, and failure details. */
     public record TrackResult(Path source, Path stored, String error) { }
+    /** Immutable ordered results, including failures retained during migration. */
     public record ImportResult(List<TrackResult> results) {
+        /** Takes an immutable snapshot of all per-file outcomes. */
         public ImportResult { results = List.copyOf(results); }
+        /** Returns distinct completed copies in the original selection order. */
         public List<Path> storedTracks() {
             return results.stream().map(TrackResult::stored).filter(Objects::nonNull).distinct().toList();
         }
@@ -28,6 +32,7 @@ public final class MusicLibrary {
             return results.stream().map(result -> result.stored() != null ? result.stored() : result.source())
                     .filter(Objects::nonNull).distinct().toList();
         }
+        /** Returns full per-file diagnostics for a tooltip or log. */
         public String error() {
             return results.stream().map(TrackResult::error).filter(message -> !message.isEmpty())
                     .collect(Collectors.joining("\n"));
@@ -40,6 +45,7 @@ public final class MusicLibrary {
     private final Copy copy;
     private final Publish publish;
 
+    /** Creates an owned MP3 library at the supplied directory. */
     public MusicLibrary(Path directory) {
         this(directory, MusicLibrary::copyInterruptibly,
                 (temporary, target) -> Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE));
@@ -51,15 +57,18 @@ public final class MusicLibrary {
         this.publish = Objects.requireNonNull(publish);
     }
 
-    public static Path defaultDirectory() {
-        return MusicSettingsFile.defaultPath().getParent().resolve("tracks");
-    }
-
     /** Blocking I/O: call on the music storage worker, never on JavaFX. Failures are per-file data. */
     public ImportResult importTracks(List<Path> sources) {
+        return importTracks(sources, ignored -> { });
+    }
+
+    /** Reports each completed file immediately, including when a later file is cancelled. */
+    public ImportResult importTracks(List<Path> sources, java.util.function.Consumer<TrackResult> completed) {
         var results = new ArrayList<TrackResult>();
         for (Path source : List.copyOf(sources)) {
-            results.add(importOne(source));
+            TrackResult result = importOne(source);
+            results.add(result);
+            completed.accept(result);
         }
         return new ImportResult(results);
     }

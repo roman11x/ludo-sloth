@@ -233,9 +233,9 @@ class MusicControllerTest {
             addBoth();
             button("play").fire();
             players.getLast().error.accept("Corrupt MP3");
-            assertEquals(FAILED, music.status());
-            assertEquals("Corrupt MP3", label("error").getText());
-            assertEquals("Play", button("play").getText());
+            assertEquals(PLAYING, music.status());
+            assertEquals(second, music.currentTrack());
+            assertEquals("Pause", button("play").getText());
             return null;
         });
     }

@@ -49,3 +49,22 @@ If the question bank file is restored (see above), the initial password is resto
 ./mvnw test          # runs the unit tests
 ./mvnw javafx:run    # runs the game without building a JAR
 ```
+
+## Background music (optional)
+Use **Add MP3** in the music bar to copy local songs into `~/Ludo Sloth/music/tracks`
+(`%USERPROFILE%\Ludo Sloth\music\tracks` on Windows). Originals are never modified.
+The playlist and volume are saved to `Ludo Sloth/music/settings.properties` in your home folder.
+Use **Remove** in the expanded playlist to remove an entry; the audio copy is retained on disk.
+A damaged settings file is backed up as `settings-corrupt-*.properties` before new preferences replace it.
+Music never starts automatically at launch. Playback/import failures do not interrupt the game;
+failed songs are skipped with bounded retries, and full error details are available in the tooltip.
+
+Real MP3 playback has been verified on macOS (Apple Silicon). Windows and Linux playback have not
+been manually verified. Native JavaFX/UI/audio tests are opt-in (they require a graphical session):
+```
+./mvnw -Dsloth.fx.tests=true -DreuseForks=false test
+```
+To include the two local MP3 fixture tests, also provide
+`-Dsloth.music.test.first=/absolute/path/first.mp3` and
+`-Dsloth.music.test.second=/absolute/path/second.mp3` (quote arguments containing spaces).
+Audio tests use player volume zero and do not change system volume.

@@ -7,7 +7,7 @@ import Controller.menu.MainMenuController;
 import Controller.music.MusicController;
 import Controller.music.MusicService;
 import Controller.music.MusicSettingsController;
-import Controller.music.MusicSettingsFile;
+import Model.music.MusicSettingsFile;
 import Model.game.Game;
 import Model.game.GameBuilder;
 import Model.player.Player;
@@ -78,7 +78,6 @@ class AppMusicIntegrationTest {
             stage = new Stage();
             Scene scene = new Scene(layout, 800, 690);
             scene.getStylesheets().add(getClass().getResource("/View/ludo.css").toExternalForm());
-            scene.getStylesheets().add(getClass().getResource("/View/music.css").toExternalForm());
             stage.setScene(scene);
             LudoApp.installCloseGuard(stage, layout);
             board = new ExitBoard();
@@ -324,6 +323,23 @@ class AppMusicIntegrationTest {
         });
     }
 
+    @Test void musicRemainsReadableAfterDarkPaletteAndStylesheetReplacement() throws Exception {
+        fx(() -> {
+            layout.setStyle("-md-surface: #121212; -md-on-surface: #f5f5f5; "
+                    + "-md-on-surface-variant: #cccccc; -md-outline: #aaaaaa; "
+                    + "-md-outline-variant: #777777; -md-surface-container-high: #333333;");
+            stage.getScene().getStylesheets().setAll(getClass().getResource("/View/ludo.css").toExternalForm());
+            layout.applyCss(); layout.layout();
+            Button add=(Button)musicView.getRoot().lookup("#music-add");
+            assertEquals(javafx.scene.paint.Color.web("#f5f5f5"),add.getTextFill());
+            assertEquals(javafx.scene.paint.Color.web("#121212"),add.getBackground().getFills().getFirst().getFill());
+            assertEquals(javafx.scene.paint.Color.web("#121212"),
+                    ((Region)musicView.getRoot()).getBackground().getFills().getFirst().getFill());
+            assertFalse(layout.getCenter().getStyle().contains("white"));
+            return null;
+        });
+    }
+
     @Test void failedMusicImportShowsWarningWithoutChangingGameAndRollStillWorks() throws Exception {
         Path blocked = Files.writeString(folder.resolve("blocked-library"), "Not a directory");
         Path song = Files.writeString(folder.resolve("song.mp3"), "audio");
@@ -331,7 +347,7 @@ class AppMusicIntegrationTest {
             musicController.close();
             var settings = new MusicSettingsController(music,
                     new MusicSettingsFile(folder.resolve("music/settings.properties")),
-                    new Controller.music.MusicLibrary(blocked));
+                    new Model.music.MusicLibrary(blocked));
             musicController = new MusicController(music, musicView, settings);
             return settings;
         });

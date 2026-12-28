@@ -1,5 +1,9 @@
 package Controller.music;
 
+import Model.music.MusicSettingsFile;
+
+import Model.music.MusicLibrary;
+
 import View.music.MusicPlayerView;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
@@ -58,7 +62,7 @@ class MusicLibraryIntegrationTest {
         List<Path> owned = fx(() -> List.copyOf(rig.music.tracks()));
         close(rig);
         assertEquals(owned, file().load().settings().tracks());
-        assertTrue(owned.stream().allMatch(path -> path.toString().contains("/app/tracks/")));
+        for (Path path : owned) assertTrue(path.startsWith(root().toRealPath()));
         Files.delete(first); Files.move(second, folder.resolve("moved.mp3"));
         Rig next = open(); waitFor(next.settings::isLoaded);
         fx(() -> {
@@ -82,12 +86,12 @@ class MusicLibraryIntegrationTest {
         Path first=source("first.mp3","first"), second=source("second.mp3","second");
         CountDownLatch copying=new CountDownLatch(1),release=new CountDownLatch(1);
         AtomicBoolean onUi=new AtomicBoolean(true);
-        var library=new MusicLibrary(root(),(from,to)->{
+        var library=Model.music.TestMusicLibraries.withCopy(root(),(from,to)->{
             onUi.set(Platform.isFxApplicationThread()); copying.countDown();
             try { if(!release.await(5,TimeUnit.SECONDS)) throw new java.io.IOException("timeout"); }
             catch(InterruptedException ex){Thread.currentThread().interrupt();throw new java.io.InterruptedIOException();}
             Files.copy(from,to,StandardCopyOption.REPLACE_EXISTING);
-        },(from,to)->Files.move(from,to,StandardCopyOption.ATOMIC_MOVE));
+        });
         Rig rig=open(library,false); waitFor(rig.settings::isLoaded);
         try {
             fx(() -> { rig.music.addTracks(List.of(first)); rig.music.play(); rig.settings.importTracks(List.of(second));return null; });
@@ -108,13 +112,122 @@ class MusicLibraryIntegrationTest {
         assertEquals(1,file().load().settings().tracks().size());
         assertTrue(fx(rig.settings::error).contains("missing.mp3"));
     }
-    @Test void immediateCloseWaitsForImportAndPersistsItWithoutWaitingForUiCallback() throws Exception {
-        Path first=source("first.mp3","first"); Rig rig=open();waitFor(rig.settings::isLoaded);
-        fx(() -> {rig.settings.importTracks(List.of(first));rig.settings.close();rig.music.close();return null;});
-        var stored=file().load(); assertTrue(stored.succeeded()); assertEquals(1,stored.settings().tracks().size());
-        Path owned=stored.settings().tracks().getFirst(); assertNotEquals(first,owned);
-        Files.delete(first);assertEquals("first",Files.readString(owned));
+    @Test void closeDuringSlowSecondFileSavesFirstCompletedCopyAndLatestVolume() throws Exception {
+        Path first=source("first.mp3","first"),second=source("second.mp3","second");
+        CountDownLatch secondStarted=new CountDownLatch(1),cancelled=new CountDownLatch(1);
+        var library=Model.music.TestMusicLibraries.withCopy(root(),(from,to)->{
+            if(from.getFileName().equals(second.getFileName())) {
+                secondStarted.countDown();
+                try {Thread.sleep(15000);}
+                catch(InterruptedException ex){cancelled.countDown();Thread.currentThread().interrupt();
+                    throw new java.io.InterruptedIOException("cancelled second file");}
+            }
+            Files.copy(from,to,StandardCopyOption.REPLACE_EXISTING);
+        });
+        Rig rig=open(library,false);waitFor(rig.settings::isLoaded);
+        fx(() -> {rig.settings.importTracks(List.of(first,second));rig.music.setVolume(0.37);return null;});
+        assertTrue(secondStarted.await(5,TimeUnit.SECONDS));
+        long before=System.nanoTime();close(rig);
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-before)<2000);
+        assertTrue(cancelled.await(2,TimeUnit.SECONDS));
+        var saved=file().load();assertTrue(saved.succeeded());
+        assertEquals(0.37,saved.settings().volume());assertEquals(1,saved.settings().tracks().size());
+        Path owned=saved.settings().tracks().getFirst();assertNotEquals(first,owned);
+        assertEquals("first",Files.readString(owned));
+        try(var files=Files.walk(root())){assertFalse(files.anyMatch(path->path.toString().endsWith(".tmp")));}
+        Files.delete(first);
+        Rig next=open();waitFor(next.settings::isLoaded);
+        assertEquals(List.of(owned),fx(()->List.copyOf(next.music.tracks())));
+        assertEquals(0.37,fx(next.music::volume));
     }
+
+    @Test void closeSavesCompletedCopiesEvenWhenSecondReadIgnoresInterruption() throws Exception {
+        Path first=source("first.mp3","first"),second=source("second.mp3","second");
+        CountDownLatch secondStarted=new CountDownLatch(1),release=new CountDownLatch(1),finished=new CountDownLatch(1);
+        var library=Model.music.TestMusicLibraries.withCopy(root(),(from,to)->{
+            if(from.getFileName().equals(second.getFileName())) {
+                secondStarted.countDown();
+                boolean released=false;
+                while(!released) {try{release.await();released=true;}catch(InterruptedException ignored){}}
+                finished.countDown();
+            }
+            Files.copy(from,to,StandardCopyOption.REPLACE_EXISTING);
+        });
+        Rig rig=open(library,false);waitFor(rig.settings::isLoaded);
+        fx(()->{rig.settings.importTracks(List.of(first,second));rig.music.setVolume(0.48);return null;});
+        assertTrue(secondStarted.await(5,TimeUnit.SECONDS));
+        try {
+            close(rig);
+            var saved=file().load();assertTrue(saved.succeeded());assertEquals(0.48,saved.settings().volume());
+            assertEquals(1,saved.settings().tracks().size());
+            assertEquals("first",Files.readString(saved.settings().tracks().getFirst()));
+        } finally {release.countDown();}
+        assertTrue(finished.await(5,TimeUnit.SECONDS));
+    }
+
+    @Test void removeButtonPersistsRemovalAndMissingSongIsNotReportedNextStartup() throws Exception {
+        Path missing=folder.resolve("missing.mp3");
+        assertTrue(file().save(new MusicSettingsFile.Settings(List.of(missing),0.5)).saved());
+        Rig rig=open();waitFor(rig.settings::isLoaded);
+        fx(()->{
+            var view=new MusicPlayerView();controllers.add(new MusicController(rig.music,view,rig.settings));
+            var list=(javafx.scene.control.ListView<?>)view.getRoot().lookup("#music-playlist");
+            list.getSelectionModel().select(0);
+            ((Button)view.getRoot().lookup("#music-remove")).fire();return null;
+        });
+        close(rig);assertTrue(file().load().settings().tracks().isEmpty());
+        Rig next=open();waitFor(next.settings::isLoaded);
+        assertEquals("",fx(next.settings::error));assertTrue(fx(()->next.music.tracks().isEmpty()));
+    }
+
+    @Test void removingImportedSongCannotBeUndoneByALaterVolumeAutosave() throws Exception {
+        Path first=source("first.mp3","first"),second=source("second.mp3","second");
+        Rig rig=open();waitFor(rig.settings::isLoaded);
+        fx(()->{rig.settings.importTracks(List.of(first,second));return null;});
+        waitFor(()->!rig.settings.isImporting()&&rig.music.tracks().size()==2);
+        Path owned=fx(()->rig.music.tracks().getFirst());
+        fx(()->{rig.settings.removeTrack(owned);rig.music.setVolume(0.62);return null;});
+        close(rig);assertEquals(1,file().load().settings().tracks().size());
+        assertFalse(file().load().settings().tracks().contains(owned));assertTrue(Files.exists(owned));
+        Rig next=open();waitFor(next.settings::isLoaded);
+        assertEquals(1,fx(()->next.music.tracks().size()));assertEquals(0.62,fx(next.music::volume));
+    }
+
+    @Test void removingASongDuringAnotherImportIsNotUndoneByTheLateBatchCallback() throws Exception {
+        Path first=source("first.mp3","first"),second=source("second.mp3","second");
+        var initial=new MusicLibrary(root()).importTracks(List.of(first));
+        Path owned=initial.storedTracks().getFirst();
+        assertTrue(file().save(new MusicSettingsFile.Settings(List.of(owned),0.5)).saved());
+        CountDownLatch copying=new CountDownLatch(1),release=new CountDownLatch(1);
+        var slow=Model.music.TestMusicLibraries.withCopy(root(),(from,to)->{
+            copying.countDown();
+            try {if(!release.await(5,TimeUnit.SECONDS))throw new java.io.IOException("timeout");}
+            catch(InterruptedException ex){throw new java.io.InterruptedIOException();}
+            Files.copy(from,to,StandardCopyOption.REPLACE_EXISTING);
+        });
+        Rig rig=open(slow,false);waitFor(rig.settings::isLoaded);
+        try {
+            fx(()->{rig.settings.importTracks(List.of(owned,second));return null;});
+            assertTrue(copying.await(5,TimeUnit.SECONDS));
+            fx(()->{rig.settings.removeTrack(owned);return null;});
+        } finally {release.countDown();}
+        waitFor(()->!rig.settings.isImporting());
+        assertFalse(fx(()->rig.music.tracks().contains(owned)));close(rig);
+        assertEquals(1,file().load().settings().tracks().size());
+        assertFalse(file().load().settings().tracks().contains(owned));
+    }
+
+    @Test void bulkImportErrorsUseOneLineWithAllDetailsInTooltip() throws Exception {
+        var missing=new ArrayList<Path>();for(int i=0;i<15;i++)missing.add(folder.resolve("missing"+i+".mp3"));
+        Rig rig=open();waitFor(rig.settings::isLoaded);
+        MusicPlayerView view=fx(()->{var v=new MusicPlayerView();controllers.add(new MusicController(rig.music,v,rig.settings));return v;});
+        fx(()->{rig.settings.importTracks(missing);return null;});
+        waitFor(()->!rig.settings.isImporting()&&!rig.settings.error().isBlank());
+        fx(()->{var label=(javafx.scene.control.Label)view.getRoot().lookup("#music-error");
+            assertEquals("15 songs could not be imported",label.getText());
+            assertFalse(label.isWrapText());assertEquals(15,label.getTooltip().getText().lines().count());return null;});
+    }
+
     @Test void unavailableOldSourceIsRetainedAndReportedRatherThanErased() throws Exception {
         Path absent=folder.resolve("absent.mp3");
         assertTrue(file().save(new MusicSettingsFile.Settings(List.of(absent),0.5)).saved());

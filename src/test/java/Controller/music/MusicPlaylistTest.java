@@ -188,16 +188,14 @@ class MusicPlaylistTest {
     }
 
     @Test
-    void asynchronousFailureStopsSafelyAndUserCanMoveToTheNextTrack() {
+    void asynchronousFailureAutomaticallyAdvancesToTheNextTrack() {
         music.addTracks(List.of(first, second));
         music.play();
         players.getLast().error.accept("Decode error");
-        assertEquals(FAILED, music.status());
-        assertEquals(1, players.size(), "Do not endlessly auto-retry failed codecs");
-        assertTrue(music.next());
         assertEquals(second, music.currentTrack());
-        assertTrue(music.play());
         assertEquals(PLAYING, music.status());
+        assertEquals(2, players.size());
+        assertEquals(1, players.getFirst().disposals);
     }
 
     @Test
@@ -236,7 +234,68 @@ class MusicPlaylistTest {
         assertEquals(1, players.getLast().plays);
     }
 
-    private static final class Player implements MusicService.Playback {
+    @Test void failureWhileLoadingSkipsToNextSongAndPausedFailureDoesNotAutoplay() {
+        music.addTracks(List.of(first,second));music.play();
+        players.getLast().emit(LOADING);players.getLast().error.accept("decode failed");
+        assertEquals(second,music.currentTrack());assertEquals(PLAYING,music.status());
+        music.pause();int before=players.size();players.getLast().error.accept("device lost");
+        assertEquals(FAILED,music.status());assertEquals(before,players.size());
+        assertFalse(music.isPlaybackRequested());
+    }
+
+    @Test void everyAsynchronousFailureIsTriedOnlyOnceUntilAnExplicitRetry() {
+        music.addTracks(List.of(first, second, third));
+        music.play();
+        for (int i=0; i<3; i++) players.getLast().error.accept("bad codec");
+        assertEquals(3, players.size());
+        assertEquals(FAILED, music.status());
+        assertFalse(music.isPlaybackRequested());
+        players.getFirst().error.accept("stale");
+        assertEquals(3,players.size());
+        assertTrue(music.play());
+        assertEquals(4,players.size());
+    }
+
+    @Test void synchronousFirstTrackFailureStillReportsSuccessfulFallbackPlayback() {
+        var fallback = new MusicService(path -> new Player(path) {
+            @Override public void play() {
+                if(path.equals(first)) throw new IllegalStateException("bad first file");
+                super.play();
+            }
+        }, () -> {});
+        fallback.addTracks(List.of(first,second));assertTrue(fallback.play());
+        assertEquals(second,fallback.currentTrack());assertEquals(PLAYING,fallback.status());
+    }
+
+    @Test void synchronousPlaybackFailuresDoNotRecurseOrRetryForever() {
+        var broken = new MusicService(path -> new Player(path) {
+            @Override public void play() { error.accept("failed while starting"); }
+        }, () -> {});
+        broken.addTracks(List.of(first,second,third));
+        assertFalse(broken.play());
+        assertEquals(FAILED,broken.status());
+        assertFalse(broken.isPlaybackRequested());
+    }
+
+    @Test void removingPlayingTrackContinuesAndRemovingLastTrackDisposesAudio() {
+        music.addTracks(List.of(first,second,third));music.play();
+        assertTrue(music.removeTrack(first));
+        assertEquals(second,music.currentTrack());assertEquals(PLAYING,music.status());
+        assertEquals(1,players.getFirst().disposals);
+        assertTrue(music.removeTrack(third)); assertEquals(second,music.currentTrack());
+        assertTrue(music.removeTrack(second));assertEquals(EMPTY,music.status());
+        assertTrue(music.tracks().isEmpty());assertNull(music.currentTrack());
+        assertFalse(music.isPlaybackRequested());assertFalse(music.removeTrack(first));
+    }
+
+    @Test void removingAnotherEntryPreservesPausedSelection() {
+        music.addTracks(List.of(first,second)); music.play(); music.next(); music.pause();
+        assertTrue(music.removeTrack(first));assertEquals(second,music.currentTrack());
+        assertEquals(0,music.currentIndex());assertEquals(PAUSED,music.status());
+        assertTrue(java.nio.file.Files.exists(first));
+    }
+
+    private static class Player implements MusicService.Playback {
         final Path file;
         Consumer<MusicService.Status> status = ignored -> { };
         Consumer<String> error = ignored -> { };

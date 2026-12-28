@@ -1,4 +1,4 @@
-package Controller.music;
+package Model.music;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -20,6 +20,7 @@ import java.util.Properties;
 public final class MusicSettingsFile {
     /** A snapshot, not a live reference to a service's mutable playlist. Paths need not exist yet. */
     public record Settings(List<Path> tracks, double volume) {
+        /** Validates and snapshots normalized MP3 paths and volume without accessing files. */
         public Settings {
             Objects.requireNonNull(tracks, "tracks");
             if (!Double.isFinite(volume) || volume < 0 || volume > 1) {
@@ -36,12 +37,16 @@ public final class MusicSettingsFile {
         }
     }
 
+    /** Metadata or safe defaults, together with a nonfatal storage error if present. */
     public record LoadResult(Settings settings, String error) {
+        /** Returns whether settings were loaded without a format or storage error. */
         public boolean succeeded() { return error.isEmpty(); }
     }
 
+    /** Whether metadata was published successfully and any nonfatal failure details. */
     public record SaveResult(boolean saved, String error) { }
 
+    /** Silent first-launch preferences; an empty playlist never starts playback. */
     public static final Settings DEFAULTS = new Settings(List.of(), 0.5);
     private static final String VERSION = "1";
     private final Path file;
@@ -52,6 +57,7 @@ public final class MusicSettingsFile {
         void move(Path temporary, Path target) throws IOException;
     }
 
+    /** Creates a metadata store at an explicit path without reading or writing until requested. */
     public MusicSettingsFile(Path file) {
         this(file, (temporary, target) -> Files.move(temporary, target,
                 StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING));
@@ -61,11 +67,6 @@ public final class MusicSettingsFile {
     MusicSettingsFile(Path file, AtomicReplace replace) {
         this.file = Objects.requireNonNull(file, "file").toAbsolutePath().normalize();
         this.replace = Objects.requireNonNull(replace, "replace");
-    }
-
-    /** Resolves a path only; does not create folders or touch the user's existing game data. */
-    public static Path defaultPath() {
-        return Path.of(System.getProperty("user.home"), "Ludo Sloth", "music", "settings.properties");
     }
 
     /**
@@ -119,6 +120,12 @@ public final class MusicSettingsFile {
             values.setProperty("track.count", Integer.toString(settings.tracks().size()));
             for (int index = 0; index < settings.tracks().size(); index++) {
                 values.setProperty("track." + index, settings.tracks().get(index).toString());
+            }
+            // Preserve a damaged file byte-for-byte before replacing it with new preferences.
+            // If backup creation fails, fail the save and leave the original untouched.
+            if (Files.isRegularFile(file) && !load().succeeded()) {
+                Path backup = Files.createTempFile(file.getParent(), "settings-corrupt-", ".properties");
+                Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
             }
             Path parent = file.getParent();
             if (parent == null) throw new IOException("Music settings path must name a file");
