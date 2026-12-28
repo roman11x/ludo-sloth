@@ -3,6 +3,7 @@ package View.game;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +45,7 @@ class CrowdedSquareUiTest {
     private static final double SMALLEST_WIDTH = 484;
     private static final double SMALLEST_HEIGHT = 441;
     private static final long LONGER_THAN_THE_CLOSE_DELAY = 500;
+    private static final long WAIT_SECONDS = 5;
     private static final int GRID = 19;
     private static final GridStep A = new GridStep(9, 2);
     private static final GridStep B = new GridStep(9, 16);
@@ -109,45 +111,41 @@ class CrowdedSquareUiTest {
 
     @Test
     void keyboardFocusReplacesTheSquareUnderAStillMouse() throws Exception {
-        fx(() -> {
+        whenFocused(() -> {
             moveMouseTo(A);
             assertEquals(PIECES_ON_A, shown());
             focus("Green piece 2");
             pressKey(KeyCode.TAB);
             assertEquals(PIECES_ON_B, shown(), "the mouse still rests on A");
-            return null;
         });
     }
 
     @Test
     void movingTheMouseReplacesTheFocusedSquare() throws Exception {
-        fx(() -> {
+        whenFocused(() -> {
             focus("Green piece 2");
             pressKey(KeyCode.TAB);
             assertEquals(PIECES_ON_B, shown());
             moveMouseTo(A);
             assertEquals(PIECES_ON_A, shown(), "the focus is still on B");
-            return null;
         });
     }
 
     @Test
     void mouseCanEnterAndClickAPreviewOpenedByTheKeyboard() throws Exception {
-        fx(() -> {
+        whenFocused(() -> {
             focus("Green piece 2");
             pressKey(KeyCode.TAB);
             // From the dice panel, over the board, to the preview
             fireMouse(view.getDiceView().getRoot(), MouseEvent.MOUSE_MOVED, new Point2D(5, 5));
             assertEquals(PIECES_ON_B, shown());
-            return null;
         });
         Thread.sleep(LONGER_THAN_THE_CLOSE_DELAY);
-        fx(() -> {
+        whenFocused(() -> {
             assertEquals(PIECES_ON_B, shown(), "the mouse has not reached the board yet");
             moveMouseTo(EMPTY);
             assertEquals(PIECES_ON_B, shown());
             fireMouse(preview, MouseEvent.MOUSE_MOVED, new Point2D(20, 20));
-            return null;
         });
         Thread.sleep(LONGER_THAN_THE_CLOSE_DELAY);
         fx(() -> {
@@ -161,38 +159,36 @@ class CrowdedSquareUiTest {
 
     @Test
     void previewOpenedByTheKeyboardClosesWhenTheMouseStaysElsewhereOnTheBoard() throws Exception {
-        fx(() -> {
+        whenFocused(() -> {
             focus("Green piece 2");
             pressKey(KeyCode.TAB);
             moveMouseTo(EMPTY);
-            return null;
         });
         Thread.sleep(LONGER_THAN_THE_CLOSE_DELAY);
-        fx(() -> {
+        whenFocused(() -> {
             assertFalse(preview.isVisible());
             pressKey(KeyCode.TAB);
             assertEquals(PIECES_ON_B, shown());
-            return null;
         });
     }
 
     @Test
     void afterAClickOutsideTheBoardFocusAloneDoesNotOpenThePreview() throws Exception {
-        fx(() -> {
+        whenFocused(() -> {
             focus("Green piece 2");
             pressKey(KeyCode.TAB);
+            assertEquals(PIECES_ON_B, shown());
             // Such as rolling with the mouse
             fireMouse(view.getDiceView().getRoot(), MouseEvent.MOUSE_PRESSED, new Point2D(5, 5));
             assertFalse(preview.isVisible());
             view.setSelectablePieces("green", List.of(1, 2, 3));
             assertFalse(preview.isVisible());
-            return null;
         });
     }
 
     @Test
     void keyboardFocusOnAnUncrowdedSquareClosesTheMousePreview() throws Exception {
-        fx(() -> {
+        whenFocused(() -> {
             view.showPiece("green", 4, EMPTY.row(), EMPTY.column());
             view.setSelectablePieces("green", List.of(1, 4));
             moveMouseTo(A);
@@ -202,7 +198,6 @@ class CrowdedSquareUiTest {
             assertFalse(preview.isVisible());
             moveMouseTo(A);
             assertEquals(PIECES_ON_A, shown());
-            return null;
         });
     }
 
@@ -238,7 +233,7 @@ class CrowdedSquareUiTest {
 
     @Test
     void choosingWithTheKeyboardClosesAndTheNextChoiceOpensAgain() throws Exception {
-        fx(() -> {
+        whenFocused(() -> {
             focus("Green piece 1");
             pressKey(KeyCode.ENTER);
             assertEquals(List.of("green1"), chosen);
@@ -246,7 +241,6 @@ class CrowdedSquareUiTest {
             // The same piece again, after an extra roll; it never lost the focus
             view.setSelectablePieces("green", List.of(1, 2));
             assertEquals(PIECES_ON_A, shown());
-            return null;
         });
     }
 
@@ -324,6 +318,31 @@ class CrowdedSquareUiTest {
 
     private List<Node> enlarged() {
         return List.copyOf(preview.lookupAll(".crowded-preview-piece"));
+    }
+
+    /**
+     * Runs {@code steps} as soon as the test window has the system's focus, in the same JavaFX turn, so
+     * that it cannot lose it between them. A piece has the keyboard focus only while its window does, and
+     * the desktop may give that to another window, or give it late.
+     */
+    private void whenFocused(Runnable steps) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+        while (!fx(() -> {
+            if (!stage.isFocused()) {
+                stage.toFront();
+                stage.requestFocus();
+            }
+            boolean focused = stage.isFocused();
+            if (focused) {
+                steps.run();
+            }
+            return focused;
+        })) {
+            if (System.nanoTime() > deadline) {
+                fail("The test window did not get the system's focus within " + WAIT_SECONDS + " seconds");
+            }
+            Thread.sleep(20);
+        }
     }
 
     private static <T> T fx(Supplier<T> action) throws Exception {
