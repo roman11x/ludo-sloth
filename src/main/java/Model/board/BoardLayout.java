@@ -2,6 +2,8 @@ package Model.board;
 
 import Model.question.QuestionDifficulty;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 
@@ -110,5 +112,75 @@ public abstract class BoardLayout {
                                       QuestionDifficulty questionDifficulty) {
         squares[row][column] = new Square(new Position(row, column), type, color,
                 status, questionDifficulty);
+    }
+
+    /**
+     * Defines a square ring of regular path squares, the shape of every path outside the Easy one.
+     *
+     * @param squares the grid being built
+     * @param min the ring's first row and column
+     * @param max the ring's last row and column
+     */
+    protected final void defineRing(Square[][] squares, int min, int max) {
+        for (int coordinate = min; coordinate <= max; coordinate++) {
+            defineSquare(squares, min, coordinate, SquareType.NORMAL, SquareColor.NEUTRAL, SquareStatus.ACTIVE);
+            defineSquare(squares, max, coordinate, SquareType.NORMAL, SquareColor.NEUTRAL, SquareStatus.ACTIVE);
+            defineSquare(squares, coordinate, min, SquareType.NORMAL, SquareColor.NEUTRAL, SquareStatus.ACTIVE);
+            defineSquare(squares, coordinate, max, SquareType.NORMAL, SquareColor.NEUTRAL, SquareStatus.ACTIVE);
+        }
+    }
+
+    /**
+     * Defines the four Start Squares on the corners of a ring made by {@link #defineRing}.
+     *
+     * @param squares the grid being built
+     * @param min the ring's first row and column
+     * @param max the ring's last row and column
+     */
+    protected final void defineCornerStarts(Square[][] squares, int min, int max) {
+        defineSquare(squares, min, min, SquareType.START, SquareColor.GREEN, SquareStatus.ACTIVE);
+        defineSquare(squares, min, max, SquareType.START, SquareColor.YELLOW, SquareStatus.ACTIVE);
+        defineSquare(squares, max, max, SquareType.START, SquareColor.BLUE, SquareStatus.ACTIVE);
+        defineSquare(squares, max, min, SquareType.START, SquareColor.RED, SquareStatus.ACTIVE);
+    }
+
+    /**
+     * Turns randomly chosen regular path squares into special ones. All of them come from one pool,
+     * and a chosen square leaves it, so two special squares never overlap.
+     *
+     * @param squares the grid being built
+     * @param random source for choosing the squares
+     * @param protectedSquares how many protected squares to place
+     * @param questionsPerDifficulty how many question squares to place for each question difficulty
+     * @param surprises how many surprise squares to place
+     */
+    protected final void placeRandomly(Square[][] squares, Random random, int protectedSquares,
+                                       int questionsPerDifficulty, int surprises) {
+        List<Position> candidates = new ArrayList<>();
+        for (Square[] row : squares) {
+            for (Square square : row) {
+                if (square.status() == SquareStatus.ACTIVE && square.type() == SquareType.NORMAL) {
+                    candidates.add(square.position());
+                }
+            }
+        }
+        for (int count = 0; count < protectedSquares; count++) {
+            placeRandomSquare(squares, candidates, random, SquareType.PROTECTED, null);
+        }
+        for (QuestionDifficulty difficulty : QuestionDifficulty.values()) {
+            for (int count = 0; count < questionsPerDifficulty; count++) {
+                placeRandomSquare(squares, candidates, random, SquareType.QUESTION, difficulty);
+            }
+        }
+        for (int count = 0; count < surprises; count++) {
+            placeRandomSquare(squares, candidates, random, SquareType.SURPRISE, null);
+        }
+    }
+
+    private void placeRandomSquare(Square[][] squares, List<Position> candidates, Random random,
+                                   SquareType type, QuestionDifficulty questionDifficulty) {
+        Position position = candidates.remove(random.nextInt(candidates.size()));
+        defineSquare(squares, position.row(), position.column(), type,
+                SquareColor.NEUTRAL, SquareStatus.ACTIVE, questionDifficulty);
     }
 }
