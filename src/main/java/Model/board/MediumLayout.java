@@ -6,6 +6,9 @@ import java.util.Random;
 public final class MediumLayout extends BoardLayout {
     private static final int MIN = 1;
     private static final int MAX = 17;
+    private static final int PROTECTED_SQUARES = 8;
+    private static final int QUESTIONS_PER_DIFFICULTY = 2;
+    private static final int SURPRISES = 2;
     private final EasyLayout innerLayout = new EasyLayout();
 
     @Override
@@ -39,6 +42,6 @@ public final class MediumLayout extends BoardLayout {
 
     @Override
     protected void placeSpecialSquares(Square[][] squares, Random random) {
-        placeRandomly(squares, random, 8, 2, 2);
+        placeRandomly(squares, random, PROTECTED_SQUARES, QUESTIONS_PER_DIFFICULTY, SURPRISES);
     }
 }

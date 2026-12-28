@@ -4,6 +4,10 @@ import java.util.Random;
 
 /** Easy board geometry and placement of four protected squares. */
 public final class EasyLayout extends BoardLayout {
+    private static final int PROTECTED_SQUARES = 4;
+    private static final int QUESTIONS_PER_DIFFICULTY = 0;
+    private static final int SURPRISES = 0;
+
     @Override
     protected void createCommonSquares(Square[][] squares) {
         // Define the edges of the four arms by global coordinates.
@@ -73,6 +77,6 @@ public final class EasyLayout extends BoardLayout {
 
     @Override
     protected void placeSpecialSquares(Square[][] squares, Random random) {
-        placeRandomly(squares, random, 4, 0, 0);
+        placeRandomly(squares, random, PROTECTED_SQUARES, QUESTIONS_PER_DIFFICULTY, SURPRISES);
     }
 }
