@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import javafx.application.Platform;
+import javafx.css.PseudoClass;
 import javafx.event.Event;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
@@ -44,6 +47,7 @@ import javafx.stage.Stage;
 class MaterialControlsUiTest {
 
     private static final long LONGER_THAN_THE_ANIMATIONS = 500;
+    private static final long WAIT_SECONDS = 5;
 
     private final VBox content = new VBox(8);
     private Stage stage;
@@ -201,32 +205,25 @@ class MaterialControlsUiTest {
         FloatingField floating = fx(() -> {
             FloatingField built = new FloatingField("Player 1 name", field);
             content.getChildren().addAll(built, other);
-            other.requestFocus();
-            layOut();
-            assertTrue(labelIsInside(built, field));
-            field.requestFocus();
             return built;
         });
-        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
-        fx(() -> {
-            layOut();
+        waitThen("the unused label to rest inside", () -> hasFocus(other) && labelRests(floating, false), () -> {
+            assertFalse(field.isFocused());
+            assertTrue(labelIsInside(floating, field), "not used yet");
+        });
+        waitThen("the focused label to rest on the outline", () -> hasFocus(field) && labelRests(floating, true), () -> {
+            assertTrue(field.getText().isEmpty(), "only the focus holds the label up");
             assertFalse(labelIsInside(floating, field), "focused");
             field.setText("Maya");
-            other.requestFocus();
-            return null;
         });
-        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
-        fx(() -> {
-            layOut();
+        waitThen("the filled label to rest on the outline", () -> hasFocus(other) && labelRests(floating, true), () -> {
+            assertFalse(field.isFocused(), "only the text holds the label up");
             assertFalse(labelIsInside(floating, field), "filled");
             field.clear();
-            return null;
         });
-        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
-        fx(() -> {
-            layOut();
+        waitThen("the emptied label to rest inside", () -> hasFocus(other) && labelRests(floating, false), () -> {
+            assertFalse(field.isFocused());
             assertTrue(labelIsInside(floating, field), "empty again");
-            return null;
         });
     }
 
@@ -322,6 +319,54 @@ class MaterialControlsUiTest {
         Label label = (Label) floating.lookup(".floating-label");
         Bounds labelBounds = label.getBoundsInParent();
         return labelBounds.getMinY() > field.getBoundsInParent().getMinY();
+    }
+
+    /**
+     * Whether the label has finished moving to the outline, or back inside the field. Its "raised" state
+     * changes before it moves, so a label that is about to leave its place doesn't count as resting.
+     */
+    private boolean labelRests(FloatingField floating, boolean onOutline) {
+        layOut();
+        Label label = (Label) floating.lookup(".floating-label");
+        double size = ((Scale) label.getTransforms().getFirst()).getX();
+        return label.getPseudoClassStates().contains(PseudoClass.getPseudoClass("raised")) == onOutline
+                && Math.abs(size - (onOutline ? 0.75 : 1)) < 0.001;
+    }
+
+    /**
+     * Whether {@code node} has the focus; asks for it if not. A node has it only while its window does,
+     * and the desktop may give that to another window, or give it late.
+     */
+    private boolean hasFocus(Node node) {
+        if (!stage.isFocused()) {
+            stage.toFront();
+            stage.requestFocus();
+        }
+        if (!node.isFocused()) {
+            node.requestFocus();
+        }
+        return stage.isFocused() && node.isFocused();
+    }
+
+    /**
+     * Runs {@code checks} as soon as {@code ready} is true, in the same JavaFX turn, so that nothing can
+     * change between the two. Only the test's own thread sleeps between the attempts.
+     */
+    private void waitThen(String what, BooleanSupplier ready, Runnable checks) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+        while (!fx(() -> {
+            boolean isReady = ready.getAsBoolean();
+            if (isReady) {
+                checks.run();
+            }
+            return isReady;
+        })) {
+            if (System.nanoTime() > deadline) {
+                fail("Waited " + WAIT_SECONDS + " seconds for " + what
+                        + "; the test window has the focus: " + fx(stage::isFocused));
+            }
+            Thread.sleep(20);
+        }
     }
 
     private void layOut() {
