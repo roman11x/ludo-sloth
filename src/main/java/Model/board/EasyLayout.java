@@ -1,6 +1,5 @@
 package Model.board;
 
-import java.util.ArrayList;
 import java.util.Random;
 
 /** Easy board geometry and placement of four protected squares. */
@@ -74,20 +73,6 @@ public final class EasyLayout extends BoardLayout {
 
     @Override
     protected void placeSpecialSquares(Square[][] squares, Random random) {
-        // A temporary set of candidates for random selection, not a route.
-        var candidates = new ArrayList<Position>();
-        for (Square[] row : squares) {
-            for (Square square : row) {
-                if (square.type() == SquareType.NORMAL && square.status() == SquareStatus.ACTIVE) {
-                    candidates.add(square.position());
-                }
-            }
-        }
-        for (int count = 0; count < 4; count++) {
-            Position position = candidates.remove(random.nextInt(candidates.size()));
-            defineSquare(squares, position.row(), position.column(),
-                    SquareType.PROTECTED, SquareColor.NEUTRAL, SquareStatus.ACTIVE);
-        }
+        placeRandomly(squares, random, 4, 0, 0);
     }
-
 }
