@@ -49,3 +49,5 @@ If the question bank file is restored (see above), the initial password is resto
 ./mvnw test          # runs the unit tests
 ./mvnw javafx:run    # runs the game without building a JAR
 ```
+
+The game includes the Inter typeface and shapes from Material Design 3. Sources and licences: [THIRD_PARTY.md](THIRD_PARTY.md).

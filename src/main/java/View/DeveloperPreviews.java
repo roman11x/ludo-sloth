@@ -24,6 +24,7 @@ import View.menu.SetupView;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -36,6 +37,16 @@ import javafx.scene.layout.VBox;
 final class DeveloperPreviews {
 
     private DeveloperPreviews() {
+    }
+
+    /**
+     * Development only: --dev-dark shows the application in the dark palette, on its own or together
+     * with one of the screens below.
+     */
+    static void applyTheme(List<String> launchArgs, Scene scene) {
+        if (launchArgs.contains("--dev-dark")) {
+            scene.getStylesheets().add(DeveloperPreviews.class.getResource("/View/theme-dark.css").toExternalForm());
+        }
     }
 
     /**

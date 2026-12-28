@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
 
+import View.material.Typography;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Pos;
@@ -20,8 +21,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 
 /**
@@ -31,12 +30,12 @@ public class HistoryView {
 
     private static final double ROW_HEIGHT = 34;
     private static final double CELL_VERTICAL_PADDING = 10;
-    private static final double HEADER_HEIGHT = 40;
+    // The header row and the table's own padding above and below the rows
+    private static final double HEADER_HEIGHT = 40 + 2 * 8;
     private static final double HORIZONTAL_SCROLLBAR_ALLOWANCE = 18;
     private static final int EXACT_HEIGHT_ROW_LIMIT = 40;
     private static final double MIN_TABLE_HEIGHT = 120;
     private static final double CONTENT_MAX_WIDTH = 900;
-    private static final double HEADER_FONT_SIZE = 14;
     private static final double HEADER_PADDING = 20;
     private static final double CELL_SIDE_PADDING = 16;
 
@@ -194,9 +193,9 @@ public class HistoryView {
         if (wrap) {
             column.setCellFactory(c -> new WrappingCell(column));
         }
-        // Never narrower than its bold 14px header text plus padding, so the header is never cut off
+        // Never narrower than its header text plus padding, so the header is never cut off
         Text headerText = new Text(header);
-        headerText.setFont(Font.font(Font.getDefault().getFamily(), FontWeight.BOLD, HEADER_FONT_SIZE));
+        headerText.setFont(Typography.tableHeader());
         double headerWidth = Math.ceil(headerText.getLayoutBounds().getWidth()) + HEADER_PADDING;
         column.setMinWidth(headerWidth);
         column.setPrefWidth(Math.max(width, headerWidth));
@@ -227,7 +226,7 @@ public class HistoryView {
             }
         }
         Text probe = new Text();
-        probe.setFont(Font.font(Font.getDefault().getFamily(), HEADER_FONT_SIZE));
+        probe.setFont(Typography.tableCell());
         double totalHeight = HEADER_HEIGHT + extra;
         for (GameRow row : items) {
             String[] names = {row.first(), row.second(), row.third(), row.fourth()};
