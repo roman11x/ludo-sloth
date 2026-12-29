@@ -1,6 +1,7 @@
 package View.menu;
 
 import View.material.MaterialButton;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -18,10 +19,13 @@ public class MainMenuView {
     // Space between the card's left edge and the buttons, as a part of the card's width
     private static final double SIDE_SPACE = 0.09;
 
+    private static final double LOW_CARD = 440;
+
     private final StackPane root;
     private final Button startButton;
     private final Button historyButton;
     private final Button adminButton;
+    private final Button appearanceButton;
 
     /** Builds the Main Menu screen. */
     public MainMenuView() {
@@ -36,9 +40,10 @@ public class MainMenuView {
         startButton = new MaterialButton("Start New Game", "ludo-button-primary");
         historyButton = new MaterialButton("Game History", "ludo-button-secondary");
         adminButton = new MaterialButton("Question Administration", "ludo-button-outlined");
-        VBox buttons = new VBox(12, startButton, historyButton, adminButton);
+        appearanceButton = new MaterialButton("Appearance", "ludo-button-outlined");
+        VBox buttons = new VBox(startButton, historyButton, adminButton, appearanceButton);
 
-        VBox content = new VBox(32, titleBox, buttons);
+        VBox content = new VBox(titleBox, buttons);
         content.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         MenuArtwork artwork = new MenuArtwork();
         StackPane card = new StackPane(artwork, content);
@@ -52,6 +57,9 @@ public class MainMenuView {
             StackPane.setMargin(content, wide ? new Insets(0, 0, 0, width * SIDE_SPACE) : Insets.EMPTY);
             titleBox.setAlignment(wide ? Pos.CENTER_LEFT : Pos.CENTER);
         });
+        // Closer together in a low window, so that everything stays inside the card
+        content.spacingProperty().bind(Bindings.when(card.heightProperty().lessThan(LOW_CARD)).then(16).otherwise(32));
+        buttons.spacingProperty().bind(Bindings.when(card.heightProperty().lessThan(LOW_CARD)).then(8).otherwise(12));
         root = new StackPane(card);
         root.getStyleClass().add("ludo-root");
     }
@@ -82,5 +90,12 @@ public class MainMenuView {
      */
     public void setOnQuestionAdministration(Runnable action) {
         adminButton.setOnAction(action == null ? null : event -> action.run());
+    }
+
+    /**
+     * Sets what happens when "Appearance" is pressed. {@code null} means nothing happens.
+     */
+    public void setOnAppearance(Runnable action) {
+        appearanceButton.setOnAction(action == null ? null : event -> action.run());
     }
 }
