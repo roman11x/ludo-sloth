@@ -1,5 +1,7 @@
 package View.game;
 
+import View.ApplicationLayout;
+
 import java.util.Objects;
 import java.util.Random;
 
@@ -492,7 +494,7 @@ public class DiceView {
     }
 
     /**
-     * While Roll is available, Space presses it wherever the focus is, and the scene-level filter
+     * While Roll is available, Space presses it within the game screen, and the scene-level filter
      * consumes the key so a focused Roll button is not also pressed by its own Space handling.
      * While Roll is unavailable, a fresh Space press reaches the focused control (e.g. a piece to
      * choose). Repeats of a held key never act, so one press is one action.
@@ -500,6 +502,11 @@ public class DiceView {
     private void installSpaceShortcut() {
         EventHandler<KeyEvent> spaceFilter = event -> {
             if (event.getCode() != KeyCode.SPACE) {
+                return;
+            }
+            if (root.getScene() != null && root.getScene().getRoot() instanceof ApplicationLayout layout
+                    && !layout.containsInCurrentScreen(event.getTarget())) {
+                spaceHeld = false;
                 return;
             }
             if (event.getEventType() == KeyEvent.KEY_PRESSED) {

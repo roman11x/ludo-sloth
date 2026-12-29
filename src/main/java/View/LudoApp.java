@@ -9,10 +9,18 @@ import Controller.menu.MainMenuController;
 import Controller.sound.SoundController;
 import Controller.theme.AppearanceFile;
 import Controller.theme.ThemeController;
+import Controller.music.MusicPaths;
+import Controller.music.MusicService;
+import Controller.music.MusicController;
+import Controller.music.MusicSettingsController;
+import Model.music.MusicSettingsFile;
+import Model.music.MusicLibrary;
+import View.music.MusicPlayerView;
 import View.material.MaterialDialog;
 import View.material.Typography;
 import View.sound.SoundMixer;
 import View.theme.ThemeStylesheet;
+import javafx.stage.Screen;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
@@ -21,8 +29,6 @@ import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
-import javafx.scene.layout.Region;
-import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
@@ -30,15 +36,41 @@ import javafx.stage.Window;
  * The JavaFX application: creates the primary window and shows the first scene.
  */
 public class LudoApp extends Application {
-
     private static final double START_WIDTH = 1024;
     private static final double START_HEIGHT = 700;
+    private static final double MUSIC_BAR_HEIGHT = 136;
 
+    // One application-scoped service; it opens no audio resources until a track is selected.
+    private final MusicService musicService = new MusicService();
+    private MusicController musicController;
+    private MusicSettingsController musicSettings;
     private ThemeController theme;
+
+    /** Returns the one application-owned player shared by all screens. */
+    public MusicService musicService() {
+        return musicService;
+    }
+
+    /** Called only when JavaFX actually exits, not when a close confirmation is cancelled. */
+    @Override
+    public void stop() {
+        try {
+            if (musicController != null) musicController.close();
+        } finally {
+            try {
+                if (musicSettings != null) musicSettings.close();
+            } finally {
+                try {
+                    musicService.close();
+                } finally {
+                    if (theme != null) theme.close();
+                }
+            }
+        }
+    }
 
     @Override
     public void start(Stage stage) {
-        // The fonts first, so that every window has them
         Typography.load();
         // Load the question bank through the Controller; the View only shows the outcome
         BankController bankController = new BankController(BankFile.bankPath());
@@ -55,16 +87,22 @@ public class LudoApp extends Application {
         }
         // Set the window title
         stage.setTitle("Ludo – Team Sloth");
-        // Create the scene; its root is replaced by whichever screen is shown
-        Scene scene = new Scene(new Region(), START_WIDTH, START_HEIGHT);
-        // Show it in the colours the player chose
+        MusicPlayerView musicView = new MusicPlayerView();
+        musicSettings = new MusicSettingsController(musicService,
+                new MusicSettingsFile(MusicPaths.settingsFile()),
+                new MusicLibrary(MusicPaths.libraryDirectory()));
+        musicController = new MusicController(musicService, musicView, musicSettings);
+        ApplicationLayout layout = new ApplicationLayout(musicView.getRoot());
+        // Keep Material's initial content size, with room for the persistent music controls.
+        Scene scene = new Scene(layout, START_WIDTH, START_HEIGHT + MUSIC_BAR_HEIGHT);
+        // The same Material styles and theme apply to every screen and the music bar.
         theme = new ThemeController(AppearanceFile.path(), colours -> ThemeStylesheet.apply(scene, colours));
         theme.apply();
         theme.checkDesktop();
         onReturn(theme::checkDesktop);
         DeveloperPreviews.applyTheme(getParameters().getRaw(), theme);
-        // Screens switch by replacing the scene's root, so the window keeps its size and maximised state
-        Consumer<Parent> showScreen = scene::setRoot;
+        // Only the central screen changes; the same music view and player stay alive.
+        Consumer<Parent> showScreen = layout::showScreen;
         // Show the first screen: a screen picked for development, or the Main Menu
         MainMenuController mainMenu = new MainMenuController(showScreen, bankController, theme,
                 new SoundController(new SoundMixer(), SoundController.settingsPath()));
@@ -73,12 +111,10 @@ public class LudoApp extends Application {
         }
         // Attach the scene to the window
         stage.setScene(scene);
-        stage.setOnCloseRequest(event -> {
-            if (!WindowCloseGuard.canClose(scene.getRoot())) event.consume();
-        });
+        installCloseGuard(stage, layout);
         // Never let the window shrink below the size the menu needs, so nothing is cut off
         stage.setMinWidth(500);
-        stage.setMinHeight(480);
+        stage.setMinHeight(570);
         // Show the window
         stage.show();
         fitToScreen(stage);
@@ -112,15 +148,6 @@ public class LudoApp extends Application {
         });
     }
 
-    /** Called by JavaFX when the application closes. */
-    @Override
-    public void stop() {
-        // There is none if the application closed because the question bank could not be loaded
-        if (theme != null) {
-            theme.close();
-        }
-    }
-
     /** Makes a window that is larger than its screen fit the space the taskbar and docks leave free. */
     private static void fitToScreen(Stage stage) {
         Rectangle2D free = Screen.getPrimary().getVisualBounds();
@@ -132,6 +159,13 @@ public class LudoApp extends Application {
             stage.setHeight(free.getHeight());
             stage.setY(free.getMinY());
         }
+    }
+
+    // Keep close dispatch tied to the active screen, including its unsaved-results guard.
+    static void installCloseGuard(Stage stage, ApplicationLayout layout) {
+        stage.setOnCloseRequest(event -> {
+            if (!WindowCloseGuard.canClose(layout.currentScreen())) event.consume();
+        });
     }
 
     /**

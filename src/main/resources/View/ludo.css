@@ -109,6 +109,7 @@
 }
 
 .md-label-large,
+.music-player .music-button,
 .ludo-button,
 .ludo-button.admin-action-button,
 .connected-button,
@@ -1517,4 +1518,54 @@
 .history-error {
     -fx-padding: 24;
     -fx-min-height: 160;
+}
+
+/* ---------- Persistent music player: the shared Material colours, controls and type roles ---------- */
+.music-player {
+    -fx-background-color: -md-surface-container;
+    -fx-border-color: -md-outline-variant;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 10 12;
+}
+.music-track { -fx-text-fill: -md-on-surface; }
+.music-status { -fx-text-fill: -md-on-surface-variant; }
+.music-error { -fx-text-fill: -md-on-surface; }
+/* Size the shared buttons for a toolbar; their colours, states and corners stay Material's. */
+.music-player .music-button {
+    -fx-pref-width: -1;
+    -fx-pref-height: 40;
+    -fx-padding: 0 12;
+}
+.music-player .music-button:selected {
+    -ludo-fill: -md-secondary-container;
+    -ludo-outline: transparent;
+    -fx-text-fill: -md-on-secondary-container;
+}
+.music-player .music-button:selected:hover { -ludo-state: -app-hover-on-secondary-container; }
+.music-player .music-button:selected:armed { -ludo-state: -app-pressed-on-secondary-container; }
+.music-playlist {
+    -fx-background-color: -md-surface;
+    -fx-border-color: -md-outline-variant;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-padding: 4;
+}
+.music-playlist .list-cell {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-text-fill: -md-on-surface;
+    -fx-padding: 6 12;
+}
+.music-playlist .list-cell:filled:hover { -fx-background-color: -md-surface-container-high; }
+.music-playlist .list-cell:filled:selected {
+    -fx-background-color: -md-secondary-container;
+    -fx-text-fill: -md-on-secondary-container;
+}
+.music-volume .track { -fx-background-color: -md-outline-variant; }
+.music-volume .thumb { -fx-background-color: -md-primary; }
+.application-screens {
+    -fx-background-color: transparent;
+    -fx-background: -md-surface;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
 }

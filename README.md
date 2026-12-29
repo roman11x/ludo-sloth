@@ -56,4 +56,29 @@ If the question bank file is restored (see above), the initial password is resto
 ./mvnw javafx:run    # runs the game without building a JAR
 ```
 
+## Background music (optional)
+New installations start with an empty playlist. No songs are included in the application or JAR.
+Each player can add their own MP3 files; existing personal playlists and volume are preserved.
+Use **Add MP3** in the music bar to copy local songs into `~/Ludo Sloth/music/tracks`
+(`%USERPROFILE%\Ludo Sloth\music\tracks` on Windows). Originals are never modified.
+The playlist and volume are saved to `Ludo Sloth/music/settings.properties` in your home folder.
+The seek bar above the controls supports dragging, clicking and keyboard navigation. Elapsed and total
+time appear beside the volume icon; hover over it or focus/click it to reveal the volume slider.
+Use **Remove song** in the expanded playlist to remove an entry; the audio copy is retained on disk.
+A damaged settings file is backed up as `settings-corrupt-*.properties` before new preferences replace it.
+Music never starts automatically at launch. Playback/import failures do not interrupt the game;
+failed songs are skipped with bounded retries, and full error details are available in the tooltip.
+
+Real MP3 playback has been verified on macOS (Apple Silicon). Windows and Linux playback have not
+been manually verified. Native JavaFX/UI/audio tests are opt-in (they require a graphical session):
+```
+./mvnw -Dsloth.fx.tests=true -DreuseForks=false test
+```
+To include the local MP3 fixture tests, also provide
+`-Dsloth.music.test.first=/absolute/path/first.mp3` and
+`-Dsloth.music.test.second=/absolute/path/second.mp3` (quote arguments containing spaces). The first song must be longer than 20 seconds
+so the seek test can verify forward and backward playback positions. Test songs remain outside the
+repository and distribution artifacts.
+Audio tests use player volume zero and do not change system volume.
+
 The game includes the Inter typeface and shapes from Material Design 3. Sources and licences: [THIRD_PARTY.md](THIRD_PARTY.md).
