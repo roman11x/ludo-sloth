@@ -68,3 +68,5 @@ To include the two local MP3 fixture tests, also provide
 `-Dsloth.music.test.first=/absolute/path/first.mp3` and
 `-Dsloth.music.test.second=/absolute/path/second.mp3` (quote arguments containing spaces).
 Audio tests use player volume zero and do not change system volume.
+
+The game includes the Inter typeface and shapes from Material Design 3. Sources and licences: [THIRD_PARTY.md](THIRD_PARTY.md).

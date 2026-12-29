@@ -6,14 +6,19 @@ import Controller.admin.BankController;
 import Controller.admin.BankFile;
 import Controller.game.WindowCloseGuard;
 import Controller.menu.MainMenuController;
+import Controller.music.MusicPaths;
 import Controller.music.MusicService;
 import Controller.music.MusicController;
 import Controller.music.MusicSettingsController;
 import Model.music.MusicSettingsFile;
 import Model.music.MusicLibrary;
 import View.music.MusicPlayerView;
+import View.material.MaterialDialog;
+import View.material.Typography;
+import javafx.stage.Screen;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
@@ -23,12 +28,16 @@ import javafx.stage.Stage;
  * The JavaFX application: creates the primary window and shows the first scene.
  */
 public class LudoApp extends Application {
+    private static final double START_WIDTH = 1024;
+    private static final double START_HEIGHT = 700;
+    private static final double MUSIC_BAR_HEIGHT = 112;
 
     // One application-scoped service; it opens no audio resources until a track is selected.
     private final MusicService musicService = new MusicService();
     private MusicController musicController;
     private MusicSettingsController musicSettings;
 
+    /** Returns the one application-owned player shared by all screens. */
     public MusicService musicService() {
         return musicService;
     }
@@ -49,6 +58,7 @@ public class LudoApp extends Application {
 
     @Override
     public void start(Stage stage) {
+        Typography.load();
         // Load the question bank through the Controller; the View only shows the outcome
         BankController bankController = new BankController(BankFile.bankPath());
         if (bankController.loadingFailed()) {
@@ -57,6 +67,7 @@ public class LudoApp extends Application {
             alert.setHeaderText("Failed to load question bank");
             alert.setContentText("Check that the folder containing " + BankFile.bankPath() + " can be read" +
                     " and can be written to." );
+            MaterialDialog.prepare(alert, null);
             alert.showAndWait();
             Platform.exit();
             return;
@@ -65,14 +76,15 @@ public class LudoApp extends Application {
         stage.setTitle("Ludo – Team Sloth");
         MusicPlayerView musicView = new MusicPlayerView();
         musicSettings = new MusicSettingsController(musicService,
-                new MusicSettingsFile(Controller.music.MusicPaths.settingsFile()),
-                new MusicLibrary(Controller.music.MusicPaths.libraryDirectory()));
+                new MusicSettingsFile(MusicPaths.settingsFile()),
+                new MusicLibrary(MusicPaths.libraryDirectory()));
         musicController = new MusicController(musicService, musicView, musicSettings);
         ApplicationLayout layout = new ApplicationLayout(musicView.getRoot());
-        // Preserve the previous 800x600 content area, with room for the compact music bar below.
-        Scene scene = new Scene(layout, 800, 690);
-        // Apply the shared look (white background, chunky square buttons)
+        // Keep Material's initial content size, with room for the persistent music controls.
+        Scene scene = new Scene(layout, START_WIDTH, START_HEIGHT + MUSIC_BAR_HEIGHT);
+        // The same Material styles and theme apply to every screen and the music bar.
         scene.getStylesheets().add(getClass().getResource("/View/ludo.css").toExternalForm());
+        DeveloperPreviews.applyTheme(getParameters().getRaw(), scene);
         // Only the central screen changes; the same music view and player stay alive.
         Consumer<Parent> showScreen = layout::showScreen;
         // Show the first screen: a screen picked for development, or the Main Menu
@@ -88,11 +100,28 @@ public class LudoApp extends Application {
         stage.setMinHeight(570);
         // Show the window
         stage.show();
+        fitToScreen(stage);
         if (bankController.wasRestored()) {
             // Show an alert message if the bank was tampered with
             // And notify the user that the factory bank was restored
-            new Alert(Alert.AlertType.INFORMATION, "The question bank was tampered with," +
-                    " as a result, the factory bank was restored").showAndWait();
+            Alert alert = new Alert(Alert.AlertType.INFORMATION, "The question bank was tampered with," +
+                    " as a result, the factory bank was restored");
+            alert.setHeaderText("Question bank restored");
+            MaterialDialog.prepare(alert, stage);
+            alert.showAndWait();
+        }
+    }
+
+    /** Makes a window that is larger than its screen fit the space the taskbar and docks leave free. */
+    private static void fitToScreen(Stage stage) {
+        Rectangle2D free = Screen.getPrimary().getVisualBounds();
+        if (stage.getWidth() > free.getWidth()) {
+            stage.setWidth(free.getWidth());
+            stage.setX(free.getMinX());
+        }
+        if (stage.getHeight() > free.getHeight()) {
+            stage.setHeight(free.getHeight());
+            stage.setY(free.getMinY());
         }
     }
 

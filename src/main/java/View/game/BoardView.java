@@ -9,11 +9,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
+import View.material.MaterialButton;
+import View.material.MaterialDialog;
+import View.material.MaterialShapes;
 import javafx.animation.Animation;
 import javafx.animation.Interpolator;
 import javafx.animation.Transition;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.DoubleBinding;
+import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Group;
@@ -26,7 +30,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
-import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
@@ -34,6 +37,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.Path;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
@@ -98,11 +102,18 @@ public class BoardView {
     private static final Map<String, Double> DIRECTIONS = Map.of("right", 0.0, "down", 90.0, "left", 180.0, "up", -90.0);
 
     private static final double CELL = 40;
-    // Smallest square size on screen; a smaller window scrolls rather than shrinking the board further
-    private static final double MIN_CELL = 17;
+    // Space between a tile's edge and its square's, so the board's base shows between the tiles
+    private static final double TILE_GAP = 1.5;
+    private static final double FINISH_ARC = 28;
+    private static final double QUESTION_BADGE_SIZE = 29;
     private static final int CASTLE_CELLS = 6;
     private static final double CASTLE_INSET = 30;
-    private static final double SIDE_WIDTH = 250;
+    // Set on the screen in a small or a large window; the stylesheet has the sizes for them
+    private static final PseudoClass COMPACT = PseudoClass.getPseudoClass("compact");
+    private static final PseudoClass LARGE = PseudoClass.getPseudoClass("large");
+    private static final double TURN_CIRCLE_RADIUS = 9;
+    private static final double LARGE_TURN_CIRCLE_RADIUS = 12;
+    private static final String MAIN_MENU_TEXT = "Back to Main Menu";
     private static final double MIN_MESSAGE_HEIGHT = 40;
 
     // Index order everywhere: Red, Green, Yellow, Blue.
@@ -115,6 +126,10 @@ public class BoardView {
     private static final double[] CASTLE_SLOT_X = {84, 156};
     private static final double[] CASTLE_SLOT_Y = {104, 176};
     private static final double SQUARE_PIECE_RADIUS = 15;
+    // The dark edge of a piece and the light rim inside it, as parts of its radius, so small pieces
+    // keep most of their colour
+    private static final double PIECE_EDGE = 0.08;
+    private static final double PIECE_RIM = 0.13;
     private static final double CASTLE_RING_GAP = 4;
     // A lone piece's ring, at its thickest (focused), still ends inside the square
     private static final double RING_GAP = 2.5;
@@ -128,19 +143,21 @@ public class BoardView {
     private static final long STACKED_FONT_SIZE = 8;
     private static final int DENSE_COLUMNS = 3;
     private static final double DENSE_SPACING = CELL / DENSE_COLUMNS;
-    private static final double DENSE_RADIUS = 5;
+    private static final double DENSE_RADIUS = 5.6;
     private static final long DENSE_FONT_SIZE = 8;
 
-    private final StackPane root;
+    private final BoardLayoutPane root;
     private final DiceView diceView = new DiceView();
-    private final Button mainMenuButton = new Button("Back to Main Menu");
+    private final Button mainMenuButton = new MaterialButton(MAIN_MENU_TEXT, "ludo-button-secondary", "ludo-button-compact");
     private final Label turnLine = new Label();
-    private final Circle turnCircle = new Circle(9);
+    private final Circle turnCircle = new Circle(TURN_CIRCLE_RADIUS);
     private final Label turnColour = new Label();
     private final Label elapsedTime = new Label(formatElapsed(0));
+    private final Label messagesHeading = text("Messages", "ludo-section-label");
     private final Label message = new Label();
     private final Pane pieceLayer = new Pane();
     private final StackPane boardHolder = new StackPane();
+    private final CrowdedSquarePreview crowdedPreview = new CrowdedSquarePreview(boardHolder, this::piecesOn);
     // Per colour, from the squares shown: its Castle (null if the board has none) and that
     // Castle's top-left square {row, column}
     private final Castle[] castles = new Castle[COLOURS.length];
@@ -158,26 +175,33 @@ public class BoardView {
     public BoardView() {
         // Whose turn it is on the left, elapsed time on the right
         turnLine.getStyleClass().add("ludo-turn-line");
-        turnLine.setMinWidth(Region.USE_PREF_SIZE);
+        // A long name gives way to the clock with "…"; the messages show it whole
+        turnLine.setMinWidth(0);
         turnCircle.getStyleClass().add("player-circle");
         turnCircle.setVisible(false);
         turnColour.getStyleClass().add("ludo-summary-text");
         HBox turnColourRow = new HBox(6, turnCircle, turnColour);
         turnColourRow.setAlignment(Pos.CENTER_LEFT);
+        turnColourRow.getStyleClass().add("turn-colour");
+        turnColourRow.setMaxHeight(Region.USE_PREF_SIZE);
+        // No empty pill before the first turn
+        turnColourRow.visibleProperty().bind(turnCircle.visibleProperty());
+        turnColourRow.setMinWidth(Region.USE_PREF_SIZE);
         HBox turnBox = new HBox(14, turnLine, turnColourRow);
         turnBox.setAlignment(Pos.CENTER_LEFT);
 
         elapsedTime.getStyleClass().add("ludo-elapsed-time");
         VBox elapsedBox = new VBox(text("Elapsed time", "ludo-hint"), elapsedTime);
         elapsedBox.setAlignment(Pos.CENTER_RIGHT);
+        elapsedBox.setMinWidth(Region.USE_PREF_SIZE);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox topBar = new HBox(turnBox, spacer, elapsedBox);
+        HBox topBar = new HBox(12, turnBox, spacer, elapsedBox);
         topBar.setAlignment(Pos.CENTER_LEFT);
-        BorderPane.setMargin(topBar, new Insets(0, 0, 12, 0));
+        topBar.getStyleClass().add("game-bar");
 
-        // Dice area and the message line beside the board
+        // The message line, beside or below the board
         message.getStyleClass().add("ludo-message");
         message.setWrapText(true);
         message.setMinHeight(Region.USE_PREF_SIZE);
@@ -194,50 +218,27 @@ public class BoardView {
         // As tall as the message really is once laid out, so it shows whole whenever there is room
         messageScroll.prefViewportHeightProperty().bind(message.heightProperty());
         messageScroll.setMinViewportHeight(MIN_MESSAGE_HEIGHT);
-        VBox messageBox = new VBox(6, text("Messages", "ludo-section-label"), messageScroll);
+        VBox messageBox = new VBox(6, messagesHeading, messageScroll);
+        messagesHeading.managedProperty().bind(messagesHeading.visibleProperty());
         messageBox.getStyleClass().add("ludo-panel");
-        mainMenuButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary", "ludo-button-compact");
-        mainMenuButton.setMaxWidth(Double.MAX_VALUE);
+        mainMenuButton.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        mainMenuButton.setAccessibleText(MAIN_MENU_TEXT);
         mainMenuButton.setDisable(true);
-        // Only the messages may give up height when the side panel is short; the dice and the
-        // Main Menu button always keep theirs
-        mainMenuButton.setMinHeight(Region.USE_PREF_SIZE);
-        ((Region) diceView.getRoot()).setMinHeight(Region.USE_PREF_SIZE);
-        VBox side = new VBox(16, diceView.getRoot(), messageBox, mainMenuButton);
-        side.setMinWidth(SIDE_WIDTH);
-        side.setPrefWidth(SIDE_WIDTH);
-        side.setMaxWidth(SIDE_WIDTH);
-        BorderPane.setMargin(side, new Insets(0, 0, 0, 16));
 
-        BorderPane group = new BorderPane();
-        group.setTop(topBar);
-        boardHolder.setMinSize(0, 0);
-        group.setCenter(boardHolder);
-        group.setRight(side);
-
-        // The group is centred and no wider than the largest square board plus the side panel,
-        // so the dice panel always sits right beside the board and the board still grows with the window.
-        // Below the board's readable minimum (see showBoard) or the side panel's full height, the
-        // screen scrolls instead of shrinking the board further or cutting off the side panel.
-        StackPane centred = new StackPane(group);
-        ScrollPane screenScroll = new ScrollPane(centred);
-        screenScroll.setFitToWidth(true);
-        screenScroll.setFitToHeight(true);
-        // Never takes focus, so arrow keys, Enter and Tab keep reaching the pieces and buttons
-        screenScroll.setFocusTraversable(false);
-        screenScroll.getStyleClass().add("ludo-plain-scroll");
-        // While the screen scrolls vertically (the side panel is taller than the window), the board
-        // keeps to the top so it stays whole in view with the turn line; otherwise it is centred
-        Runnable alignBoard = () -> boardHolder.setAlignment(
-                centred.getHeight() > screenScroll.getViewportBounds().getHeight() + 0.5 ? Pos.TOP_CENTER : Pos.CENTER);
-        centred.heightProperty().addListener((obs, old, height) -> alignBoard.run());
-        screenScroll.viewportBoundsProperty().addListener((obs, old, bounds) -> alignBoard.run());
-        root = new StackPane(screenScroll);
+        root = new BoardLayoutPane(topBar, boardHolder, (Region) diceView.getRoot(), messageBox, mainMenuButton,
+                this::arranged);
         root.getStyleClass().addAll("ludo-setup", "ludo-board-screen");
-        group.maxWidthProperty().bind(Bindings.createDoubleBinding(
-                () -> Math.max(0, screenScroll.getViewportBounds().getHeight() - topBar.getHeight() - 12)
-                        + 16 + SIDE_WIDTH,
-                screenScroll.viewportBoundsProperty(), topBar.heightProperty()));
+    }
+
+    /** Draws the parts around the board in the size that suits the arrangement. */
+    private void arranged(BoardLayoutPane.Arrangement arrangement) {
+        PanelSize size = arrangement.panelSize();
+        root.pseudoClassStateChanged(COMPACT, size == PanelSize.COMPACT);
+        root.pseudoClassStateChanged(LARGE, size == PanelSize.LARGE);
+        diceView.setSize(size);
+        turnCircle.setRadius(size == PanelSize.LARGE ? LARGE_TURN_CIRCLE_RADIUS : TURN_CIRCLE_RADIUS);
+        messagesHeading.setVisible(size != PanelSize.COMPACT);
+        mainMenuButton.setText(arrangement == BoardLayoutPane.Arrangement.SLIM ? "Main Menu" : MAIN_MENU_TEXT);
     }
 
     /**
@@ -280,9 +281,7 @@ public class BoardView {
                 leave, keep);
         alert.setTitle("Leave game");
         alert.setHeaderText("Leave the current game?");
-        if (root.getScene() != null && root.getScene().getWindow() != null) {
-            alert.initOwner(root.getScene().getWindow());
-        }
+        MaterialDialog.prepare(alert, root.getScene() == null ? null : root.getScene().getWindow());
         ((Button) alert.getDialogPane().lookupButton(leave)).setDefaultButton(false);
         ((Button) alert.getDialogPane().lookupButton(keep)).setDefaultButton(true);
         return alert.showAndWait().orElse(keep) == leave;
@@ -310,7 +309,7 @@ public class BoardView {
     /**
      * Draws the board from these squares, replacing any board shown before; player names and
      * pieces already shown stay. Each square is drawn from its kind: plain path squares; a star
-     * on a protected square; "#" on a tinted Start; a tinted Arrow with an arrow pointing in its
+     * on a protected square; "#" on a coloured Start; an arrow in its colour on an Arrow, pointing in its
      * direction; solid Home Path squares; the Finish as one triangle per colour; a Castle for each
      * colour's castle squares; a question mark in the level's colour with the level's letter
      * (E, M or H); a gift on a surprise square.
@@ -333,9 +332,10 @@ public class BoardView {
             }
         }
         boardSize = gridSize * CELL;
-        boardHolder.setMinSize(gridSize * MIN_CELL, gridSize * MIN_CELL);
+        root.setGridSize(gridSize);
+        crowdedPreview.setGridSize(gridSize);
         Pane board = buildBoard(List.copyOf(byPosition.values()));
-        boardHolder.getChildren().setAll(new Group(board));
+        boardHolder.getChildren().setAll(new Group(board), crowdedPreview);
         DoubleBinding scale = Bindings.createDoubleBinding(
                 () -> Math.max(0.05, Math.min(boardHolder.getWidth(), boardHolder.getHeight()) / boardSize),
                 boardHolder.widthProperty(), boardHolder.heightProperty());
@@ -426,6 +426,7 @@ public class BoardView {
 
         int startRow = node.row;
         int startCol = node.column;
+        crowdedPreview.close();
         movingNode = node;
         movingDestinationRow = destination.row();
         movingDestinationColumn = destination.column();
@@ -571,8 +572,11 @@ public class BoardView {
                 }
             }
         }
+        crowdedPreview.refresh();
         if (first != null) {
             first.requestFocus();
+            // Also when it already had the focus, which is then not reported again
+            crowdedPreview.setFocused(new CrowdedSquarePreview.Cell(first.row, first.column));
         }
     }
 
@@ -583,6 +587,7 @@ public class BoardView {
         for (PieceNode node : pieces.values()) {
             node.setSelectable(false);
         }
+        crowdedPreview.refresh();
     }
 
     /**
@@ -608,6 +613,8 @@ public class BoardView {
 
     private void choose(PieceNode node) {
         if (node.selectable && onPieceChosen != null) {
+            // It would hide the board while the piece moves
+            crowdedPreview.close();
             onPieceChosen.accept(COLOUR_NAMES[node.colourIndex], node.number);
         }
     }
@@ -659,6 +666,23 @@ public class BoardView {
                 node.placeCrowded(centreX + dx, centreY + dy, DENSE_RADIUS, DENSE_FONT_SIZE);
             }
         }
+        crowdedPreview.refresh();
+    }
+
+    /** The pieces standing on a path, Home Path or Finish square, for its enlarged preview. */
+    private List<CrowdedSquarePreview.Piece> piecesOn(CrowdedSquarePreview.Cell cell) {
+        if (castleAt(cell.row(), cell.column()) >= 0) {
+            return List.of();
+        }
+        List<PieceNode> together = pieces.values().stream()
+                .filter(node -> node != movingNode && node.row == cell.row() && node.column == cell.column())
+                .toList();
+        double radius = together.size() <= 1 ? SQUARE_PIECE_RADIUS
+                : together.size() <= 4 ? STACKED_PIECE_RADIUS : DENSE_RADIUS;
+        return together.stream()
+                .map(node -> new CrowdedSquarePreview.Piece(COLOURS[node.colourIndex], node.number, 2 * radius / CELL,
+                        node.selectable, node.isFocused(), () -> choose(node)))
+                .toList();
     }
 
     /** Index of the Castle whose 6x6 region contains this square, or -1. */
@@ -705,12 +729,13 @@ public class BoardView {
         board.setPrefSize(boardSize, boardSize);
         board.setMaxSize(boardSize, boardSize);
         board.setAccessibleText("Ludo board");
-        // The board's own base colour, so nothing behind it shows through its gaps and faded Castles
+        // The board's own base colour, which shows between the tiles and under faded Castles
         board.getStyleClass().add("board-base");
 
         for (BoardSquare square : squares) {
             if (PATH_KINDS.contains(square.kind())) {
-                board.getChildren().add(square(square.row(), square.column(), "board-plain", "board-path"));
+                board.getChildren().add(square(square.row(), square.column(),
+                        square.kind().equals("surprise") ? "board-surprise" : "board-plain", "board-path"));
             }
         }
         for (BoardSquare square : squares) {
@@ -742,11 +767,8 @@ public class BoardView {
         }
         board.getChildren().add(marks);
 
-        Rectangle border = new Rectangle(boardSize, boardSize);
-        border.getStyleClass().add("board-border");
-        border.setMouseTransparent(true);
         pieceLayer.setPickOnBounds(false);
-        board.getChildren().addAll(border, pieceLayer);
+        board.getChildren().add(pieceLayer);
         return board;
     }
 
@@ -773,12 +795,13 @@ public class BoardView {
     }
 
     private void addStartSquare(Pane board, int row, int col, int colour) {
-        Rectangle tint = square(row, col, "tint-" + COLOURS[colour], "board-start");
-        Label mark = text("#", "board-start-mark");
-        mark.setAlignment(Pos.CENTER);
-        mark.setPrefSize(CELL, CELL);
-        mark.relocate(col * CELL, row * CELL);
-        board.getChildren().addAll(tint, mark);
+        Rectangle tile = square(row, col, "player-" + COLOURS[colour], "board-start");
+        Text mark = new Text("#");
+        mark.getStyleClass().addAll("board-start-mark", "board-start-mark-" + COLOURS[colour]);
+        StackPane cell = new StackPane(mark);
+        cell.resizeRelocate(col * CELL, row * CELL, CELL, CELL);
+        cell.setPrefSize(CELL, CELL);
+        board.getChildren().addAll(tile, cell);
     }
 
     /**
@@ -800,6 +823,13 @@ public class BoardView {
         double y2 = (bottom + 1) * CELL;
         double midX = (x1 + x2) / 2;
         double midY = (y1 + y2) / 2;
+        Group triangles = new Group();
+        Rectangle roundedBlock = new Rectangle(x1 + TILE_GAP, y1 + TILE_GAP,
+                x2 - x1 - 2 * TILE_GAP, y2 - y1 - 2 * TILE_GAP);
+        roundedBlock.setArcWidth(FINISH_ARC);
+        roundedBlock.setArcHeight(FINISH_ARC);
+        triangles.setClip(roundedBlock);
+        board.getChildren().add(triangles);
         for (int colour = 0; colour < COLOURS.length; colour++) {
             for (BoardSquare square : finish) {
                 if (colourIndex(square.colour()) != colour) {
@@ -817,20 +847,21 @@ public class BoardView {
                 }
                 Polygon triangle = new Polygon(points);
                 triangle.getStyleClass().addAll("board-finish", "player-" + COLOURS[colour]);
-                board.getChildren().add(triangle);
+                triangles.getChildren().add(triangle);
             }
         }
     }
 
     private static Rectangle square(int row, int col, String... styleClasses) {
-        Rectangle square = new Rectangle(col * CELL, row * CELL, CELL, CELL);
+        Rectangle square = new Rectangle(col * CELL + TILE_GAP, row * CELL + TILE_GAP,
+                CELL - 2 * TILE_GAP, CELL - 2 * TILE_GAP);
         square.getStyleClass().add("board-square");
         square.getStyleClass().addAll(styleClasses);
         return square;
     }
 
     /**
-     * Arrow centred in the square, in its colour, pointing the way that colour's pieces turn.
+     * Arrow centred in the square, in its colour on a pale tile, pointing the way that colour's pieces turn.
      */
     private static Polygon arrow(int row, int col, int colour, String direction) {
         Polygon arrow = new Polygon(6, 13, 20, 13, 20, 6, 34, 20, 20, 34, 20, 27, 6, 27);
@@ -842,19 +873,24 @@ public class BoardView {
     }
 
     /**
-     * A question mark in the level's colour, with the level's letter (E, M or H) in the corner,
-     * so the level never depends on colour alone.
+     * A question mark in the level's colour on a pale badge, with the level's letter (E, M or H) in the
+     * corner, so the level never depends on colour alone.
      */
     private static StackPane questionMark(int row, int col, String level) {
         Text mark = new Text("?");
-        mark.getStyleClass().addAll("board-question", "board-question-" + level.toLowerCase(Locale.ROOT));
+        String levelClass = level.toLowerCase(Locale.ROOT);
+        mark.getStyleClass().addAll("board-question", "board-question-" + levelClass);
+        Path badge = MaterialShapes.cookie(9, QUESTION_BADGE_SIZE);
+        badge.getStyleClass().add("board-question-badge-" + levelClass);
+        StackPane badgeWithMark = new StackPane(badge, mark);
+        badgeWithMark.setMaxSize(QUESTION_BADGE_SIZE, QUESTION_BADGE_SIZE);
         Text letter = new Text(level.substring(0, 1));
         letter.getStyleClass().add("board-question-level");
-        StackPane cell = new StackPane(mark, letter);
-        StackPane.setAlignment(mark, Pos.CENTER_LEFT);
-        StackPane.setMargin(mark, new Insets(0, 0, 0, 7));
+        StackPane cell = new StackPane(badgeWithMark, letter);
+        StackPane.setAlignment(badgeWithMark, Pos.TOP_LEFT);
+        StackPane.setMargin(badgeWithMark, new Insets(3, 0, 0, 3));
         StackPane.setAlignment(letter, Pos.BOTTOM_RIGHT);
-        StackPane.setMargin(letter, new Insets(0, 3, 2, 0));
+        StackPane.setMargin(letter, new Insets(0, 3.5, 2, 0));
         cell.setPrefSize(CELL, CELL);
         cell.resizeRelocate(col * CELL, row * CELL, CELL, CELL);
         cell.setAccessibleText(level + " question square");
@@ -901,8 +937,8 @@ public class BoardView {
     }
 
     /**
-     * Castle corner: coloured frame and a white yard with the player's name at the top. The
-     * highlighted Castle gets a heavy outline and a tag; the others are faded.
+     * Castle corner: coloured frame and a plain yard with the player's name at the top. The
+     * highlighted Castle gets a heavy outline and a tag; the frames of the others are faded.
      */
     private static final class Castle {
 
@@ -920,8 +956,8 @@ public class BoardView {
             double size = CASTLE_CELLS * CELL;
             double yardSize = size - 2 * CASTLE_INSET;
 
-            Rectangle frame = new Rectangle(x, y, size, size);
-            frame.getStyleClass().addAll("board-square", "player-" + COLOURS[colourIndex]);
+            Rectangle frame = new Rectangle(x + TILE_GAP, y + TILE_GAP, size - 2 * TILE_GAP, size - 2 * TILE_GAP);
+            frame.getStyleClass().addAll("board-castle-frame", "player-" + COLOURS[colourIndex]);
             Rectangle yard = new Rectangle(x + CASTLE_INSET, y + CASTLE_INSET, yardSize, yardSize);
             yard.getStyleClass().add("board-castle-yard");
 
@@ -933,7 +969,7 @@ public class BoardView {
             nameRow.setPrefSize(yardSize, 44);
             nameRow.relocate(x + CASTLE_INSET, y + CASTLE_INSET);
 
-            outline = new Rectangle(x, y, size, size);
+            outline = new Rectangle(x + TILE_GAP, y + TILE_GAP, size - 2 * TILE_GAP, size - 2 * TILE_GAP);
             outline.getStyleClass().add("board-castle-active");
             outline.setVisible(false);
 
@@ -966,7 +1002,7 @@ public class BoardView {
     }
 
     /**
-     * One numbered piece: a solid circle in its colour. When selectable it gets a dashed ring
+     * One numbered piece: a solid circle in its colour, with an edge. When selectable it gets a dashed ring
      * (solid and thicker while focused), a hand cursor, and responds to click, Enter and Space.
      */
     private final class PieceNode extends StackPane {
@@ -974,6 +1010,7 @@ public class BoardView {
         private final int colourIndex;
         private final int number;
         private final Circle ring = new Circle();
+        private final Circle edge = new Circle();
         private final Circle disc = new Circle();
         private final Text label;
         private int row;
@@ -986,10 +1023,11 @@ public class BoardView {
             ring.getStyleClass().add("board-piece-ring");
             ring.setVisible(false);
             ring.setMouseTransparent(true);
+            edge.getStyleClass().add("board-piece-edge");
             disc.getStyleClass().addAll("player-circle", "player-" + COLOURS[colourIndex]);
             label = new Text(String.valueOf(number));
             label.getStyleClass().addAll("board-piece-number", "board-piece-number-" + COLOURS[colourIndex]);
-            getChildren().addAll(ring, disc, label);
+            getChildren().addAll(ring, edge, disc, label);
             getStyleClass().add("board-piece");
             setFocusTraversable(false);
             // Clicks count only on the piece's circles, not its square bounds, so neighbouring
@@ -998,7 +1036,10 @@ public class BoardView {
             // Exact positions: pixel snapping would shift pieces by a fraction towards their neighbours
             setSnapToPixel(false);
             // Dashed ring while selectable, solid while focused, so focus is visible without colour
-            focusedProperty().addListener((obs, was, focused) -> updateRing());
+            focusedProperty().addListener((obs, was, focused) -> {
+                updateRing();
+                crowdedPreview.setFocused(focused ? new CrowdedSquarePreview.Cell(row, column) : null);
+            });
             updateRing();
             setOnMouseClicked(event -> {
                 if (event.getButton() == MouseButton.PRIMARY) {
@@ -1016,7 +1057,7 @@ public class BoardView {
 
         /** A piece with its selectable ring drawn around it, a small gap outside its edge. */
         private void place(double centreX, double centreY, double radius, double ringGap) {
-            getChildren().setAll(ring, disc, label);
+            getChildren().setAll(ring, edge, disc, label);
             ring.setStyle("");
             layOut(centreX, centreY, radius, radius + ringGap, Math.round(radius * 0.8));
         }
@@ -1026,13 +1067,15 @@ public class BoardView {
          * (on top of it) so it never reaches a neighbouring piece.
          */
         private void placeCrowded(double centreX, double centreY, double radius, long fontSize) {
-            getChildren().setAll(disc, ring, label);
+            getChildren().setAll(edge, disc, ring, label);
             ring.setStyle("-fx-stroke-width: " + CROWDED_RING_WIDTH + ";");
             layOut(centreX, centreY, radius, radius, fontSize);
         }
 
         private void layOut(double centreX, double centreY, double radius, double ringRadius, long fontSize) {
-            disc.setRadius(radius);
+            edge.setRadius(radius);
+            disc.setRadius(radius * (1 - PIECE_EDGE));
+            disc.setStyle("-fx-stroke-width: " + radius * PIECE_RIM + ";");
             ring.setRadius(ringRadius);
             label.setStyle("-fx-font-size: " + fontSize + "px;");
             double size = 2 * (ringRadius + 3);

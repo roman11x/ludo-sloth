@@ -70,6 +70,7 @@ class AppMusicIntegrationTest {
     @BeforeEach void openGame() throws Exception {
         history = folder.resolve("history.csv");
         fx(() -> {
+            View.material.Typography.load();
             music = new MusicService();
             music.setVolume(0);
             musicView = new MusicPlayerView();
@@ -110,7 +111,7 @@ class AppMusicIntegrationTest {
 
     private static Button button(Parent root, String text) {
         return root.lookupAll(".button").stream().filter(Button.class::isInstance).map(Button.class::cast)
-                .filter(b -> b.getText().equals(text)).findFirst().orElseThrow();
+                .filter(b -> b.getText().equals(text) || text.equals(b.getAccessibleText())).findFirst().orElseThrow();
     }
 
     private static void space(Node target) {
@@ -284,6 +285,20 @@ class AppMusicIntegrationTest {
                     assertTrue(bounds.getMaxX() <= stage.getScene().getWidth() + 1, id);
                     assertTrue(bounds.getMaxY() <= stage.getScene().getHeight() + 1, id);
                 }
+                ScrollPane screens=(ScrollPane)layout.getCenter();
+                Bounds viewport=screens.lookup(".viewport").localToScene(screens.lookup(".viewport").getBoundsInLocal());
+                Node boardBase=board.getRoot().lookup(".board-base");
+                Bounds drawnBoard=boardBase.localToScene(boardBase.getBoundsInLocal());
+                assertTrue(drawnBoard.getWidth()>0 && drawnBoard.getHeight()>0);
+                assertTrue(drawnBoard.getMinY()>=viewport.getMinY()-1,"board top stays visible");
+                assertTrue(drawnBoard.getMaxY()<=viewport.getMaxY()+1,"board bottom stays visible");
+                Button menu=button(board.getRoot(),"Back to Main Menu");
+                Bounds menuBounds=menu.localToScene(menu.getBoundsInLocal());
+                assertTrue(menuBounds.getMaxY()<=viewport.getMaxY()+1,"game exit remains visible");
+                Button roll=board.getDiceView().getRoot().lookupAll(".button").stream().filter(Button.class::isInstance)
+                        .map(Button.class::cast).filter(action->action.getText().startsWith("Roll")).findFirst().orElseThrow();
+                Bounds rollBounds=roll.localToScene(roll.getBoundsInLocal());
+                assertTrue(rollBounds.getMaxY()<=viewport.getMaxY()+1,"dice action remains visible");
                 assertTrue(layout.currentScreen().getBoundsInParent().getHeight() > 0);
             }
             String screenshot = System.getProperty("sloth.music.ui.screenshot");
@@ -323,19 +338,64 @@ class AppMusicIntegrationTest {
         });
     }
 
-    @Test void musicRemainsReadableAfterDarkPaletteAndStylesheetReplacement() throws Exception {
+    @Test void sharedMaterialMusicControlsFollowTheActualLightAndDarkStylesheets() throws Exception {
+        Path song=Files.writeString(folder.resolve("theme-song.mp3"), "placeholder");
         fx(() -> {
-            layout.setStyle("-md-surface: #121212; -md-on-surface: #f5f5f5; "
-                    + "-md-on-surface-variant: #cccccc; -md-outline: #aaaaaa; "
-                    + "-md-outline-variant: #777777; -md-surface-container-high: #333333;");
-            stage.getScene().getStylesheets().setAll(getClass().getResource("/View/ludo.css").toExternalForm());
-            layout.applyCss(); layout.layout();
-            Button add=(Button)musicView.getRoot().lookup("#music-add");
-            assertEquals(javafx.scene.paint.Color.web("#f5f5f5"),add.getTextFill());
-            assertEquals(javafx.scene.paint.Color.web("#121212"),add.getBackground().getFills().getFirst().getFill());
-            assertEquals(javafx.scene.paint.Color.web("#121212"),
-                    ((Region)musicView.getRoot()).getBackground().getFills().getFirst().getFill());
+            music.addTracks(List.of(song));
+            var toggle=(ToggleButton)musicView.getRoot().lookup("#music-playlist-toggle");
+            assertInstanceOf(View.material.MaterialToggleButton.class,toggle);
+            toggle.setSelected(true);
+            var list=(javafx.scene.control.ListView<?>)musicView.getRoot().lookup("#music-playlist");
+            list.getSelectionModel().select(0);
+            for(boolean dark:new boolean[]{false,true,false}) {
+                stage.getScene().getStylesheets().setAll(getClass().getResource("/View/ludo.css").toExternalForm());
+                if(dark)stage.getScene().getStylesheets().add(getClass().getResource("/View/theme-dark.css").toExternalForm());
+                layout.applyCss();layout.layout();
+                Button add=(Button)musicView.getRoot().lookup("#music-add");
+                Button play=(Button)musicView.getRoot().lookup("#music-play");
+                for(String id:List.of("previous","play","next","add","remove","play-selected")) {
+                    Button action=(Button)musicView.getRoot().lookup("#music-"+id);
+                    assertInstanceOf(View.material.MaterialButton.class,action);
+                    assertEquals(14,action.getFont().getSize(),0.01);
+                    assertTrue(action.getFont().getFamily().startsWith("Inter"));
+                }
+                assertEquals(javafx.scene.paint.Color.web(dark?"#cdbdff":"#635690"),play.getBackground().getFills().getFirst().getFill());
+                assertEquals(javafx.scene.paint.Color.web(dark?"#34275e":"#ffffff"),play.getTextFill());
+                assertEquals(javafx.scene.paint.Color.web(dark?"#494458":"#d6cdee"),add.getBackground().getFills().getFirst().getFill());
+                assertEquals(javafx.scene.paint.Color.web(dark?"#e7dff8":"#322e41"),add.getTextFill());
+                assertEquals(javafx.scene.paint.Color.web(dark?"#252134":"#ede4fe"),
+                        ((Region)musicView.getRoot()).getBackground().getFills().getFirst().getFill());
+                assertEquals(javafx.scene.paint.Color.web(dark?"#cac4cf":"#48454e"),
+                        ((Label)musicView.getRoot().lookup("#music-status")).getTextFill());
+                assertEquals(javafx.scene.paint.Color.web(dark?"#e7dff8":"#322e41"),toggle.getTextFill());
+                var selected=(javafx.scene.control.ListCell<?>)list.lookupAll(".list-cell").stream()
+                        .filter(node->node instanceof javafx.scene.control.ListCell<?> cell&&cell.getIndex()==0).findFirst().orElseThrow();
+                assertEquals(javafx.scene.paint.Color.web(dark?"#e7dff8":"#322e41"),selected.getTextFill());
+                assertEquals(javafx.scene.paint.Color.web(dark?"#494458":"#d6cdee"),selected.getBackground().getFills().getFirst().getFill());
+            }
             assertFalse(layout.getCenter().getStyle().contains("white"));
+            return null;
+        });
+    }
+
+    @Test void musicButtonsAndPlaylistToggleUseTheSharedPressAnimation() throws Exception {
+        List<javafx.scene.control.ButtonBase> actions=fx(() -> {
+            layout.applyCss();layout.layout();
+            var controls=List.of((javafx.scene.control.ButtonBase)musicView.getRoot().lookup("#music-add"),
+                    (javafx.scene.control.ButtonBase)musicView.getRoot().lookup("#music-playlist-toggle"));
+            controls.forEach(javafx.scene.control.ButtonBase::arm);
+            return controls;
+        });
+        waitFor(() -> {
+            layout.applyCss();
+            return actions.stream().allMatch(button->!button.getStyle().isEmpty()
+                    &&Math.abs(button.getBackground().getFills().getFirst().getRadii().getTopLeftHorizontalRadius()-8)<0.1);
+        });
+        fx(() -> {actions.forEach(javafx.scene.control.ButtonBase::disarm);return null;});
+        waitFor(() -> actions.stream().allMatch(button->button.getStyle().isEmpty()));
+        fx(() -> {
+            layout.applyCss();
+            actions.forEach(button->assertTrue(button.getBackground().getFills().getFirst().getRadii().getTopLeftHorizontalRadius()>=button.getHeight()/2));
             return null;
         });
     }

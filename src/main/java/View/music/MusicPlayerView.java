@@ -1,5 +1,7 @@
 package View.music;
 
+import View.material.MaterialButton;
+import View.material.MaterialToggleButton;
 import javafx.collections.ObservableList;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -27,16 +29,16 @@ public final class MusicPlayerView {
     private final Label status = new Label("Add MP3 files to begin");
     private final Label error = new Label();
     private final Button previous = button("Previous", "music-previous");
-    private final Button play = button("Play", "music-play");
+    private final Button play = button("Play", "music-play", "ludo-button-primary");
     private final Button next = button("Next", "music-next");
-    private final Button add = button("Add MP3", "music-add");
-    private final ToggleButton playlistToggle = new ToggleButton("Playlist (0)");
+    private final Button add = button("Add MP3", "music-add", "ludo-button-secondary");
+    private final ToggleButton playlistToggle = new MaterialToggleButton("Playlist (0)", "music-button");
     private final Slider volume = new Slider(0, 100, 50);
     private final Label percent = new Label("50%");
     private final ListView<Path> playlist = new ListView<>();
     private final Button playSelected = button("Play selected", "music-play-selected");
     private final Button remove = button("Remove", "music-remove");
-    private final VBox playlistBox = new VBox(6, playlist, new HBox(8, playSelected, remove));
+    private final HBox playlistBox = new HBox(8, playlist, new VBox(6, playSelected, remove));
     private DoubleConsumer onVolume;
     private Consumer<Path> onSelect;
     private Consumer<Path> onRemove;
@@ -47,41 +49,49 @@ public final class MusicPlayerView {
         root.setId("music-player");
         root.getStyleClass().add("music-player");
         track.setId("music-track");
-        track.getStyleClass().add("music-track");
+        track.getStyleClass().addAll("music-track", "md-title-medium");
         track.setMinWidth(0);
         track.setMaxWidth(Double.MAX_VALUE);
         status.setId("music-status");
-        status.getStyleClass().add("music-status");
+        status.getStyleClass().addAll("music-status", "md-body-medium");
         status.setMinWidth(0);
         VBox title = new VBox(2, track, status);
         title.setMinWidth(0);
         HBox.setHgrow(title, Priority.ALWAYS);
         playlistToggle.setId("music-playlist-toggle");
-        playlistToggle.getStyleClass().add("music-button");
+
         HBox header = new HBox(8, title, playlistToggle, add);
         header.setAlignment(Pos.CENTER_LEFT);
 
         volume.setId("music-volume");
+        volume.getStyleClass().add("music-volume");
         volume.setAccessibleText("Music volume");
         volume.setMinWidth(60);
         volume.setPrefWidth(120);
         volume.setMaxWidth(180);
         volume.setBlockIncrement(5);
         HBox.setHgrow(volume, Priority.ALWAYS);
+        percent.getStyleClass().add("md-label-large");
         percent.setMinWidth(36);
         percent.setId("music-volume-percent");
-        HBox controls = new HBox(8, previous, play, next, new Label("Volume"), volume, percent);
+        Label volumeLabel = new Label("Volume");
+        volumeLabel.getStyleClass().add("md-label-large");
+        HBox controls = new HBox(8, previous, play, next, volumeLabel, volume, percent);
         controls.setAlignment(Pos.CENTER_LEFT);
         volume.valueProperty().addListener((observable, oldValue, value) -> {
             if (onVolume != null) onVolume.accept(value.doubleValue());
         });
 
         playlist.setId("music-playlist");
+        playlist.getStyleClass().add("music-playlist");
         playlist.setAccessibleText("Background music playlist");
         playlist.setPlaceholder(new Label("No songs yet. Choose Add MP3."));
-        playlist.setPrefHeight(130);
+        playlist.setPrefHeight(104);
+        playlist.setMinWidth(0);
+        HBox.setHgrow(playlist, Priority.ALWAYS);
         playlist.setMinHeight(80);
         playlist.setCellFactory(list -> new ListCell<>() {
+            { getStyleClass().add("md-body-medium"); }
             @Override protected void updateItem(Path item, boolean empty) {
                 super.updateItem(item, empty);
                 setText(empty || item == null ? null : item.getFileName().toString());
@@ -109,7 +119,7 @@ public final class MusicPlayerView {
         playlistBox.managedProperty().bind(playlistBox.visibleProperty());
 
         error.setId("music-error");
-        error.getStyleClass().add("music-error");
+        error.getStyleClass().addAll("music-error", "md-body-medium");
         error.setMinWidth(0);
         error.setMaxWidth(Double.MAX_VALUE);
         error.setVisible(false);
@@ -117,8 +127,8 @@ public final class MusicPlayerView {
         root.getChildren().addAll(header, controls, error, playlistBox);
     }
 
-    private static Button button(String text, String id) {
-        Button button = new Button(text);
+    private static Button button(String text, String id, String... styles) {
+        Button button = new MaterialButton(text, styles);
         button.setId(id);
         button.getStyleClass().add("music-button");
         button.setAccessibleText(text);
