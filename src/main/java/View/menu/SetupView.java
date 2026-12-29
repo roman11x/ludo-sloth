@@ -3,6 +3,9 @@ package View.menu;
 import java.util.ArrayList;
 import java.util.List;
 
+import View.material.ConnectedButtonGroup;
+import View.material.FloatingField;
+import View.material.MaterialButton;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
@@ -10,7 +13,6 @@ import javafx.scene.AccessibleRole;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Toggle;
@@ -32,19 +34,20 @@ import javafx.scene.shape.Circle;
 public class SetupView {
 
     private static final String[] COLOUR_NAMES = {"Red", "Green", "Yellow", "Blue"};
-    private static final String[] DIFFICULTY_NAMES = {"Easy", "Medium", "Hard"};
+    private static final List<String> DIFFICULTY_NAMES = List.of("Easy", "Medium", "Hard");
     private static final String EASY_DESCRIPTION = "Classic board, one standard die.";
     private static final String MEDIUM_DESCRIPTION =
             "Bigger board with an outer path, Standard + Boost dice, questions, surprises.";
     private static final String HARD_DESCRIPTION =
             "Largest board with three paths, Standard + UltraBoost dice, questions, surprises.";
-    private static final int MIN_PLAYERS = 2;
+    private static final List<Integer> PLAYER_COUNTS = List.of(2, 3, 4);
     private static final int MAX_PLAYERS = 4;
     private static final int DEFAULT_PLAYER_COUNT = 2;
     private static final double SUMMARY_WIDTH = 220;
     private static final double PAGE_MAX_WIDTH = 960;
 
-    private final ToggleGroup difficultyGroup = new ToggleGroup();
+    private final ConnectedButtonGroup<String> difficultyChoice =
+            new ConnectedButtonGroup<>(DIFFICULTY_NAMES, name -> name);
     private final ScrollPane root;
     private final List<PlayerRow> rows = new ArrayList<>();
     private final VBox summaryLines = new VBox(8);
@@ -76,10 +79,8 @@ public class SetupView {
         Pane middle = new WrappingSideBySide(form, buildSummary(), 24, 16);
 
         // Secondary action on the left, primary action on the right; wraps when narrow
-        backButton = new Button("Back to Main Menu");
-        backButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary");
-        startButton = new Button("Start Game");
-        startButton.getStyleClass().addAll("ludo-button", "ludo-button-primary");
+        backButton = new MaterialButton("Back to Main Menu", "ludo-button-secondary");
+        startButton = new MaterialButton("Start Game", "ludo-button-primary");
         FlowPane buttons = new FlowPane(24, 12, backButton, startButton);
         buttons.setAlignment(Pos.CENTER);
         buttons.setPrefWrapLength(720);
@@ -222,27 +223,16 @@ public class SetupView {
     }
 
     private HBox buildPlayerCountRow() {
-        HBox row = new HBox(16, sectionLabel("Number of players:"));
+        ConnectedButtonGroup<Integer> countChoice = new ConnectedButtonGroup<>(PLAYER_COUNTS, String::valueOf);
+        countChoice.setValue(DEFAULT_PLAYER_COUNT);
+        countChoice.valueProperty().addListener((obs, old, count) -> applyPlayerCount(count));
+        HBox row = new HBox(16, sectionLabel("Number of players:"), countChoice);
         row.setAlignment(Pos.CENTER_LEFT);
-        ToggleGroup countGroup = new ToggleGroup();
-        for (int count = MIN_PLAYERS; count <= MAX_PLAYERS; count++) {
-            RadioButton option = new RadioButton(String.valueOf(count));
-            option.getStyleClass().add("ludo-radio");
-            option.setUserData(count);
-            option.setToggleGroup(countGroup);
-            option.setSelected(count == DEFAULT_PLAYER_COUNT);
-            row.getChildren().add(option);
-        }
-        countGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
-            if (newToggle != null) {
-                applyPlayerCount((Integer) newToggle.getUserData());
-            }
-        });
         return row;
     }
 
     private VBox buildPlayerRows() {
-        VBox box = new VBox(8);
+        VBox box = new VBox(4);
         for (int number = 1; number <= MAX_PLAYERS; number++) {
             PlayerRow row = new PlayerRow(number, number - 1);
             rows.add(row);
@@ -252,37 +242,28 @@ public class SetupView {
     }
 
     /**
-     * Returns the selected difficulty as "Easy", "Medium" or "Hard" (Easy unless the player chose
-     * otherwise), or {@code null} if none is selected.
+     * Returns the selected difficulty as "Easy", "Medium" or "Hard"; Easy unless the player chose
+     * otherwise.
      */
     public String getDifficulty() {
-        Toggle selected = difficultyGroup.getSelectedToggle();
-        return selected == null ? null : (String) selected.getUserData();
+        return difficultyChoice.getValue();
     }
 
     private VBox buildDifficulty() {
-        HBox row = new HBox(16, sectionLabel("Difficulty:"));
+        difficultyChoice.setValue(DIFFICULTY_NAMES.getFirst());
+        HBox row = new HBox(16, sectionLabel("Difficulty:"), difficultyChoice);
         row.setAlignment(Pos.CENTER_LEFT);
-        for (String name : DIFFICULTY_NAMES) {
-            RadioButton option = new RadioButton(name);
-            option.getStyleClass().add("ludo-radio");
-            option.setUserData(name);
-            option.setToggleGroup(difficultyGroup);
-            option.setSelected(name.equals(DIFFICULTY_NAMES[0]));
-            row.getChildren().add(option);
-        }
-        keepOneSelected(difficultyGroup);
         Label description = new Label(EASY_DESCRIPTION);
         description.getStyleClass().add("ludo-hint");
         description.setWrapText(true);
         description.setPrefWidth(420);
         description.setMinHeight(Region.USE_PREF_SIZE);
         description.setMaxWidth(Double.MAX_VALUE);
-        difficultyGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
+        difficultyChoice.valueProperty().addListener((obs, old, chosen) -> {
             description.setText(switch (getDifficulty()) {
                 case "Medium" -> MEDIUM_DESCRIPTION;
                 case "Hard" -> HARD_DESCRIPTION;
-                case null, default -> EASY_DESCRIPTION;
+                default -> EASY_DESCRIPTION;
             });
             refreshSummary();
         });
@@ -350,7 +331,7 @@ public class SetupView {
 
     private void refreshSummary() {
         summaryLines.getChildren().setAll(
-                summaryText("Difficulty: " + (getDifficulty() == null ? "(not chosen)" : getDifficulty())),
+                summaryText("Difficulty: " + getDifficulty()),
                 summaryText("Players: " + playerCount));
         for (PlayerRow row : rows) {
             if (!row.isShown()) {
@@ -411,17 +392,12 @@ public class SetupView {
         private PlayerRow(int number, int startColour) {
             this.number = number;
 
-            Label label = new Label("Player " + number);
-            label.getStyleClass().add("ludo-player-label");
-            label.setMinWidth(Region.USE_PREF_SIZE);
-
             nameField = new TextField();
-            nameField.getStyleClass().add("ludo-text-field");
-            nameField.setPromptText("Player " + number + " name");
             nameField.setAccessibleText("Player " + number + " name");
             nameField.setPrefColumnCount(10);
             nameField.setMinWidth(100);
-            HBox.setHgrow(nameField, Priority.ALWAYS);
+            FloatingField labelledName = new FloatingField("Player " + number + " name", nameField);
+            HBox.setHgrow(labelledName, Priority.ALWAYS);
 
             HBox colours = new HBox(4);
             for (int colour = 0; colour < COLOUR_NAMES.length; colour++) {
@@ -442,8 +418,9 @@ public class SetupView {
             });
             nameField.textProperty().addListener((obs, oldText, newText) -> refreshSummary());
 
-            node = new HBox(10, label, nameField, colours);
-            node.setAlignment(Pos.CENTER_LEFT);
+            // Level with the field itself, not with the label on its outline
+            node = new HBox(10, labelledName, colours);
+            node.setAlignment(Pos.BOTTOM_LEFT);
         }
 
         private int selectedColour() {
