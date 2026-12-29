@@ -18,7 +18,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import Controller.admin.BankController;
 import Controller.menu.MainMenuController;
+import Controller.sound.SoundController;
 import Controller.theme.ThemeController;
+import View.sound.SoundPlayer;
 import javafx.application.Platform;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -100,7 +102,8 @@ class DeveloperPreviewsUiTest {
             Scene scene = stage.getScene();
             MainMenuController menu = new MainMenuController(scene::setRoot,
                     new BankController(folder.resolve("questions.enc")),
-                    new ThemeController(folder.resolve("appearance.properties"), colours -> { }));
+                    new ThemeController(folder.resolve("appearance.properties"), colours -> { }),
+                    new SoundController(SoundPlayer.SILENT, folder.resolve("sounds.properties")));
             return DeveloperPreviews.show(List.of(preview), scene::setRoot, menu);
         });
         // The preview opens its window in a later step

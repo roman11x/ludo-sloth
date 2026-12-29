@@ -6,10 +6,12 @@ import Controller.admin.BankController;
 import Controller.admin.BankFile;
 import Controller.game.WindowCloseGuard;
 import Controller.menu.MainMenuController;
+import Controller.sound.SoundController;
 import Controller.theme.AppearanceFile;
 import Controller.theme.ThemeController;
 import View.material.MaterialDialog;
 import View.material.Typography;
+import View.sound.SoundMixer;
 import View.theme.ThemeStylesheet;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -64,7 +66,8 @@ public class LudoApp extends Application {
         // Screens switch by replacing the scene's root, so the window keeps its size and maximised state
         Consumer<Parent> showScreen = scene::setRoot;
         // Show the first screen: a screen picked for development, or the Main Menu
-        MainMenuController mainMenu = new MainMenuController(showScreen, bankController, theme);
+        MainMenuController mainMenu = new MainMenuController(showScreen, bankController, theme,
+                new SoundController(new SoundMixer(), SoundController.settingsPath()));
         if (!DeveloperPreviews.show(getParameters().getRaw(), showScreen, mainMenu)) {
             mainMenu.show();
         }
