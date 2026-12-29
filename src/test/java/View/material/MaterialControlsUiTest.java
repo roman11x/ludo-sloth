@@ -20,6 +20,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
+import Model.theme.BuiltInPalette;
+import View.theme.ThemeStylesheet;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.event.Event;
@@ -39,6 +41,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 import javafx.scene.text.Text;
 import javafx.scene.transform.Scale;
 import javafx.stage.Stage;
@@ -235,7 +238,7 @@ class MaterialControlsUiTest {
         TextField filledAfter = new TextField();
         PasswordField password = new PasswordField();
         fx(() -> {
-            stage.getScene().getStylesheets().add(css("/View/theme-dark.css"));
+            ThemeStylesheet.apply(stage.getScene(), BuiltInPalette.MONTCLAIR.colors(true).asHex());
             content.getChildren().addAll(new FloatingField("A", filledBefore), new FloatingField("B", filledAfter),
                     new FloatingField("C", password));
             return null;
@@ -299,6 +302,32 @@ class MaterialControlsUiTest {
         Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
         fx(() -> {
             assertNull(content.getEffect());
+            return null;
+        });
+    }
+
+    @Test
+    void switchChangesWithSpaceAndMovesItsThumb() throws Exception {
+        MaterialSwitch dark = fx(() -> {
+            MaterialSwitch built = new MaterialSwitch("Dark theme");
+            content.getChildren().add(built);
+            layOut();
+            return built;
+        });
+        Circle thumb = (Circle) dark.lookup(".material-switch-thumb");
+        fx(() -> {
+            assertEquals(-10, thumb.getTranslateX());
+            assertEquals(8, thumb.getRadius());
+            dark.requestFocus();
+            pressKey(KeyCode.SPACE);
+            Event.fireEvent(dark, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.SPACE, false, false, false, false));
+            assertTrue(dark.isSelected());
+            return null;
+        });
+        Thread.sleep(LONGER_THAN_THE_ANIMATIONS);
+        fx(() -> {
+            assertEquals(10, thumb.getTranslateX());
+            assertEquals(12, thumb.getRadius());
             return null;
         });
     }

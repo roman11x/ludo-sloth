@@ -12,6 +12,7 @@ import Controller.game.GameController;
 import Controller.game.ResultsController;
 import Controller.history.HistoryController;
 import Controller.menu.MainMenuController;
+import Controller.theme.ThemeController;
 import View.admin.ChangePasswordView;
 import View.admin.QuestionFormView;
 import View.admin.QuestionListView;
@@ -24,7 +25,6 @@ import View.menu.SetupView;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
-import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -40,12 +40,12 @@ final class DeveloperPreviews {
     }
 
     /**
-     * Development only: --dev-dark shows the application in the dark palette, on its own or together
-     * with one of the screens below.
+     * Development only: --dev-dark shows the application in the dark theme, whatever is saved, on its
+     * own or together with one of the screens below.
      */
-    static void applyTheme(List<String> launchArgs, Scene scene) {
+    static void applyTheme(List<String> launchArgs, ThemeController theme) {
         if (launchArgs.contains("--dev-dark")) {
-            scene.getStylesheets().add(DeveloperPreviews.class.getResource("/View/theme-dark.css").toExternalForm());
+            theme.preview(theme.settings().withDark(true));
         }
     }
 
@@ -55,7 +55,7 @@ final class DeveloperPreviews {
      * --dev-question, --dev-surprise, --dev-results,
      * --dev-results-save-error, --dev-history, --dev-history-empty, --dev-history-error,
      * --dev-admin-login, --dev-admin-list (the question list with made-up questions),
-     * --dev-admin-form or --dev-admin-password opens that screen directly instead of the Main Menu.
+     * --dev-admin-form, --dev-admin-password or --dev-appearance opens that screen directly instead of the Main Menu.
      * Returns {@code false} for a normal launch.
      */
     static boolean show(List<String> launchArgs, Consumer<Parent> showScreen, MainMenuController mainMenu) {
@@ -99,19 +99,19 @@ final class DeveloperPreviews {
             new ResultsController(showScreen, mainMenu::show, newGame).showWhenOver(game);
             showScreen.accept(board.getRoot());
         } else if (launchArgs.contains("--dev-question")) {
-            // A real Easy board with the question dialog over it, once the window is showing
+            // An Easy board with the question dialog over it, once the window is showing; no game is played
             BoardView board = new BoardView();
             GameController game = new GameController(board, sampleNames, sampleColours);
             game.setOnMainMenu(mainMenu::show);
             showScreen.accept(board.getRoot());
-            Platform.runLater(() -> devQuestionPreview(board));
+            Platform.runLater(() -> devQuestionPreview(board, sampleNames, sampleColours));
         } else if (launchArgs.contains("--dev-surprise")) {
-            // A real Easy board with the surprise screens over it, once the window is showing
+            // An Easy board with the surprise screens over it, once the window is showing; no game is played
             BoardView board = new BoardView();
             GameController game = new GameController(board, sampleNames, sampleColours);
             game.setOnMainMenu(mainMenu::show);
             showScreen.accept(board.getRoot());
-            Platform.runLater(() -> devSurprisePreview(board));
+            Platform.runLater(() -> devSurprisePreview(board, sampleNames.getFirst(), sampleColours.getFirst()));
         } else if (launchArgs.contains("--dev-medium-board")) {
             // The real Medium board from the Model, special squares included; no game is played
             BoardView board = new BoardView();
@@ -126,6 +126,9 @@ final class DeveloperPreviews {
             showScreen.accept(devDicePreview());
         } else if (launchArgs.contains("--dev-setup")) {
             showScreen.accept(new SetupView().getRoot());
+        } else if (launchArgs.contains("--dev-appearance")) {
+            // The real settings: a choice made here is saved
+            mainMenu.openAppearance();
         } else if (launchArgs.contains("--dev-admin-login")) {
             mainMenu.openAdministration();
         } else if (launchArgs.contains("--dev-admin-list")) {
@@ -148,21 +151,21 @@ final class DeveloperPreviews {
      * appears three times: choosing an opponent and one of two pieces, choosing again with the same
      * roll and four pieces, and the cancellation when no opponent can move. The preview, not the
      * screen, supplies the rolls and distances; what the screen reports back is shown in the board's
-     * message line.
+     * message line. The board shows the turn of the player whose surprises they are.
      */
-    private static void devSurprisePreview(BoardView board) {
+    private static void devSurprisePreview(BoardView board, String player, String colour) {
         Parent screen = board.getRoot();
         DiceView dice = board.getDiceView();
         SurpriseView surprise = new SurpriseView();
         List<Consumer<Runnable>> events = List.of(
-                next -> surprise.showStraightToFinish(screen, "Maya", "Red", 2, next),
-                next -> devOpponentPreview(board, surprise, 0, Map.of(1, 3, 3, 2), next),
-                next -> surprise.showBackToCastle(screen, "Maya", "Red", 4, next),
-                next -> surprise.showBackThreeSquares(screen, "Maya", "Red", 1, 2, next),
-                next -> surprise.showLoseNextTurn(screen, "Maya", next),
-                next -> surprise.showExtraTurnWithUltraBoost(screen, "Maya", next),
-                next -> devOpponentPreview(board, surprise, 5, Map.of(1, 3, 2, 3, 3, 1, 4, 2), next),
-                next -> surprise.showOpponentCancellation(screen, "Maya", 2, next));
+                next -> surprise.showStraightToFinish(screen, player, colour, 2, next),
+                next -> devOpponentPreview(board, surprise, player, 0, Map.of(1, 3, 3, 2), next),
+                next -> surprise.showBackToCastle(screen, player, colour, 4, next),
+                next -> surprise.showBackThreeSquares(screen, player, colour, 1, 2, next),
+                next -> surprise.showLoseNextTurn(screen, player, next),
+                next -> surprise.showExtraTurnWithUltraBoost(screen, player, next),
+                next -> devOpponentPreview(board, surprise, player, 5, Map.of(1, 3, 2, 3, 3, 1, 4, 2), next),
+                next -> surprise.showOpponentCancellation(screen, player, 2, next));
         int[] current = {0};
         Runnable[] showNext = new Runnable[1];
         showNext[0] = () -> {
@@ -170,10 +173,11 @@ final class DeveloperPreviews {
                 events.get(current[0]++).accept(showNext[0]);
             } else {
                 board.showMessage("Surprise preview finished: all six events and the extra cases of event 2 were shown.");
-                dice.setRollEnabled(true);
             }
         };
         dice.setRollEnabled(false);
+        board.showTurn(player, colour);
+        board.showMessage(player + " reached a Surprise Square.");
         showNext[0].run();
     }
 
@@ -181,17 +185,18 @@ final class DeveloperPreviews {
      * Development only: "Opponent moves back" as the game shows it: first the opponent, then one of
      * their pieces.
      *
-     * @param roll  the roll already made, or 0 if the die is rolled after choosing
-     * @param moves the pieces that can move, each with its distance
+     * @param player whose surprise it is
+     * @param roll   the roll already made, or 0 if the die is rolled after choosing
+     * @param moves  the pieces that can move, each with its distance
      */
-    private static void devOpponentPreview(BoardView board, SurpriseView surprise, int roll,
-                                           Map<Integer, Integer> moves, Runnable next) {
+    private static void devOpponentPreview(BoardView board, SurpriseView surprise, String player,
+                                           int roll, Map<Integer, Integer> moves, Runnable next) {
         List<String> opponents = List.of("Daniel", "Noa", "Omer");
         List<String> colours = List.of("Green", "Yellow", "Blue");
         Parent screen = board.getRoot();
-        surprise.showOpponentSelection(screen, "Maya", opponents, colours, roll, index -> {
+        surprise.showOpponentSelection(screen, player, opponents, colours, roll, index -> {
             surprise.close();
-            surprise.showOpponentPieces(screen, "Maya", opponents.get(index), colours.get(index), 5, moves, piece -> {
+            surprise.showOpponentPieces(screen, player, opponents.get(index), colours.get(index), 5, moves, piece -> {
                 board.showMessage("Preview: the surprise screen reported " + opponents.get(index)
                         + "'s piece " + piece + ".");
                 next.run();
@@ -405,10 +410,10 @@ final class DeveloperPreviews {
 
     /**
      * Development only: a Medium sample question, then a Hard one, then a very long Easy one, each
-     * after Continue. The preview,
-     * not the dialog, decides right and wrong; Roll is unavailable while a question is open.
+     * after Continue. The board shows the turn of the player who is asked. The preview, not the
+     * dialog, decides right and wrong; Roll is unavailable.
      */
-    private static void devQuestionPreview(BoardView board) {
+    private static void devQuestionPreview(BoardView board, List<String> names, List<String> colours) {
         record Sample(String player, String level, String text, List<String> answers, int correct, int squares) { }
         List<Sample> samples = List.of(
                 new Sample("Maya", "Medium",
@@ -436,12 +441,12 @@ final class DeveloperPreviews {
                                 "Merge the Controller into the Model, so that there is one place less to update and "
                                         + "the screens can talk to the rules and the board through a single class."),
                         1, 1));
-        DiceView dice = board.getDiceView();
         QuestionView dialog = new QuestionView();
         int[] current = {0};
         Runnable open = () -> {
             Sample sample = samples.get(current[0]);
-            dice.setEffectResolving(true);
+            board.showTurn(sample.player(), colours.get(names.indexOf(sample.player())));
+            board.showMessage(sample.player() + " reached a Question Square.");
             dialog.show(board.getRoot(), sample.player(), sample.level(), sample.text(), sample.answers());
         };
         dialog.setOnAnswerChosen(number -> {
@@ -452,11 +457,14 @@ final class DeveloperPreviews {
                             + (sample.squares() == 1 ? " square" : " squares"));
         });
         dialog.setOnContinue(() -> {
-            dice.setEffectResolving(false);
             if (++current[0] < samples.size()) {
                 open.run();
+            } else {
+                board.showMessage("Question preview finished: all " + samples.size() + " questions were shown.");
             }
         });
+        // The game under the preview has a random first player, so it is not played on
+        board.getDiceView().setRollEnabled(false);
         open.run();
     }
 

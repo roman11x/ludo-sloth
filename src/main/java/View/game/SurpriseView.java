@@ -328,10 +328,8 @@ public class SurpriseView {
             event.consume();
             owner.fireEvent(new WindowEvent(owner, WindowEvent.WINDOW_CLOSE_REQUEST));
         });
-        Scene scene = MaterialDialog.roundedScene(content);
-        scene.getStylesheets().addAll(owner.getScene().getStylesheets());
+        Scene scene = MaterialDialog.roundedScene(stage, content);
         scene.addEventFilter(KeyEvent.ANY, this::onKey);
-        stage.setScene(scene);
         stage.setOnShown(event -> {
             resize();
             // Nothing that acts is focused at first, so a stray Space or Enter does nothing

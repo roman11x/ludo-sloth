@@ -6,6 +6,8 @@ import Controller.admin.BankController;
 import Controller.admin.BankFile;
 import Controller.game.WindowCloseGuard;
 import Controller.menu.MainMenuController;
+import Controller.theme.AppearanceFile;
+import Controller.theme.ThemeController;
 import Controller.music.MusicPaths;
 import Controller.music.MusicService;
 import Controller.music.MusicController;
@@ -15,14 +17,18 @@ import Model.music.MusicLibrary;
 import View.music.MusicPlayerView;
 import View.material.MaterialDialog;
 import View.material.Typography;
+import View.theme.ThemeStylesheet;
 import javafx.stage.Screen;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
+import javafx.collections.ListChangeListener;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 
 /**
  * The JavaFX application: creates the primary window and shows the first scene.
@@ -36,6 +42,7 @@ public class LudoApp extends Application {
     private final MusicService musicService = new MusicService();
     private MusicController musicController;
     private MusicSettingsController musicSettings;
+    private ThemeController theme;
 
     /** Returns the one application-owned player shared by all screens. */
     public MusicService musicService() {
@@ -51,7 +58,11 @@ public class LudoApp extends Application {
             try {
                 if (musicSettings != null) musicSettings.close();
             } finally {
-                musicService.close();
+                try {
+                    musicService.close();
+                } finally {
+                    if (theme != null) theme.close();
+                }
             }
         }
     }
@@ -83,12 +94,15 @@ public class LudoApp extends Application {
         // Keep Material's initial content size, with room for the persistent music controls.
         Scene scene = new Scene(layout, START_WIDTH, START_HEIGHT + MUSIC_BAR_HEIGHT);
         // The same Material styles and theme apply to every screen and the music bar.
-        scene.getStylesheets().add(getClass().getResource("/View/ludo.css").toExternalForm());
-        DeveloperPreviews.applyTheme(getParameters().getRaw(), scene);
+        theme = new ThemeController(AppearanceFile.path(), colours -> ThemeStylesheet.apply(scene, colours));
+        theme.apply();
+        theme.checkDesktop();
+        onReturn(theme::checkDesktop);
+        DeveloperPreviews.applyTheme(getParameters().getRaw(), theme);
         // Only the central screen changes; the same music view and player stay alive.
         Consumer<Parent> showScreen = layout::showScreen;
         // Show the first screen: a screen picked for development, or the Main Menu
-        MainMenuController mainMenu = new MainMenuController(showScreen, bankController);
+        MainMenuController mainMenu = new MainMenuController(showScreen, bankController, theme);
         if (!DeveloperPreviews.show(getParameters().getRaw(), showScreen, mainMenu)) {
             mainMenu.show();
         }
@@ -110,6 +124,25 @@ public class LudoApp extends Application {
             MaterialDialog.prepare(alert, stage);
             alert.showAndWait();
         }
+    }
+
+    /**
+     * Runs {@code action} whenever one of the application's windows gets the focus: the player may have
+     * changed the wallpaper while another application was in use. While a question is open, it gets the
+     * focus and not the main window.
+     */
+    private static void onReturn(Runnable action) {
+        ChangeListener<Boolean> focus = (obs, was, focused) -> {
+            if (focused) {
+                action.run();
+            }
+        };
+        Window.getWindows().addListener((ListChangeListener<Window>) change -> {
+            while (change.next()) {
+                change.getAddedSubList().forEach(window -> window.focusedProperty().addListener(focus));
+                change.getRemoved().forEach(window -> window.focusedProperty().removeListener(focus));
+            }
+        });
     }
 
     /** Makes a window that is larger than its screen fit the space the taskbar and docks leave free. */

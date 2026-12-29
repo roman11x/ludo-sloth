@@ -4,7 +4,8 @@
 
 /* ---------- Colours: every colour in the application is named here and nowhere else ---------- */
 
-/* theme-dark.css replaces the application colours with their dark values. */
+/* The values here are the light Montclair theme; ThemeStylesheet replaces the application colours
+   with those of the theme in use. */
 .root {
     /* Application colours: Material Design 3 roles, from the built-in Montclair palette.
        "On" means "drawn on top of". */
@@ -112,6 +113,7 @@
 .ludo-button,
 .ludo-button.admin-action-button,
 .connected-button,
+.palette-option,
 .setup-message-text {
     -fx-font-family: "Inter Medium";
     -fx-font-size: 14px;
@@ -594,6 +596,126 @@
 .admin-text-area .scroll-pane .viewport,
 .admin-text-area .scroll-pane .content {
     -fx-background-color: transparent;
+}
+
+/* ---------- Appearance ---------- */
+
+.settings-card {
+    -fx-background-color: -md-surface-container;
+    -fx-background-radius: 28;
+    -fx-padding: 20;
+}
+
+.setting-heading {
+    -fx-cursor: hand;
+}
+
+/* A palette: a sample in its own colours, which AppearanceView sets, above its name. */
+.palette-option {
+    -ludo-fill: transparent;
+    -ludo-state: transparent;
+    -ludo-outline: -md-outline-variant;
+    -ludo-ring: transparent;
+    -fx-background-color: -ludo-fill, -ludo-state;
+    -fx-background-insets: 0;
+    -fx-background-radius: 16;
+    -fx-border-color: -ludo-outline, -ludo-ring;
+    -fx-border-insets: 0, -4;
+    -fx-border-width: 1, 2;
+    -fx-border-radius: 16, 20;
+    -fx-graphic-text-gap: 6;
+    -fx-alignment: center;
+    -fx-text-fill: -md-on-surface-variant;
+    -fx-cursor: hand;
+}
+
+.palette-option:hover {
+    -ludo-state: -app-hover-on-surface;
+}
+
+.palette-option:armed {
+    -ludo-state: -app-pressed-on-surface;
+}
+
+.palette-option:selected {
+    -ludo-fill: -md-secondary-container;
+    -ludo-outline: -md-secondary;
+    -fx-text-fill: -md-on-secondary-container;
+}
+
+.palette-option:focus-visible {
+    -ludo-ring: -md-secondary;
+}
+
+.palette-sample {
+    -fx-background-radius: 10;
+    -fx-min-height: 66;
+    -fx-pref-height: 66;
+    -fx-background-color: -md-surface-container;
+}
+
+/* In a narrow window the name stands beside a small sample. */
+.palette-option:wide {
+    -fx-alignment: center-left;
+    -fx-graphic-text-gap: 10;
+}
+
+.palette-option:wide .palette-sample {
+    -fx-min-height: 42;
+    -fx-pref-height: 42;
+}
+
+/* The desktop's sample before its colours are known: in those of the theme in use. */
+.palette-sample-cookie {
+    -fx-fill: -md-primary-container;
+}
+
+.palette-sample-unknown {
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+    -fx-fill: -md-on-primary-container;
+}
+
+.palette-sample-button {
+    -fx-background-radius: 999;
+    -fx-background-color: -md-primary;
+    -fx-min-width: 22;
+    -fx-min-height: 12;
+    -fx-max-height: 12;
+}
+
+/* A switch: 52 x 32 with a thumb that grows when it is on; MaterialSwitch moves the thumb. */
+.material-switch {
+    -ludo-ring: transparent;
+    -fx-background-color: transparent;
+    -fx-border-color: -ludo-ring;
+    -fx-border-width: 2;
+    -fx-border-radius: 999;
+    -fx-padding: 2;
+    -fx-cursor: hand;
+}
+
+.material-switch:focus-visible {
+    -ludo-ring: -md-secondary;
+}
+
+.material-switch-track {
+    -fx-background-color: -md-outline, -md-surface-container-high;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 999;
+}
+
+.material-switch-thumb {
+    -fx-fill: -md-outline;
+}
+
+.material-switch:selected .material-switch-track {
+    -fx-background-color: -md-primary;
+    -fx-background-insets: 0;
+}
+
+.material-switch:selected .material-switch-thumb {
+    -fx-fill: -md-on-primary;
 }
 
 /* ---------- Player colour choices ---------- */

@@ -6,6 +6,11 @@ import Controller.game.ResultsController;
 import Controller.menu.MainMenuController;
 import Controller.music.MusicController;
 import Controller.music.MusicService;
+import Controller.theme.ThemeController;
+import Model.theme.BuiltInPalette;
+import Model.theme.ThemeSettings;
+import Model.theme.ColorRole;
+import View.theme.ThemeStylesheet;
 import Controller.music.MusicSettingsController;
 import Model.music.MusicSettingsFile;
 import Model.game.Game;
@@ -57,6 +62,7 @@ import static testsupport.MusicFxTestSupport.waitFor;
 class AppMusicIntegrationTest {
     @TempDir Path folder;
     private MusicService music;
+    private ThemeController theme;
     private MusicPlayerView musicView;
     private MusicController musicController;
     private ApplicationLayout layout;
@@ -78,7 +84,8 @@ class AppMusicIntegrationTest {
             layout = new ApplicationLayout(musicView.getRoot());
             stage = new Stage();
             Scene scene = new Scene(layout, 800, 690);
-            scene.getStylesheets().add(getClass().getResource("/View/ludo.css").toExternalForm());
+            theme = new ThemeController(folder.resolve("appearance.properties"), colours -> ThemeStylesheet.apply(scene, colours));
+            theme.apply();
             stage.setScene(scene);
             LudoApp.installCloseGuard(stage, layout);
             board = new ExitBoard();
@@ -105,6 +112,7 @@ class AppMusicIntegrationTest {
             stage.hide();
             musicController.close();
             music.close();
+            theme.close();
             return null;
         });
     }
@@ -133,7 +141,7 @@ class AppMusicIntegrationTest {
         var bank = new BankController(folder.resolve("questions.enc"));
         fx(() -> {
             gameController.stop();
-            var menu = new MainMenuController(layout::showScreen, bank);
+            var menu = new MainMenuController(layout::showScreen, bank, theme);
             menu.show();
             Parent menuRoot = layout.currentScreen();
             button(menuRoot, "Start New Game").fire();
@@ -347,9 +355,11 @@ class AppMusicIntegrationTest {
             toggle.setSelected(true);
             var list=(javafx.scene.control.ListView<?>)musicView.getRoot().lookup("#music-playlist");
             list.getSelectionModel().select(0);
-            for(boolean dark:new boolean[]{false,true,false}) {
-                stage.getScene().getStylesheets().setAll(getClass().getResource("/View/ludo.css").toExternalForm());
-                if(dark)stage.getScene().getStylesheets().add(getClass().getResource("/View/theme-dark.css").toExternalForm());
+            for (BuiltInPalette palette : BuiltInPalette.values()) {
+              for (boolean dark : new boolean[] {false, true}) {
+                ThemeSettings settings = new ThemeSettings(palette, dark);
+                theme.preview(settings);
+                var colors = settings.colors().asHex();
                 layout.applyCss();layout.layout();
                 Button add=(Button)musicView.getRoot().lookup("#music-add");
                 Button play=(Button)musicView.getRoot().lookup("#music-play");
@@ -359,21 +369,55 @@ class AppMusicIntegrationTest {
                     assertEquals(14,action.getFont().getSize(),0.01);
                     assertTrue(action.getFont().getFamily().startsWith("Inter"));
                 }
-                assertEquals(javafx.scene.paint.Color.web(dark?"#cdbdff":"#635690"),play.getBackground().getFills().getFirst().getFill());
-                assertEquals(javafx.scene.paint.Color.web(dark?"#34275e":"#ffffff"),play.getTextFill());
-                assertEquals(javafx.scene.paint.Color.web(dark?"#494458":"#d6cdee"),add.getBackground().getFills().getFirst().getFill());
-                assertEquals(javafx.scene.paint.Color.web(dark?"#e7dff8":"#322e41"),add.getTextFill());
-                assertEquals(javafx.scene.paint.Color.web(dark?"#252134":"#ede4fe"),
+                assertEquals(javafx.scene.paint.Color.web(colors.get(ColorRole.PRIMARY.roleName())),play.getBackground().getFills().getFirst().getFill());
+                assertEquals(javafx.scene.paint.Color.web(colors.get(ColorRole.ON_PRIMARY.roleName())),play.getTextFill());
+                assertEquals(javafx.scene.paint.Color.web(colors.get(ColorRole.SECONDARY_CONTAINER.roleName())),add.getBackground().getFills().getFirst().getFill());
+                assertEquals(javafx.scene.paint.Color.web(colors.get(ColorRole.ON_SECONDARY_CONTAINER.roleName())),add.getTextFill());
+                assertEquals(javafx.scene.paint.Color.web(colors.get(ColorRole.SURFACE_CONTAINER.roleName())),
                         ((Region)musicView.getRoot()).getBackground().getFills().getFirst().getFill());
-                assertEquals(javafx.scene.paint.Color.web(dark?"#cac4cf":"#48454e"),
+                assertEquals(javafx.scene.paint.Color.web(colors.get(ColorRole.ON_SURFACE_VARIANT.roleName())),
                         ((Label)musicView.getRoot().lookup("#music-status")).getTextFill());
-                assertEquals(javafx.scene.paint.Color.web(dark?"#e7dff8":"#322e41"),toggle.getTextFill());
+                assertEquals(javafx.scene.paint.Color.web(colors.get(ColorRole.ON_SECONDARY_CONTAINER.roleName())),toggle.getTextFill());
                 var selected=(javafx.scene.control.ListCell<?>)list.lookupAll(".list-cell").stream()
                         .filter(node->node instanceof javafx.scene.control.ListCell<?> cell&&cell.getIndex()==0).findFirst().orElseThrow();
-                assertEquals(javafx.scene.paint.Color.web(dark?"#e7dff8":"#322e41"),selected.getTextFill());
-                assertEquals(javafx.scene.paint.Color.web(dark?"#494458":"#d6cdee"),selected.getBackground().getFills().getFirst().getFill());
+                assertEquals(javafx.scene.paint.Color.web(colors.get(ColorRole.ON_SECONDARY_CONTAINER.roleName())),selected.getTextFill());
+                assertEquals(javafx.scene.paint.Color.web(colors.get(ColorRole.SECONDARY_CONTAINER.roleName())),selected.getBackground().getFills().getFirst().getFill());
+            }
             }
             assertFalse(layout.getCenter().getStyle().contains("white"));
+            return null;
+        });
+    }
+
+    @Test void appearanceChoicesKeepThePlaylistVolumeAndGameStateAcrossNavigation() throws Exception {
+        Path song = Files.writeString(folder.resolve("appearance-song.mp3"), "placeholder");
+        var bank = new BankController(folder.resolve("appearance-bank.enc"));
+        fx(() -> {
+            music.addTracks(List.of(song));
+            music.setVolume(0.37);
+            List<Object> before = snapshotGame();
+            var menu = new MainMenuController(layout::showScreen, bank, theme);
+            menu.show();
+            button(layout.currentScreen(), "Appearance").fire();
+            layout.applyCss();
+            layout.layout();
+            var choice = layout.currentScreen().lookupAll(".palette-option").stream()
+                    .filter(javafx.scene.control.RadioButton.class::isInstance)
+                    .map(javafx.scene.control.RadioButton.class::cast)
+                    .filter(option -> option.getText().equals("Future City")).findFirst().orElseThrow();
+            choice.fire();
+            ((View.material.MaterialSwitch)layout.currentScreen().lookup(".material-switch")).fire();
+            assertEquals(BuiltInPalette.FUTURE_CITY, theme.settings().palette());
+            assertTrue(theme.settings().dark());
+            assertEquals(List.of(song), List.copyOf(music.tracks()));
+            assertEquals(0.37, music.volume());
+            assertEquals(before, snapshotGame());
+            assertSame(musicView.getRoot(), layout.getBottom());
+            button(layout.currentScreen(), "Back to Main Menu").fire();
+            button(layout.currentScreen(), "Start New Game").fire();
+            assertEquals(List.of(song), List.copyOf(music.tracks()));
+            assertEquals(0.37, music.volume());
+            assertSame(musicView.getRoot(), layout.getBottom());
             return null;
         });
     }

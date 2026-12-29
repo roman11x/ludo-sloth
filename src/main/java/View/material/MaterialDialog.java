@@ -2,8 +2,11 @@ package View.material;
 
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
+import javafx.collections.ObservableList;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -19,8 +22,8 @@ import javafx.stage.Window;
 
 /**
  * Gives windows that open over the application Material's look: rounded corners, no title bar, the
- * application darkened behind them, and in alerts a badge instead of JavaFX's own icon. What the windows ask and how they close does not
- * change.
+ * application darkened behind them, and in alerts a badge instead of JavaFX's own icon. What the
+ * windows ask and how they close does not change.
  */
 public final class MaterialDialog {
 
@@ -72,11 +75,23 @@ public final class MaterialDialog {
         return stage;
     }
 
-    /** The scene for a {@link #roundedStage(Window)}. */
-    public static Scene roundedScene(javafx.scene.Parent content) {
+    /**
+     * Gives a {@link #roundedStage(Window)} its scene. While the window is open it follows its owner's
+     * colours, which change with the desktop wallpaper.
+     */
+    public static Scene roundedScene(Stage stage, Parent content) {
         markSquare(content);
         Scene scene = new Scene(content);
         scene.setFill(Color.TRANSPARENT);
+        ObservableList<String> ownersStylesheets = stage.getOwner().getScene().getStylesheets();
+        Bindings.bindContent(scene.getStylesheets(), ownersStylesheets);
+        stage.showingProperty().addListener((obs, was, showing) -> {
+            // The owner outlives the window, so it must not keep a listener for each one that was open
+            if (!showing) {
+                Bindings.unbindContent(scene.getStylesheets(), ownersStylesheets);
+            }
+        });
+        stage.setScene(scene);
         return scene;
     }
 
