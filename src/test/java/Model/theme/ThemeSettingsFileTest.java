@@ -8,6 +8,7 @@ import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -30,7 +31,33 @@ class ThemeSettingsFileTest {
 
     @Test
     void missingFileGivesTheDefaults() {
-        assertEquals(ThemeSettings.DEFAULT, file.load());
+        assertEquals(ThemeSettings.DEFAULT, file.load(ThemeSettings.DEFAULT));
+        assertEquals(ThemeSettings.DEFAULT.withDesktop(), file.load(ThemeSettings.DEFAULT.withDesktop()));
+    }
+
+    @Test
+    void desktopSettingsAreReadBackAsSaved() throws IOException {
+        ThemeSettings settings = new ThemeSettings(BuiltInPalette.MERMAID, true).withDesktop();
+        for (ThemeSettings saved : List.of(settings, settings.withDesktopColor(0x0000FF),
+                settings.withDesktopColor(0x0000FF).withPalette(BuiltInPalette.FUTURE_CITY))) {
+            file.save(saved);
+            assertEquals(saved, file.load(ThemeSettings.DEFAULT));
+        }
+    }
+
+    @Test
+    void fileFromBeforeTheDesktopSettingKeepsItsPalette() throws IOException {
+        write("palette=mermaid\ntheme=dark\n");
+        assertEquals(new ThemeSettings(BuiltInPalette.MERMAID, true), file.load(ThemeSettings.DEFAULT.withDesktop()));
+    }
+
+    @Test
+    void damagedDesktopColourDoesNotLoseTheOtherSettings() throws IOException {
+        for (String color : List.of("blue", "#12345", "#1234567", "7d6ac0", "")) {
+            write("match-desktop=TRUE\npalette=mermaid\ntheme=dark\ndesktop-color=" + color + "\n");
+            assertEquals(new ThemeSettings(BuiltInPalette.MERMAID, true).withDesktop(),
+                    file.load(ThemeSettings.DEFAULT));
+        }
     }
 
     @Test
@@ -39,7 +66,7 @@ class ThemeSettingsFileTest {
             for (boolean dark : new boolean[] {true, false}) {
                 ThemeSettings settings = new ThemeSettings(palette, dark);
                 file.save(settings);
-                assertEquals(settings, file.load());
+                assertEquals(settings, file.load(ThemeSettings.DEFAULT));
             }
         }
     }
@@ -47,28 +74,28 @@ class ThemeSettingsFileTest {
     @Test
     void unknownPaletteDoesNotLoseTheOtherSetting() throws IOException {
         write("palette=sunset\ntheme=dark\n");
-        assertEquals(ThemeSettings.DEFAULT.withDark(true), file.load());
+        assertEquals(ThemeSettings.DEFAULT.withDark(true), file.load(ThemeSettings.DEFAULT));
     }
 
     @Test
     void unknownThemeDoesNotLoseTheOtherSetting() throws IOException {
         write("palette=mermaid\ntheme=purple\n");
-        assertEquals(ThemeSettings.DEFAULT.withPalette(BuiltInPalette.MERMAID), file.load());
+        assertEquals(ThemeSettings.DEFAULT.withPalette(BuiltInPalette.MERMAID), file.load(ThemeSettings.DEFAULT));
     }
 
     @Test
     void lettersCaseSpacesAndOtherLinesDoNotMatter() throws IOException {
         write("# mine\npalette = Future_City  \nother=1\nTHEME=x\ntheme= DARK \n");
-        assertEquals(new ThemeSettings(BuiltInPalette.FUTURE_CITY, true), file.load());
+        assertEquals(new ThemeSettings(BuiltInPalette.FUTURE_CITY, true), file.load(ThemeSettings.DEFAULT));
     }
 
     @Test
     void damagedFileGivesTheDefaults() throws IOException {
         // An incomplete character code, then bytes that are not text
         write("palette=\\u12");
-        assertEquals(ThemeSettings.DEFAULT, file.load());
+        assertEquals(ThemeSettings.DEFAULT, file.load(ThemeSettings.DEFAULT));
         Files.write(path, new byte[] {(byte) 0xFF, (byte) 0xFE, 0, (byte) 0xC3});
-        assertEquals(ThemeSettings.DEFAULT, file.load());
+        assertEquals(ThemeSettings.DEFAULT, file.load(ThemeSettings.DEFAULT));
     }
 
     @Test
@@ -80,7 +107,7 @@ class ThemeSettingsFileTest {
             fileInZip.save(ThemeSettings.DEFAULT);
             ThemeSettings changed = new ThemeSettings(BuiltInPalette.MERMAID, true);
             fileInZip.save(changed);
-            assertEquals(changed, fileInZip.load());
+            assertEquals(changed, fileInZip.load(ThemeSettings.DEFAULT));
             try (Stream<Path> files = Files.list(inZip.getParent())) {
                 assertEquals(1, files.count());
             }

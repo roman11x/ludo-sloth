@@ -30,7 +30,9 @@ Finished games are saved to `Ludo Sloth/history.csv` in your home folder
 The folder and file are created automatically.
 
 ## Appearance
-"Appearance" on the Main Menu changes the game's colours (three palettes) and turns the dark theme on or off.
+"Appearance" on the Main Menu changes the game's colours and turns the dark theme on or off.
+"My desktop" takes the colours from your wallpaper; it works on Windows, macOS, GNOME and the Dux shell, and is on
+from the first start except on macOS, which may ask for permission to control Finder. There are also three palettes.
 Your choice is saved to `Ludo Sloth/appearance.properties` in the same folder; delete that file to go back to the original look.
 
 ## Question bank

@@ -13,6 +13,8 @@ import View.material.Typography;
 import View.theme.ThemeStylesheet;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
+import javafx.collections.ListChangeListener;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -20,6 +22,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.layout.Region;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 
 /**
  * The JavaFX application: creates the primary window and shows the first scene.
@@ -28,6 +31,8 @@ public class LudoApp extends Application {
 
     private static final double START_WIDTH = 1024;
     private static final double START_HEIGHT = 700;
+
+    private ThemeController theme;
 
     @Override
     public void start(Stage stage) {
@@ -51,9 +56,10 @@ public class LudoApp extends Application {
         // Create the scene; its root is replaced by whichever screen is shown
         Scene scene = new Scene(new Region(), START_WIDTH, START_HEIGHT);
         // Show it in the colours the player chose
-        ThemeController theme = new ThemeController(AppearanceFile.path(),
-                colours -> ThemeStylesheet.apply(scene, colours));
+        theme = new ThemeController(AppearanceFile.path(), colours -> ThemeStylesheet.apply(scene, colours));
         theme.apply();
+        theme.checkDesktop();
+        onReturn(theme::checkDesktop);
         DeveloperPreviews.applyTheme(getParameters().getRaw(), theme);
         // Screens switch by replacing the scene's root, so the window keeps its size and maximised state
         Consumer<Parent> showScreen = scene::setRoot;
@@ -81,6 +87,34 @@ public class LudoApp extends Application {
             alert.setHeaderText("Question bank restored");
             MaterialDialog.prepare(alert, stage);
             alert.showAndWait();
+        }
+    }
+
+    /**
+     * Runs {@code action} whenever one of the application's windows gets the focus: the player may have
+     * changed the wallpaper while another application was in use. While a question is open, it gets the
+     * focus and not the main window.
+     */
+    private static void onReturn(Runnable action) {
+        ChangeListener<Boolean> focus = (obs, was, focused) -> {
+            if (focused) {
+                action.run();
+            }
+        };
+        Window.getWindows().addListener((ListChangeListener<Window>) change -> {
+            while (change.next()) {
+                change.getAddedSubList().forEach(window -> window.focusedProperty().addListener(focus));
+                change.getRemoved().forEach(window -> window.focusedProperty().removeListener(focus));
+            }
+        });
+    }
+
+    /** Called by JavaFX when the application closes. */
+    @Override
+    public void stop() {
+        // There is none if the application closed because the question bank could not be loaded
+        if (theme != null) {
+            theme.close();
         }
     }
 

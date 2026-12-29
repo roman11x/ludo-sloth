@@ -650,11 +650,35 @@
     -fx-background-radius: 10;
     -fx-min-height: 66;
     -fx-pref-height: 66;
+    -fx-background-color: -md-surface-container;
+}
+
+/* In a narrow window the name stands beside a small sample. */
+.palette-option:wide {
+    -fx-alignment: center-left;
+    -fx-graphic-text-gap: 10;
+}
+
+.palette-option:wide .palette-sample {
+    -fx-min-height: 42;
+    -fx-pref-height: 42;
+}
+
+/* The desktop's sample before its colours are known: in those of the theme in use. */
+.palette-sample-cookie {
+    -fx-fill: -md-primary-container;
+}
+
+.palette-sample-unknown {
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+    -fx-fill: -md-on-primary-container;
 }
 
 .palette-sample-button {
     -fx-background-radius: 999;
-    -fx-min-width: 26;
+    -fx-background-color: -md-primary;
+    -fx-min-width: 22;
     -fx-min-height: 12;
     -fx-max-height: 12;
 }

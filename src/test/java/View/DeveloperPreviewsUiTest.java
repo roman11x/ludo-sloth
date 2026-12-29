@@ -3,6 +3,7 @@ package View;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -39,6 +40,8 @@ class DeveloperPreviewsUiTest {
 
     @BeforeEach
     void openWindow() throws Exception {
+        // A palette, so that the test does not look at this computer's wallpaper
+        Files.writeString(folder.resolve("appearance.properties"), "palette=montclair\n");
         try {
             CompletableFuture<Void> ready = new CompletableFuture<>();
             Platform.startup(() -> {
