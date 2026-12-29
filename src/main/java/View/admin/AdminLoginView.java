@@ -2,6 +2,8 @@ package View.admin;
 
 import java.util.function.Consumer;
 
+import View.material.FloatingField;
+import View.material.MaterialButton;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
@@ -38,16 +40,11 @@ public class AdminLoginView {
         hint.getStyleClass().add("ludo-hint");
         hint.setWrapText(true);
 
-        Label fieldLabel = new Label("Password");
-        fieldLabel.getStyleClass().add("ludo-section-label");
-        fieldLabel.setLabelFor(passwordField);
-        passwordField.getStyleClass().add("ludo-text-field");
-        passwordField.setPrefWidth(FIELD_WIDTH);
-        passwordField.setMaxWidth(FIELD_WIDTH);
         passwordField.setAccessibleText("Administrator password");
         // Enter in the field submits, like Log In
         passwordField.setOnAction(event -> submit());
-        VBox field = new VBox(6, fieldLabel, passwordField);
+        FloatingField field = new FloatingField("Password", passwordField);
+        field.setPrefWidth(FIELD_WIDTH);
         field.setMaxWidth(FIELD_WIDTH);
 
         // Failure message, hidden until a login attempt fails
@@ -62,11 +59,9 @@ public class AdminLoginView {
         messageBox.setVisible(false);
         messageBox.setManaged(false);
 
-        logInButton = new Button("Log In");
-        logInButton.getStyleClass().addAll("ludo-button", "ludo-button-primary");
+        logInButton = new MaterialButton("Log In", "ludo-button-primary");
         logInButton.setOnAction(event -> submit());
-        backButton = new Button("Back to Main Menu");
-        backButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary");
+        backButton = new MaterialButton("Back to Main Menu", "ludo-button-secondary");
         VBox buttons = new VBox(24, logInButton, backButton);
         buttons.setAlignment(Pos.CENTER);
 

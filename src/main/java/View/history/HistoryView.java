@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
 
+import View.material.MaterialButton;
 import View.material.Typography;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
@@ -87,8 +88,7 @@ public class HistoryView {
         table.setAccessibleText("Completed games, newest first");
         listArea = new StackPane(table);
 
-        backButton = new Button("Back to Main Menu");
-        backButton.getStyleClass().addAll("ludo-button", "ludo-button-secondary");
+        backButton = new MaterialButton("Back to Main Menu", "ludo-button-secondary");
         backButton.setMinHeight(Region.USE_PREF_SIZE);
 
         // One centred group: compact when there are few games, filling the height when there are many
