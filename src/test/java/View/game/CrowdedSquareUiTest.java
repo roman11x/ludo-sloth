@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import java.awt.Desktop;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -99,6 +100,7 @@ class CrowdedSquareUiTest {
             view.setSelectablePieces("green", List.of(1, 2, 3));
             return null;
         });
+        activateTestApplication();
     }
 
     @AfterEach
@@ -320,6 +322,16 @@ class CrowdedSquareUiTest {
         return List.copyOf(preview.lookupAll(".crowded-preview-piece"));
     }
 
+    /** A JavaFX focus request alone cannot activate an inactive macOS test process. */
+    private static void activateTestApplication() {
+        if (Desktop.isDesktopSupported()) {
+            Desktop desktop = Desktop.getDesktop();
+            if (desktop.isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) {
+                desktop.requestForeground(true);
+            }
+        }
+    }
+
     /**
      * Runs {@code steps} as soon as the test window has the system's focus, in the same JavaFX turn, so
      * that it cannot lose it between them. A piece has the keyboard focus only while its window does, and
@@ -340,6 +352,9 @@ class CrowdedSquareUiTest {
         })) {
             if (System.nanoTime() > deadline) {
                 fail("The test window did not get the system's focus within " + WAIT_SECONDS + " seconds");
+            }
+            if (!fx(stage::isFocused)) {
+                activateTestApplication();
             }
             Thread.sleep(20);
         }
