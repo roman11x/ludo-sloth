@@ -254,12 +254,80 @@ class MusicServiceTest {
         assertThrows(IllegalStateException.class, service::close);
     }
 
+    @Test void timingAndSeekingClampToTheSongWithoutChangingPlaybackState() {
+        assertFalse(music.seek(12));
+        music.load(track);
+        FakePlayback backend = players.getFirst();
+        backend.time.accept(15.0, 120.0);
+        assertEquals(120, music.duration());
+        assertEquals(15, music.position());
+        music.play();
+        assertTrue(music.seek(90));
+        assertEquals(90, backend.sought);
+        assertEquals(PLAYING, music.status());
+        assertTrue(music.isPlaybackRequested());
+        music.pause();
+        assertTrue(music.seek(20));
+        assertEquals(20, music.position());
+        assertEquals(PAUSED, music.status());
+        assertFalse(music.isPlaybackRequested());
+        assertTrue(music.seek(-50));
+        assertEquals(0, backend.sought);
+        assertTrue(music.seek(1000));
+        assertEquals(120, backend.sought);
+        assertFalse(music.seek(Double.NaN));
+        assertFalse(music.seek(Double.POSITIVE_INFINITY));
+    }
+
+    @Test void switchingAndClosingResetTimeAndIgnoreOldCallbacks() throws Exception {
+        music.load(track);
+        FakePlayback old = players.getFirst();
+        old.time.accept(30.0, 180.0);
+        // Replacing the backend for the same song must also discard the old timing callback.
+        music.load(track);
+        assertEquals(0, music.position());
+        assertEquals(0, music.duration());
+        old.time.accept(99.0, 180.0);
+        assertEquals(0, music.duration());
+        FakePlayback current = players.getLast();
+        current.time.accept(12.0, 60.0);
+        music.close();
+        current.time.accept(40.0, 60.0);
+        assertEquals(0, music.duration());
+        assertEquals(0, music.position());
+        assertThrows(IllegalStateException.class, () -> music.seek(5));
+    }
+
+    @Test void unknownDurationAndSeekFailureStayNonfatal() {
+        music.load(track);
+        FakePlayback backend = players.getFirst();
+        backend.time.accept(Double.NaN, Double.POSITIVE_INFINITY);
+        assertEquals(0, music.duration());
+        assertFalse(music.seek(2));
+        backend.time.accept(2.0, 60.0);
+        music.play();
+        backend.failOnSeek = true;
+        assertFalse(music.seek(12));
+        assertEquals(PLAYING, music.status());
+        assertEquals(2, music.position());
+        assertTrue(music.error().contains("Seek failed"));
+        assertEquals(0, backend.disposals);
+    }
+
     private static final class FakePlayback implements MusicService.Playback {
         MusicService.Status state = READY;
         Consumer<MusicService.Status> stateListener = ignored -> { };
         Consumer<String> errorListener = ignored -> { };
         String initialError;
         int plays, pauses, disposals;
+        java.util.function.BiConsumer<Double, Double> time = (elapsed, total) -> { };
+        double sought;
+        boolean failOnSeek;
+        public void onTime(java.util.function.BiConsumer<Double, Double> listener) { time = listener; }
+        public void seek(double seconds) {
+            if (failOnSeek) throw new IllegalStateException("Seek failed");
+            sought = seconds;
+        }
         double volume;
         boolean failOnPlay, failOnDispose;
 

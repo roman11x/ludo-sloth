@@ -43,11 +43,16 @@ public final class MusicService implements AutoCloseable {
         String error();
         void onStatus(Consumer<Status> listener);
         void onError(Consumer<String> listener);
+        default void onTime(java.util.function.BiConsumer<Double, Double> listener) { }
+        default void seek(double seconds) { }
+
     }
 
     private final Function<Path, Playback> factory;
     private final Runnable checkThread;
     private final ReadOnlyObjectWrapper<Status> status = new ReadOnlyObjectWrapper<>(Status.EMPTY);
+    private final ReadOnlyDoubleWrapper position = new ReadOnlyDoubleWrapper(0);
+    private final ReadOnlyDoubleWrapper duration = new ReadOnlyDoubleWrapper(0);
     private final ReadOnlyDoubleWrapper volume = new ReadOnlyDoubleWrapper(0.5);
     private final ReadOnlyStringWrapper error = new ReadOnlyStringWrapper("");
     private final ObservableList<Path> tracks = FXCollections.observableArrayList();
@@ -98,10 +103,20 @@ public final class MusicService implements AutoCloseable {
         playbackRequested.set(false);
         currentTrack = normalized;
         currentIndex.set(tracks.indexOf(normalized));
-        error.set("");
+        // Keep the diagnostic when an automatic recovery skips a failed track.
+        // Selecting a track explicitly starts a fresh attempt and clears the old warning.
+        if (!advancing) error.set("");
+        position.set(0);
+        duration.set(0);
         status.set(Status.LOADING);
         dispose(previous);
         try {
+            selected.onTime((elapsed, total) -> {
+                if (player != selected) return;
+                double length = finiteSeconds(total);
+                duration.set(length);
+                position.set(Math.min(finiteSeconds(elapsed), length));
+            });
             selected.onStatus(value -> {
                 if (player == selected) {
                     if (value == Status.FAILED) fail(selected, selected.error());
@@ -238,6 +253,8 @@ public final class MusicService implements AutoCloseable {
         }
         Playback old = player;
         player = null;
+        position.set(0);
+        duration.set(0);
         playbackRequested.set(false);
         currentTrack = null;
         currentIndex.set(-1);
@@ -292,6 +309,35 @@ public final class MusicService implements AutoCloseable {
         }
     }
 
+    /** Moves within the current song without changing whether playback is paused or playing. */
+    public boolean seek(double seconds) {
+        checkOpen();
+        if (player == null || duration.get() <= 0 || !Double.isFinite(seconds)
+                || status.get() == Status.LOADING || status.get() == Status.FAILED) return false;
+        double target = Math.max(0, Math.min(seconds, duration.get()));
+        try {
+            player.seek(target);
+            position.set(target);
+            return true;
+        } catch (RuntimeException | LinkageError failure) {
+            error.set(message(failure));
+            return false;
+        }
+    }
+
+    private static double finiteSeconds(double seconds) {
+        return Double.isFinite(seconds) && seconds > 0 ? seconds : 0;
+    }
+
+    /** Returns elapsed seconds in the selected track, or zero while unavailable. */
+    public double position() { return position.get(); }
+    /** Observes elapsed time without granting external mutation. */
+    public ReadOnlyDoubleProperty positionProperty() { return position.getReadOnlyProperty(); }
+    /** Returns the track's total seconds, or zero until its duration is known. */
+    public double duration() { return duration.get(); }
+    /** Observes duration changes from the native media player. */
+    public ReadOnlyDoubleProperty durationProperty() { return duration.getReadOnlyProperty(); }
+
     /** Returns the current player volume from zero to one. */
     public double volume() { return volume.get(); }
     /** Observes volume without granting external mutation of the property. */
@@ -314,6 +360,8 @@ public final class MusicService implements AutoCloseable {
         if (status.get() == Status.CLOSED) return;
         Playback previous = player;
         player = null;
+        position.set(0);
+        duration.set(0);
         playbackRequested.set(false);
         currentTrack = null;
         currentIndex.set(-1);
@@ -331,6 +379,8 @@ public final class MusicService implements AutoCloseable {
         boolean resume = playbackRequested.get();
         if (currentTrack != null) failedTracks.add(currentTrack);
         player = null;
+        position.set(0);
+        duration.set(0);
         playbackRequested.set(false);
         error.set(message == null || message.isBlank() ? "Unable to play this MP3 file." : message);
         status.set(Status.FAILED);

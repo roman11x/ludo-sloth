@@ -234,10 +234,21 @@ class MusicPlaylistTest {
         assertEquals(1, players.getLast().plays);
     }
 
+    @Test void synchronousFailureDuringNavigationKeepsItsDiagnosticAfterTheNextSongLoads() {
+        music.addTracks(List.of(first, second));
+        music.restorePlaylist(List.of(folder.resolve("missing.mp3"), second));
+        assertTrue(music.next());
+        assertEquals(second, music.currentTrack());
+        assertFalse(music.error().isBlank());
+        assertTrue(music.load(second));
+        assertEquals("", music.error());
+    }
+
     @Test void failureWhileLoadingSkipsToNextSongAndPausedFailureDoesNotAutoplay() {
         music.addTracks(List.of(first,second));music.play();
         players.getLast().emit(LOADING);players.getLast().error.accept("decode failed");
         assertEquals(second,music.currentTrack());assertEquals(PLAYING,music.status());
+        assertEquals("decode failed", music.error(), "Recovery must keep the diagnostic available");
         music.pause();int before=players.size();players.getLast().error.accept("device lost");
         assertEquals(FAILED,music.status());assertEquals(before,players.size());
         assertFalse(music.isPlaybackRequested());

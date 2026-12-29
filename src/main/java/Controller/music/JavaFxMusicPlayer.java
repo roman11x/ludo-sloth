@@ -17,6 +17,8 @@ final class JavaFxMusicPlayer implements MusicService.Playback {
     private ChangeListener<MediaPlayer.Status> statusListener;
     private Consumer<MusicService.Status> stateChanged = ignored -> { };
     private boolean ended;
+    private ChangeListener<Duration> timeListener;
+    private java.util.function.BiConsumer<Double, Double> timeChanged = (elapsed, total) -> { };
 
     JavaFxMusicPlayer(Path file) {
         media = new Media(file.toUri().toString());
@@ -37,15 +39,15 @@ final class JavaFxMusicPlayer implements MusicService.Playback {
         }
     }
 
-    @Override
     /** Pauses current audio and cancels any outstanding request to play when ready. */
+    @Override
     public void pause() { player.pause(); }
 
     @Override
     public void setVolume(double volume) { player.setVolume(volume); }
 
-    @Override
     /** Returns the current audio lifecycle state. */
+    @Override
     public MusicService.Status status() {
         if (ended) return MusicService.Status.ENDED;
         // The native player may not have published its first status during asynchronous setup.
@@ -61,8 +63,8 @@ final class JavaFxMusicPlayer implements MusicService.Playback {
         };
     }
 
-    @Override
     /** Returns the latest nonfatal error details, or an empty string when there are none. */
+    @Override
     public String error() {
         var failure = player.getError() != null ? player.getError() : media.getError();
         return failure == null ? null : failure.toString();
@@ -95,9 +97,37 @@ final class JavaFxMusicPlayer implements MusicService.Playback {
     }
 
     @Override
+    public void onTime(java.util.function.BiConsumer<Double, Double> listener) {
+        timeChanged = listener;
+        timeListener = (observable, before, now) -> publishTime();
+        player.currentTimeProperty().addListener(timeListener);
+        player.totalDurationProperty().addListener(timeListener);
+        publishTime();
+    }
+
+    private void publishTime() {
+        timeChanged.accept(seconds(player.getCurrentTime()), seconds(player.getTotalDuration()));
+    }
+
+    private static double seconds(Duration value) {
+        return value == null || value.isUnknown() || value.isIndefinite() ? 0 : value.toSeconds();
+    }
+
+    @Override
+    public void seek(double seconds) {
+        ended = false;
+        player.seek(Duration.seconds(seconds));
+    }
+
+    @Override
     public void dispose() {
         loadingTimeout.stop();
         loadingTimeout.setOnFinished(null);
+        if (timeListener != null) {
+            player.currentTimeProperty().removeListener(timeListener);
+            player.totalDurationProperty().removeListener(timeListener);
+        }
+        timeChanged = (elapsed, total) -> { };
         if (statusListener != null) player.statusProperty().removeListener(statusListener);
         player.setOnEndOfMedia(null);
         player.setOnError(null);

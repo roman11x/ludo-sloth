@@ -286,7 +286,13 @@ class AppMusicIntegrationTest {
                 ((ToggleButton) musicView.getRoot().lookup("#music-playlist-toggle")).setSelected(expand);
                 layout.applyCss();
                 layout.layout();
-                for (String id : List.of("previous", "play", "next", "volume", "add", "playlist-toggle")) {
+                var volumeGroup = (javafx.scene.layout.HBox) musicView.getRoot().lookup("#music-volume-group");
+                volumeGroup.getOnMouseEntered().handle(null);
+                layout.applyCss(); layout.layout();
+                var playlistButton = (ToggleButton) musicView.getRoot().lookup("#music-playlist-toggle");
+                assertTrue(playlistButton.getWidth() + 0.5 >= playlistButton.prefWidth(-1),
+                        "Playlist caption stays fully visible at the minimum window width");
+                for (String id : List.of("previous", "play", "next", "volume", "volume-button", "time", "progress", "add", "playlist-toggle")) {
                     Node control = musicView.getRoot().lookup("#music-" + id);
                     Bounds bounds = control.localToScene(control.getBoundsInLocal());
                     assertTrue(bounds.getMinX() >= -1, id);

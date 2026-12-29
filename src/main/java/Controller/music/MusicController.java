@@ -20,6 +20,7 @@ public final class MusicController implements AutoCloseable {
     private final Function<Window, List<Path>> chooseFiles;
     private final MusicSettingsController settings;
     private final InvalidationListener changed = observable -> refresh();
+    private final InvalidationListener timeChanged = observable -> refreshProgress();
     private final ListChangeListener<Path> tracksChanged = change -> refresh();
     private boolean refreshing;
     private boolean closed;
@@ -63,6 +64,9 @@ public final class MusicController implements AutoCloseable {
         view.setOnVolumeChanged(value -> {
             if (!refreshing) act(() -> music.setVolume(value / 100));
         });
+        view.setOnSeek(seconds -> act(() -> music.seek(seconds)));
+        music.positionProperty().addListener(timeChanged);
+        music.durationProperty().addListener(timeChanged);
         music.statusProperty().addListener(changed);
         music.currentIndexProperty().addListener(changed);
         music.playbackRequestedProperty().addListener(changed);
@@ -130,6 +134,7 @@ public final class MusicController implements AutoCloseable {
             view.showControls(!noMusic, !music.tracks().isEmpty(), music.isPlaybackRequested(),
                     music.status() == MusicService.Status.CLOSED);
             view.showVolume(music.volume());
+            refreshProgress();
             String message = music.error();
             if (settings != null && !settings.error().isBlank()) {
                 message = message.isBlank() ? settings.error() : message + " " + settings.error();
@@ -140,10 +145,17 @@ public final class MusicController implements AutoCloseable {
         }
     }
 
+    private void refreshProgress() {
+        if (!closed) view.showProgress(music.position(), music.duration(),
+                music.status() != MusicService.Status.LOADING && music.status() != MusicService.Status.CLOSED);
+    }
+
     /** Disconnecting a view does not stop the application-owned player. */
     @Override public void close() {
         if (closed) return;
         closed = true;
+        music.positionProperty().removeListener(timeChanged);
+        music.durationProperty().removeListener(timeChanged);
         music.statusProperty().removeListener(changed);
         music.currentIndexProperty().removeListener(changed);
         music.playbackRequestedProperty().removeListener(changed);
@@ -160,6 +172,7 @@ public final class MusicController implements AutoCloseable {
         view.setOnPlayPause(null);
         view.setOnAdd(null);
         view.setOnVolumeChanged(null);
+        view.setOnSeek(null);
         view.setOnTrackSelected(null);
         view.setOnRemove(null);
         view.setTracks(FXCollections.emptyObservableList());

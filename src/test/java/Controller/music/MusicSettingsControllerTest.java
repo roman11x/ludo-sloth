@@ -316,7 +316,8 @@ class MusicSettingsControllerTest {
         fx(() -> {
             assertEquals(32, ((Slider) nextView.getRoot().lookup("#music-volume")).getValue());
             assertEquals(List.of(first, second), ((ListView<?>) nextView.getRoot().lookup("#music-playlist")).getItems());
-            assertEquals("Play", ((Button) nextView.getRoot().lookup("#music-play")).getText());
+            assertEquals("", ((Button) nextView.getRoot().lookup("#music-play")).getText());
+            assertEquals("Play music", ((Button) nextView.getRoot().lookup("#music-play")).getAccessibleText());
             assertFalse(nextRun.music().isPlaybackRequested());
             assertTrue(players.isEmpty());
             return null;

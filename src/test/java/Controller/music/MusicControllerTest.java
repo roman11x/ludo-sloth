@@ -87,7 +87,7 @@ class MusicControllerTest {
             assertTrue(button("previous").isDisabled());
             assertFalse(button("add").isDisabled());
             assertFalse(volume().isDisabled());
-            assertEquals("50%", label("volume-percent").getText());
+            assertEquals("Music volume: 50%", volume().getAccessibleText());
             assertTrue(players.isEmpty());
             return null;
         });
@@ -130,10 +130,10 @@ class MusicControllerTest {
             addBoth();
             button("play").fire();
             assertEquals(PLAYING, music.status());
-            assertEquals("Pause", button("play").getText());
+            assertEquals("Pause music", button("play").getAccessibleText());
             button("play").fire();
             assertEquals(PAUSED, music.status());
-            assertEquals("Play", button("play").getText());
+            assertEquals("Play music", button("play").getAccessibleText());
             button("next").fire();
             assertEquals(second, music.currentTrack());
             assertEquals(READY, music.status());
@@ -155,7 +155,7 @@ class MusicControllerTest {
             assertEquals(0.27, players.getLast().volume, 0.00001);
             music.setVolume(0.81);
             assertEquals(81, volume().getValue(), 0.00001);
-            assertEquals("81%", label("volume-percent").getText());
+            assertEquals("Music volume: 81%", volume().getAccessibleText());
             button("next").fire();
             assertEquals(0.81, players.getLast().volume, 0.00001);
             return null;
@@ -201,7 +201,7 @@ class MusicControllerTest {
             players.getLast().emit(ENDED);
             assertEquals(second.getFileName().toString(), label("track").getText());
             assertEquals(1, list().getSelectionModel().getSelectedIndex());
-            assertEquals("Pause", button("play").getText());
+            assertEquals("Pause music", button("play").getAccessibleText());
             assertEquals("Playing", label("status").getText());
             return null;
         });
@@ -213,12 +213,12 @@ class MusicControllerTest {
             addBoth();
             button("play").fire();
             assertEquals(LOADING, music.status());
-            assertEquals("Pause", button("play").getText());
+            assertEquals("Pause music", button("play").getAccessibleText());
             button("play").fire();
             assertFalse(music.isPlaybackRequested());
-            assertEquals("Play", button("play").getText());
+            assertEquals("Play music", button("play").getAccessibleText());
             players.getLast().emit(READY);
-            assertEquals("Play", button("play").getText());
+            assertEquals("Play music", button("play").getAccessibleText());
             return null;
         });
     }
@@ -235,7 +235,11 @@ class MusicControllerTest {
             players.getLast().error.accept("Corrupt MP3");
             assertEquals(PLAYING, music.status());
             assertEquals(second, music.currentTrack());
-            assertEquals("Pause", button("play").getText());
+            assertEquals("Pause music", button("play").getAccessibleText());
+            assertTrue(label("error").isVisible());
+            assertTrue(label("error").getTooltip().getText().contains("Corrupt MP3"));
+            assertTrue(music.load(second));
+            assertFalse(label("error").isVisible(), "Explicit song selection clears the old warning");
             return null;
         });
     }
@@ -258,6 +262,51 @@ class MusicControllerTest {
         });
     }
 
+    @Test void playbackControlsUseOnlyThemedIconsWithAccessibleNamesAndTooltips() throws Exception {
+        fx(() -> {
+            addBoth();
+            for (String id : List.of("previous", "play", "next")) {
+                Button control = button(id);
+                assertEquals("", control.getText());
+                var icon = assertInstanceOf(javafx.scene.shape.SVGPath.class, control.getGraphic());
+                assertFalse(icon.getContent().isBlank());
+                assertEquals(control.getTextFill(), icon.getFill());
+                assertEquals(control.getAccessibleText(), control.getTooltip().getText());
+            }
+            var icon = (javafx.scene.shape.SVGPath) button("play").getGraphic();
+            String triangle = icon.getContent();
+            button("play").fire();
+            assertNotEquals(triangle, icon.getContent());
+            assertEquals("Pause music", button("play").getTooltip().getText());
+            button("play").fire();
+            assertEquals(triangle, icon.getContent());
+            assertEquals("Play music", button("play").getTooltip().getText());
+            return null;
+        });
+    }
+
+    @Test void selectedSongCanBeRemovedUsingTheVisibleButtonOrDeleteKey() throws Exception {
+        fx(() -> {
+            assertTrue(button("remove").isDisabled());
+            addBoth();
+            ((ToggleButton)view.getRoot().lookup("#music-playlist-toggle")).fire();
+            list().getSelectionModel().select(second);
+            assertFalse(button("remove").isDisabled());
+            assertEquals("Remove song", button("remove").getText());
+            button("remove").fire();
+            assertEquals(List.of(first), List.copyOf(music.tracks()));
+            assertTrue(Files.isRegularFile(second), "Removing an entry must preserve its audio file");
+            list().getSelectionModel().select(first);
+            list().fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
+                    "", "", javafx.scene.input.KeyCode.DELETE, false, false, false, false));
+            assertTrue(music.tracks().isEmpty());
+            assertTrue(button("remove").isDisabled());
+            assertTrue(button("play").isDisabled());
+            assertTrue(Files.isRegularFile(first));
+            return null;
+        });
+    }
+
     @Test void serviceShutdownDisablesAllControls() throws Exception {
         fx(() -> {
             addBoth();
@@ -270,10 +319,71 @@ class MusicControllerTest {
         });
     }
 
+    @Test void timelineFollowsTheBackendAndDraggingCommitsOneSeekOnRelease() throws Exception {
+        fx(() -> {
+            addBoth();
+            var slider = (Slider)view.getRoot().lookup("#music-progress");
+            assertTrue(slider.isDisabled());
+            button("play").fire();
+            var backend = players.getLast();
+            backend.time.accept(75.0, 600.0);
+            assertEquals("1:15 / 10:00", label("time").getText());
+            assertFalse(slider.isDisabled());
+            assertEquals(75, slider.getValue());
+            assertEquals(0, backend.seeks);
+            slider.setValueChanging(true);
+            slider.setValue(240);
+            backend.time.accept(76.0, 600.0);
+            assertEquals(240, slider.getValue(), "Progress callbacks must not move the thumb during a drag");
+            assertEquals(0, backend.seeks);
+            slider.setValueChanging(false);
+            assertEquals(1, backend.seeks);
+            assertEquals(240, backend.sought);
+            assertEquals(PLAYING, music.status());
+            button("play").fire();
+            slider.setValue(30);
+            assertEquals(30, backend.sought);
+            assertEquals(PAUSED, music.status());
+            backend.time.accept(3700.0, 7200.0);
+            assertEquals("1:01:40 / 2:00:00", label("time").getText());
+            button("next").fire();
+            assertEquals("0:00 / 0:00", label("time").getText());
+            assertTrue(slider.isDisabled());
+            return null;
+        });
+    }
+
+    @Test void volumeSliderAppearsOnHoverAndTheTimeIsToItsRight() throws Exception {
+        fx(() -> {
+            var group = (javafx.scene.layout.HBox)view.getRoot().lookup("#music-volume-group");
+            assertFalse(volume().isVisible());
+            assertFalse(volume().isManaged());
+            group.getOnMouseEntered().handle(null);
+            assertTrue(volume().isVisible());
+            assertTrue(volume().isManaged());
+            volume().setValue(25);
+            assertEquals(0.25, music.volume());
+            assertEquals("Music volume: 25%", button("volume-button").getTooltip().getText());
+            group.getOnMouseExited().handle(null);
+            assertFalse(volume().isVisible());
+            view.getRoot().applyCss(); view.getRoot().layout();
+            assertTrue(button("volume-button").localToScene(button("volume-button").getBoundsInLocal()).getMinX()
+                    > button("next").localToScene(button("next").getBoundsInLocal()).getMaxX());
+            assertTrue(label("time").localToScene(label("time").getBoundsInLocal()).getMinX()
+                    > button("volume-button").localToScene(button("volume-button").getBoundsInLocal()).getMaxX());
+            return null;
+        });
+    }
+
     private static final class Player implements MusicService.Playback {
         MusicService.Status state = READY;
         Consumer<MusicService.Status> status = ignored -> { };
         Consumer<String> error = ignored -> { };
+        java.util.function.BiConsumer<Double, Double> time = (elapsed, total) -> { };
+        double sought;
+        int seeks;
+        public void onTime(java.util.function.BiConsumer<Double, Double> listener) { time = listener; }
+        public void seek(double seconds) { sought = seconds; seeks++; }
         double volume;
         int disposals;
         void emit(MusicService.Status value) { state = value; status.accept(value); }

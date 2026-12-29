@@ -36,7 +36,7 @@ import javafx.stage.Window;
 public class LudoApp extends Application {
     private static final double START_WIDTH = 1024;
     private static final double START_HEIGHT = 700;
-    private static final double MUSIC_BAR_HEIGHT = 112;
+    private static final double MUSIC_BAR_HEIGHT = 136;
 
     // One application-scoped service; it opens no audio resources until a track is selected.
     private final MusicService musicService = new MusicService();
