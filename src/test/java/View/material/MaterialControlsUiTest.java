@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import java.awt.Desktop;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -72,6 +73,7 @@ class MaterialControlsUiTest {
             stage.show();
             return null;
         });
+        activateTestApplication();
     }
 
     @AfterEach
@@ -348,6 +350,16 @@ class MaterialControlsUiTest {
         return stage.isFocused() && node.isFocused();
     }
 
+    /** A JavaFX focus request alone cannot activate an inactive macOS test process. */
+    private static void activateTestApplication() {
+        if (Desktop.isDesktopSupported()) {
+            Desktop desktop = Desktop.getDesktop();
+            if (desktop.isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) {
+                desktop.requestForeground(true);
+            }
+        }
+    }
+
     /**
      * Runs {@code checks} as soon as {@code ready} is true, in the same JavaFX turn, so that nothing can
      * change between the two. Only the test's own thread sleeps between the attempts.
@@ -364,6 +376,9 @@ class MaterialControlsUiTest {
             if (System.nanoTime() > deadline) {
                 fail("Waited " + WAIT_SECONDS + " seconds for " + what
                         + "; the test window has the focus: " + fx(stage::isFocused));
+            }
+            if (!fx(stage::isFocused)) {
+                activateTestApplication();
             }
             Thread.sleep(20);
         }
