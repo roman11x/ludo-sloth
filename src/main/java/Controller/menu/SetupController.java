@@ -76,6 +76,7 @@ public class SetupController {
         results.showWhenOver(controller);
         gameStarted = true;
         showScreen.accept(board.getRoot());
+        board.getDiceView().focusRoll();
     }
 
     /** "Easy", "Medium" or "Hard" (any case) as the screen shows it; {@code null} for anything else. */

@@ -252,6 +252,11 @@ public class DiceView {
         updateRollButton();
     }
 
+    /** Moves the keyboard focus to Roll. A new game needs this once its screen is shown. */
+    public void focusRoll() {
+        rollButton.requestFocus();
+    }
+
     /**
      * While {@code true}, the game is resolving an effect (e.g. a question or a surprise) and Roll
      * is unavailable whatever {@link #setRollEnabled(boolean)} says. When it ends, Roll returns to

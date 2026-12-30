@@ -14,6 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,6 +34,7 @@ import javafx.stage.Stage;
 
 /** Uses the loudspeaker button on the game screen (opt in with {@code -Dsloth.fx.tests=true}). */
 @EnabledIfSystemProperty(named = "sloth.fx.tests", matches = "true")
+@Timeout(30)
 class SoundButtonUiTest {
 
     @TempDir
@@ -79,7 +81,7 @@ class SoundButtonUiTest {
             button.requestFocus();
             button.show();
         });
-        // The first kind, the dice, is marked when the window opens
+        waitUntilTheFirstKindIsMarked();
         fx(() -> press(KeyCode.DOWN));
         fx(() -> press(choose));
         fx(() -> {
@@ -105,6 +107,18 @@ class SoundButtonUiTest {
             assertFalse(menuButton.getItems().getFirst().isDisable());
             assertEquals(List.of(SoundEffect.STEP_RED, SoundEffect.WIN), heard(controller()));
         });
+    }
+
+    /** The window marks its first kind, the dice, a moment after it opens. */
+    private void waitUntilTheFirstKindIsMarked() throws Exception {
+        CompletableFuture<Void> marked = new CompletableFuture<>();
+        while (!marked.isDone()) {
+            fx(() -> {
+                if (button.getItems().getFirst().getStyleableNode().isFocused()) {
+                    marked.complete(null);
+                }
+            });
+        }
     }
 
     private SoundController controller() {
