@@ -797,6 +797,30 @@
     -fx-background-color: -md-primary;
 }
 
+/* ---------- Master Sloth ---------- */
+
+.sloth {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 2;
+    -fx-border-radius: 16;
+    -fx-padding: 0;
+    -fx-alignment: bottom-center;
+    -fx-cursor: hand;
+}
+
+.sloth:focus-visible {
+    -fx-border-color: -md-secondary;
+}
+
+.sloth-bubble {
+    -fx-background-color: -md-secondary-container;
+    -fx-background-radius: 16 16 16 4;
+    -fx-text-fill: -md-on-secondary-container;
+    -fx-font-size: 14px;
+    -fx-padding: 12;
+}
+
 /* ---------- Player colour choices ---------- */
 
 .colour-option {

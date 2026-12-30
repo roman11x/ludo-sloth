@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 
 import View.material.MaterialButton;
 import View.material.MaterialDialog;
@@ -21,6 +22,7 @@ import javafx.beans.binding.Bindings;
 import javafx.beans.binding.DoubleBinding;
 import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
+import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.Group;
 import javafx.scene.Parent;
@@ -160,6 +162,7 @@ public class BoardView {
     private final Label message = new Label();
     private final Pane pieceLayer = new Pane();
     private final StackPane boardHolder = new StackPane();
+    private final SlothView sloth = new SlothView();
     private final CrowdedSquarePreview crowdedPreview = new CrowdedSquarePreview(boardHolder, this::piecesOn);
     // Per colour, from the squares shown: its Castle (null if the board has none) and that
     // Castle's top-left square {row, column}
@@ -229,7 +232,7 @@ public class BoardView {
         mainMenuButton.setDisable(true);
 
         root = new BoardLayoutPane(topBar, boardHolder, (Region) diceView.getRoot(), messageBox, mainMenuButton,
-                this::arranged);
+                sloth, this::arranged);
         root.getStyleClass().addAll("ludo-setup", "ludo-board-screen");
     }
 
@@ -254,6 +257,11 @@ public class BoardView {
     /** Puts the loudspeaker button at the end of the bar above the board. */
     public void addSoundButton(SoundButton button) {
         topBar.getChildren().add(button);
+    }
+
+    /** @param facts gives what Master Sloth says each time the player clicks him */
+    public void setFacts(Supplier<String> facts) {
+        sloth.setFacts(facts);
     }
 
     /**
@@ -343,7 +351,7 @@ public class BoardView {
         root.setGridSize(gridSize);
         crowdedPreview.setGridSize(gridSize);
         Pane board = buildBoard(List.copyOf(byPosition.values()));
-        boardHolder.getChildren().setAll(new Group(board), crowdedPreview);
+        boardHolder.getChildren().setAll(new Group(board), sloth.kicker(), crowdedPreview);
         DoubleBinding scale = Bindings.createDoubleBinding(
                 () -> Math.max(0.05, Math.min(boardHolder.getWidth(), boardHolder.getHeight()) / boardSize),
                 boardHolder.widthProperty(), boardHolder.heightProperty());
@@ -496,6 +504,10 @@ public class BoardView {
         });
         pieceAnimation = transition;
         transition.play();
+        if (castleAt(destination.row(), destination.column()) >= 0) {
+            Point2D piece = boardHolder.sceneToLocal(pieceLayer.localToScene(xs[0], ys[0]));
+            sloth.kick(piece.getX(), piece.getY(), boardHolder.getWidth());
+        }
     }
 
     /** Pauses a running piece movement while a modal leave-game confirmation is open. */
@@ -561,6 +573,7 @@ public class BoardView {
         showHeadline(name + " wins!", colour, "WINNER");
         clearSelectablePieces();
         diceView.setRollEnabled(false);
+        sloth.bow();
     }
 
     /**
