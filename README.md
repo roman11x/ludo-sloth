@@ -35,6 +35,14 @@ The folder and file are created automatically.
 from the first start except on macOS, which may ask for permission to control Finder. There are also three palettes.
 Your choice is saved to `Ludo Sloth/appearance.properties` in the same folder; delete that file to go back to the original look.
 
+## Sounds
+The dice, steps, captures, questions and wins have short sounds. The loudspeaker on the Main Menu and the game screen
+mutes them all, and the arrow beside it chooses which kinds you hear. They are separate from the background music.
+Your choices are saved to `Ludo Sloth/sounds.properties` in the same folder; delete that file to hear everything again.
+
+The game makes the sounds itself. To replace one with a recording, add a WAV file named after it in
+`View/sound/SoundEffect.java`, such as `src/main/resources/sounds/dice_roll.wav`, and build the game.
+
 ## Question bank
 Medium and Hard games ask questions from an encrypted file, `Ludo Sloth/questions.enc`, in the same folder.
 The game creates it on first start. If the file is missing it is restored silently; if it is damaged,

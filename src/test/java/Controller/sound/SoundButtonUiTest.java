@@ -10,91 +10,132 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
+import View.game.BoardView;
 import View.sound.SoundButton;
 import View.sound.SoundEffect;
-import View.sound.SoundGroup;
 import javafx.application.Platform;
-import javafx.scene.Node;
+import javafx.event.Event;
 import javafx.scene.Scene;
-import javafx.scene.control.CustomMenuItem;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.MenuItem;
-import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
-import javafx.scene.layout.HBox;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 
-/** Uses the loudspeaker button in a window (opt in with {@code -Dsloth.fx.tests=true}). */
+/** Uses the loudspeaker button on the game screen (opt in with {@code -Dsloth.fx.tests=true}). */
 @EnabledIfSystemProperty(named = "sloth.fx.tests", matches = "true")
 class SoundButtonUiTest {
 
     @TempDir
     private Path folder;
     private final List<SoundEffect> played = new ArrayList<>();
+    private int rolls;
     private Stage stage;
+    private SoundController sounds;
+    private SoundButton button;
 
-    @Test
-    void theLoudspeakerAndItsWindowDecideWhatIsHeard() throws Exception {
-        CompletableFuture<Void> done = new CompletableFuture<>();
-        Platform.startup(() -> {
-            try {
-                use();
-                done.complete(null);
-            } catch (Throwable failure) {
-                done.completeExceptionally(failure);
-            } finally {
-                stage.close();
-            }
-        });
-        done.get(20, TimeUnit.SECONDS);
+    @BeforeAll
+    static void startJavaFx() throws Exception {
+        CompletableFuture<Void> ready = new CompletableFuture<>();
+        Platform.startup(() -> ready.complete(null));
+        ready.get(15, TimeUnit.SECONDS);
+        Platform.setImplicitExit(false);
     }
 
-    private void use() {
-        SoundController sounds = controller();
-        SoundButton menuButton = sounds.newButton();
-        SoundButton gameButton = sounds.newButton();
-        stage = new Stage();
-        stage.setScene(new Scene(new HBox(menuButton, gameButton), 500, 300));
-        stage.getScene().getStylesheets().add(getClass().getResource("/View/ludo.css").toExternalForm());
-        stage.show();
+    @BeforeEach
+    void showGame() throws Exception {
+        fx(() -> {
+            sounds = controller();
+            button = sounds.newButton();
+            BoardView board = new BoardView();
+            board.addSoundButton(button);
+            board.getDiceView().setOnRoll(() -> rolls++);
+            board.getDiceView().setRollEnabled(true);
+            stage = new Stage();
+            stage.setScene(new Scene(board.getRoot(), 900, 650));
+            stage.getScene().getStylesheets().add(getClass().getResource("/View/ludo.css").toExternalForm());
+            stage.show();
+        });
+    }
 
-        gameButton.show();
-        click(gameButton.getItems().get(SoundGroup.DICE.ordinal()));
-        assertTrue(gameButton.isShowing(), "the window stays open for another choice");
-        assertEquals(List.of(SoundEffect.WIN), heard(sounds));
+    @AfterEach
+    void closeGame() throws Exception {
+        fx(stage::close);
+    }
 
-        menuButton.fire();
-        assertEquals(List.of(), heard(sounds));
-        assertEquals("Unmute sound effects", gameButton.getAccessibleText());
-        assertTrue(gameButton.getItems().stream().allMatch(MenuItem::isDisable));
-        assertEquals(List.of(), heard(controller()), "the choice is remembered");
+    @ParameterizedTest
+    @EnumSource(value = KeyCode.class, names = {"ENTER", "SPACE"})
+    void theArrowsAndAKeyChooseAKindOfSound(KeyCode choose) throws Exception {
+        fx(() -> {
+            button.requestFocus();
+            button.show();
+        });
+        // The first kind, the dice, is marked when the window opens
+        fx(() -> press(KeyCode.DOWN));
+        fx(() -> press(choose));
+        fx(() -> {
+            assertEquals(List.of(SoundEffect.SIX, SoundEffect.WIN), heard(sounds), "only the steps are muted");
+            assertEquals(0, rolls, "a key for the window must not roll the dice");
+        });
+    }
 
-        gameButton.fire();
-        assertEquals(List.of(SoundEffect.WIN), heard(sounds), "the dice stay muted");
-        assertFalse(menuButton.getItems().getFirst().isDisable());
-        assertEquals(List.of(SoundEffect.WIN), heard(controller()));
+    @Test
+    void everyButtonShowsAndChangesTheSameChoices() throws Exception {
+        fx(() -> {
+            SoundButton menuButton = sounds.newButton();
+            ((CheckMenuItem) button.getItems().getFirst()).setSelected(false);
+            assertEquals(List.of(SoundEffect.STEP_RED, SoundEffect.WIN), heard(sounds));
+            menuButton.fire();
+            assertEquals(List.of(), heard(sounds));
+            assertEquals("Unmute sound effects", button.getAccessibleText());
+            assertTrue(button.getItems().stream().allMatch(MenuItem::isDisable));
+            assertEquals(List.of(), heard(controller()), "the choice is remembered");
+
+            button.fire();
+            assertEquals(List.of(SoundEffect.STEP_RED, SoundEffect.WIN), heard(sounds), "the dice stay muted");
+            assertFalse(menuButton.getItems().getFirst().isDisable());
+            assertEquals(List.of(SoundEffect.STEP_RED, SoundEffect.WIN), heard(controller()));
+        });
     }
 
     private SoundController controller() {
         return new SoundController((effect, semitones, gain) -> played.add(effect), folder.resolve("sounds.properties"));
     }
 
-    private List<SoundEffect> heard(SoundController sounds) {
+    private List<SoundEffect> heard(SoundController controller) {
         played.clear();
-        sounds.play(SoundEffect.SIX);
-        sounds.play(SoundEffect.WIN);
+        controller.play(SoundEffect.SIX);
+        controller.play(SoundEffect.STEP_RED);
+        controller.play(SoundEffect.WIN);
         return List.copyOf(played);
     }
 
-    /** Clicks a row of the open window as a mouse does. */
-    private static void click(MenuItem item) {
-        Node row = ((CustomMenuItem) item).getContent();
-        for (var type : List.of(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED)) {
-            row.fireEvent(new MouseEvent(type, 5, 5, 5, 5, MouseButton.PRIMARY, 1, false, false, false, false,
-                    true, false, false, true, false, true, null));
+    /** Presses a key as the keyboard does: it goes to the game's window, which passes it to an open menu first. */
+    private void press(KeyCode key) {
+        for (var type : List.of(KeyEvent.KEY_PRESSED, KeyEvent.KEY_RELEASED)) {
+            Event.fireEvent(stage.getScene().getFocusOwner(), new KeyEvent(type, "", "", key, false, false, false, false));
         }
+    }
+
+    private static void fx(Runnable action) throws Exception {
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                action.run();
+                done.complete(null);
+            } catch (Throwable failure) {
+                done.completeExceptionally(failure);
+            }
+        });
+        done.get(10, TimeUnit.SECONDS);
     }
 }

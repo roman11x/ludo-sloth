@@ -771,21 +771,30 @@
 .sound-button .menu-item {
     -fx-background-color: transparent;
     -fx-background-radius: 12;
-    -fx-padding: 0;
+    -fx-padding: 10 16 10 12;
 }
 
 .sound-button .menu-item:focused {
     -fx-background-color: -md-secondary-container;
 }
 
-.sound-row {
-    -fx-pref-width: 330;
-    -fx-padding: 4 12 4 12;
-}
-
-.sound-row > .label {
+.sound-button .menu-item > .label {
     -fx-font-size: 16px;
     -fx-text-fill: -md-on-surface;
+}
+
+.sound-button .check-menu-item > .left-container {
+    -fx-padding: 0 14 0 0;
+}
+
+.sound-button .check-menu-item > .left-container > .check {
+    -fx-background-color: transparent;
+    -fx-shape: "M 0 7 L 2 5 L 6 9 L 15 0 L 17 2 L 6 13 z";
+    -fx-padding: 6.5 8.5 6.5 8.5;
+}
+
+.sound-button .check-menu-item:checked > .left-container > .check {
+    -fx-background-color: -md-primary;
 }
 
 /* ---------- Player colour choices ---------- */
@@ -892,6 +901,19 @@
     -fx-pref-height: 36;
     -fx-padding: 0 12 0 12;
     -fx-font-size: 14px;
+}
+
+/* Leaves room in the bar for the player's name. */
+.ludo-board-screen:compact .ludo-elapsed-time {
+    -fx-font-size: 18px;
+}
+
+.ludo-board-screen:compact .sound-button > .label {
+    -fx-padding: 0 0 0 8;
+}
+
+.ludo-board-screen:compact .sound-button > .arrow-button {
+    -fx-padding: 0 8 0 4;
 }
 
 .ludo-board-screen:compact .ludo-button-primary {

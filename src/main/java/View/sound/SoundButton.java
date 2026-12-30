@@ -2,18 +2,13 @@ package View.sound;
 
 import java.util.Map;
 
-import View.material.MaterialSwitch;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
-import javafx.geometry.Pos;
 import javafx.scene.Group;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
-import javafx.scene.control.CustomMenuItem;
-import javafx.scene.control.Label;
 import javafx.scene.control.SplitMenuButton;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.shape.Arc;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Polygon;
@@ -36,8 +31,8 @@ public final class SoundButton extends SplitMenuButton {
         tooltip.textProperty().bind(accessibleTextProperty());
         setTooltip(tooltip);
         groups.forEach((group, heard) -> {
-            CustomMenuItem item = new CustomMenuItem(row(group.text(), heard), false);
-            item.setOnAction(event -> heard.set(!heard.get()));
+            CheckMenuItem item = new CheckMenuItem(group.text());
+            item.selectedProperty().bindBidirectional(heard);
             item.disableProperty().bind(on.not());
             getItems().add(item);
         });
@@ -48,21 +43,6 @@ public final class SoundButton extends SplitMenuButton {
     private void alignRight(ContextMenu window) {
         window.setAnchorLocation(PopupWindow.AnchorLocation.CONTENT_TOP_RIGHT);
         window.setAnchorX(localToScreen(getLayoutBounds()).getMaxX());
-    }
-
-    private static HBox row(String text, BooleanProperty heard) {
-        MaterialSwitch control = new MaterialSwitch(text);
-        control.selectedProperty().bind(heard);
-        // The whole row is pressed, by mouse or keyboard, so the switch must not answer as well
-        control.setMouseTransparent(true);
-        control.setFocusTraversable(false);
-        Label label = new Label(text);
-        label.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(label, Priority.ALWAYS);
-        HBox row = new HBox(24, label, control);
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.getStyleClass().add("sound-row");
-        return row;
     }
 
     /** Sound waves while the effects are on, a cross while they are muted. */
