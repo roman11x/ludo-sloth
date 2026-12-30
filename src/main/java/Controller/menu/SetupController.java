@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 
 import Controller.game.GameController;
 import Controller.game.ResultsController;
+import Controller.sound.SoundController;
 import Model.Difficulty;
 import Model.game.Game;
 import Model.player.Player;
@@ -26,16 +27,20 @@ public class SetupController {
     private final SetupView view = new SetupView();
     private boolean gameStarted;
     private final QuestionBank bank;
+    private final SoundController sounds;
 
     /**
      * @param showScreen puts a screen's root node into the application window
      * @param onBack what "Back to Main Menu" does
      * @param bank the question bank, loaded once at startup, that each new game asks from
+     * @param sounds plays the sounds of the game
      */
-    public SetupController(Consumer<Parent> showScreen, Runnable onBack, QuestionBank bank) {
+    public SetupController(Consumer<Parent> showScreen, Runnable onBack, QuestionBank bank,
+                           SoundController sounds) {
         this.showScreen = Objects.requireNonNull(showScreen, "showScreen");
         this.onBack = Objects.requireNonNull(onBack, "onBack");
         this.bank = bank;
+        this.sounds = Objects.requireNonNull(sounds, "sounds");
         view.setOnBack(onBack);
         view.setOnStartGame(this::startGame);
     }
@@ -56,20 +61,22 @@ public class SetupController {
         Game game = createGame(input.players(), difficulty, bank);
         view.clearValidationMessages();
         BoardView board = new BoardView();
-        GameController controller = new GameController(board, game);
+        board.addSoundButton(sounds.newButton());
+        GameController controller = new GameController(board, game, sounds);
         Runnable mainMenu = () -> {
             controller.stop();
             onBack.run();
         };
         Runnable newGame = () -> {
             controller.stop();
-            new SetupController(showScreen, onBack, bank).show();
+            new SetupController(showScreen, onBack, bank, sounds).show();
         };
         controller.setOnMainMenu(mainMenu);
         ResultsController results = new ResultsController(showScreen, mainMenu, newGame);
         results.showWhenOver(controller);
         gameStarted = true;
         showScreen.accept(board.getRoot());
+        board.getDiceView().focusRoll();
     }
 
     /** "Easy", "Medium" or "Hard" (any case) as the screen shows it; {@code null} for anything else. */

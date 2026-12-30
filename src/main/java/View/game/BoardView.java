@@ -8,9 +8,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.IntConsumer;
 
 import View.material.MaterialButton;
 import View.material.MaterialDialog;
+import View.sound.SoundButton;
 import View.material.MaterialShapes;
 import javafx.animation.Animation;
 import javafx.animation.Interpolator;
@@ -149,6 +151,7 @@ public class BoardView {
     private final BoardLayoutPane root;
     private final DiceView diceView = new DiceView();
     private final Button mainMenuButton = new MaterialButton(MAIN_MENU_TEXT, "ludo-button-secondary", "ludo-button-compact");
+    private final HBox topBar = new HBox(12);
     private final Label turnLine = new Label();
     private final Circle turnCircle = new Circle(TURN_CIRCLE_RADIUS);
     private final Label turnColour = new Label();
@@ -197,7 +200,7 @@ public class BoardView {
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox topBar = new HBox(12, turnBox, spacer, elapsedBox);
+        topBar.getChildren().addAll(turnBox, spacer, elapsedBox);
         topBar.setAlignment(Pos.CENTER_LEFT);
         topBar.getStyleClass().add("game-bar");
 
@@ -246,6 +249,11 @@ public class BoardView {
      */
     public Parent getRoot() {
         return root;
+    }
+
+    /** Puts the loudspeaker button at the end of the bar above the board. */
+    public void addSoundButton(SoundButton button) {
+        topBar.getChildren().add(button);
     }
 
     /**
@@ -386,6 +394,15 @@ public class BoardView {
      * @param onFinished called once after the piece has arrived on the final square (may be {@code null})
      */
     public void animatePiece(String colour, int number, List<GridStep> path, Runnable onFinished) {
+        animatePiece(colour, number, path, step -> { }, onFinished);
+    }
+
+    /**
+     * Like {@link #animatePiece(String, int, List, Runnable)}, and tells {@code onStep} whenever the
+     * piece reaches a square: 0 for the first square of {@code path}. If the computer is too slow to
+     * show every square, only the last one reached is reported.
+     */
+    public void animatePiece(String colour, int number, List<GridStep> path, IntConsumer onStep, Runnable onFinished) {
         if (path == null || path.isEmpty()) {
             throw new IllegalArgumentException("Movement path must contain at least one square");
         }
@@ -436,6 +453,8 @@ public class BoardView {
         PieceNode target = node;
         List<GridStep> stepsCopy = List.copyOf(path);
         Transition transition = new Transition() {
+            private int reachedSquares;
+
             {
                 setCycleDuration(Duration.millis((double) STEP_MILLIS * steps));
                 setInterpolator(Interpolator.LINEAR);
@@ -459,6 +478,10 @@ public class BoardView {
                 double r = radii[seg] + (radii[seg + 1] - radii[seg]) * local;
                 double gap = Math.abs(r - CASTLE_PIECE_RADIUS) < 0.5 ? CASTLE_RING_GAP : RING_GAP;
                 target.place(x, y, r, gap);
+                if ((int) progress > reachedSquares) {
+                    reachedSquares = (int) progress;
+                    onStep.accept(reachedSquares - 1);
+                }
             }
         };
         transition.setOnFinished(event -> {

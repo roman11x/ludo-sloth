@@ -25,6 +25,8 @@ import Model.player.PlayerColor;
 import Model.question.Question;
 import View.game.BoardView;
 import View.game.DiceView;
+import View.sound.SoundEffect;
+import View.sound.SoundPlayer;
 import javafx.scene.Parent;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -49,6 +51,7 @@ public class GameController implements GameListener {
     private final DiceView diceView;
     private final Timeline clock;
     private final SquareEffectController effects;
+    private final SoundPlayer sounds;
     private final MoveStepQueue moveQueue = new MoveStepQueue();
     private boolean pieceMoving;
     private boolean effectResolving;
@@ -65,6 +68,7 @@ public class GameController implements GameListener {
     // The turn being shown: who rolled what, and the message built from its notifications
     private Player roller;
     private TurnRoll roll;
+    private TurnRoll previousRoll; // the same player's roll before this one, or null
     private List<MoveCandidate> rolledMoves = List.of();
     private final StringBuilder turnText = new StringBuilder();
     // Set while the die animates: the turn already passed to this player
@@ -82,12 +86,20 @@ public class GameController implements GameListener {
         this(boardView, new Game(players(names, colours), Difficulty.EASY, List::of));
     }
 
+    /** Shows the given game on the board screen without sounds. */
+    public GameController(BoardView boardView, Game game) {
+        this(boardView, game, SoundPlayer.SILENT);
+    }
+
     /**
      * Shows the given game on the board screen and lets the players play it there.
+     *
+     * @param sounds plays the sounds of the game, each at the moment the player sees what it is about
      */
-    public GameController(BoardView boardView, Game game) {
+    public GameController(BoardView boardView, Game game, SoundPlayer sounds) {
         this.boardView = Objects.requireNonNull(boardView, "boardView");
         this.game = Objects.requireNonNull(game, "game");
+        this.sounds = Objects.requireNonNull(sounds, "sounds");
         this.boardSquares = BoardSquares.of(game.board(), game.routes());
         this.diceView = boardView.getDiceView();
         diceView.setOnRoll(this::roll);
@@ -116,7 +128,7 @@ public class GameController implements GameListener {
             game.addListener(this);
         }
         configureDiceMode(game.turnManager().isUltraBoostTurn(), game.difficulty() != Difficulty.EASY);
-        effects = new SquareEffectController(game, new SquareEffectDialogs(boardView.getRoot()),
+        effects = new SquareEffectController(game, new SquareEffectDialogs(boardView.getRoot(), sounds),
                 this::lockForEffect, this::unlockAfterEffect, false);
         WindowCloseGuard.register(boardView.getRoot(), this::requestLeaveGame);
     }
@@ -290,6 +302,7 @@ public class GameController implements GameListener {
     @Override
     public void rolled(Player player, TurnRoll roll) {
         if (stopped) return;
+        previousRoll = player == roller ? this.roll : null;
         roller = player;
         this.roll = roll;
         rolledMoves = game.legalMoves();
@@ -297,6 +310,7 @@ public class GameController implements GameListener {
         turnText.setLength(0);
         turnText.append(player.name()).append(" rolled ").append(roll.value()).append('.');
         diceRolling = true;
+        sounds.play(SoundEffect.DICE_ROLL);
         configureDiceMode(roll.ultraBoost(), roll.dice().hasSpecialDie());
         if (roll.dice().hasSpecialDie()) {
             diceView.showMediumResult(roll.value(), roll.dice().specialRoll(), roll.dice().distance(), this::afterRoll);
@@ -307,6 +321,7 @@ public class GameController implements GameListener {
         diceRolling = false;
         if (stopped) return;
         boardView.setMainMenuEnabled(canUseMainMenu());
+        GameSounds.forRoll(roll, previousRoll, !rolledMoves.isEmpty()).ifPresent(sounds::play);
         if (roll.cancelled()) {
             turnText.append(" That is a third 6 in a row, so it is cancelled.");
             showNextTurn(nextAfterRoll);
@@ -348,14 +363,15 @@ public class GameController implements GameListener {
     public void pieceMoved(Player player, MoveCandidate move) {
         if (stopped) return;
         enqueuePieceAnimation(move.piece(), gridPath(boardSquares, move.path()),
-                " " + player.name() + " moved piece " + move.piece().number() + ".");
+                " " + player.name() + " moved piece " + move.piece().number() + ".", GameSounds.forMove(game, move));
     }
 
     @Override
     public void pieceCaptured(Player owner, Piece piece, Position castleSlot) {
         if (stopped) return;
         enqueuePieceAnimation(piece, relocationPath(boardSquares, castleSlot),
-                " It captured " + owner.name() + "'s piece " + piece.number() + ", which goes back to the Castle.");
+                " It captured " + owner.name() + "'s piece " + piece.number() + ", which goes back to the Castle.",
+                GameSounds.Move.TO_CASTLE);
     }
 
     /**
@@ -363,7 +379,8 @@ public class GameController implements GameListener {
      * Roll is disabled; when it ends, {@code sentence} is added to the turn's message and the next
      * queued step starts.
      */
-    private void enqueuePieceAnimation(Piece piece, List<BoardView.GridStep> path, String sentence) {
+    private void enqueuePieceAnimation(Piece piece, List<BoardView.GridStep> path, String sentence,
+                                       GameSounds.Move sound) {
         String colour = DisplayNames.of(piece.color());
         int number = piece.number();
         moveQueue.enqueue(next -> {
@@ -373,8 +390,9 @@ public class GameController implements GameListener {
             diceView.setRollEnabled(false);
             boardView.setMainMenuEnabled(canUseMainMenu());
             boolean started = false;
+            if (sound.start() != null) sounds.play(sound.start());
             try {
-                boardView.animatePiece(colour, number, path, () -> {
+                boardView.animatePiece(colour, number, path, step -> playStep(sound, step, path.size()), () -> {
                     pieceMoving = false;
                     if (stopped) return;
                     turnText.append(sentence);
@@ -388,6 +406,14 @@ public class GameController implements GameListener {
                 }
             }
         });
+    }
+
+    private void playStep(GameSounds.Move sound, int step, int steps) {
+        if (step == steps - 1 && sound.landing() != null) {
+            sounds.play(sound.landing());
+        } else if (sound.step() != null) {
+            sounds.play(sound.step(), GameSounds.note(step, sound.backward()), GameSounds.gain(step));
+        }
     }
 
     @Override
@@ -472,6 +498,7 @@ public class GameController implements GameListener {
         moveQueue.enqueue(done -> {
             if (stopped) return;
             effects.gameOver(ranking);
+            sounds.play(SoundEffect.WIN);
             showGameOver(turnText.toString());
             done.run();
         });

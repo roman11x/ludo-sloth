@@ -1,6 +1,7 @@
 package View.menu;
 
 import View.material.MaterialButton;
+import View.sound.SoundButton;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -26,6 +27,7 @@ public class MainMenuView {
     private final Button historyButton;
     private final Button adminButton;
     private final Button appearanceButton;
+    private final StackPane card;
 
     /** Builds the Main Menu screen. */
     public MainMenuView() {
@@ -46,7 +48,7 @@ public class MainMenuView {
         VBox content = new VBox(titleBox, buttons);
         content.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         MenuArtwork artwork = new MenuArtwork();
-        StackPane card = new StackPane(artwork, content);
+        card = new StackPane(artwork, content);
         card.getStyleClass().add("menu-card");
         card.setMinSize(0, 0);
         // On the left beside the artwork, or centred when the window is too narrow for both
@@ -69,6 +71,13 @@ public class MainMenuView {
      */
     public Parent getRoot() {
         return root;
+    }
+
+    /** Puts the loudspeaker button in the top right corner. */
+    public void addSoundButton(SoundButton button) {
+        StackPane.setAlignment(button, Pos.TOP_RIGHT);
+        StackPane.setMargin(button, new Insets(16));
+        card.getChildren().add(button);
     }
 
     /**

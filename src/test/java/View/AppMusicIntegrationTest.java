@@ -6,6 +6,7 @@ import Controller.game.ResultsController;
 import Controller.menu.MainMenuController;
 import Controller.music.MusicController;
 import Controller.music.MusicService;
+import Controller.sound.SoundController;
 import Controller.theme.ThemeController;
 import Model.theme.BuiltInPalette;
 import Model.theme.ThemeSettings;
@@ -20,6 +21,7 @@ import Model.player.PlayerColor;
 import View.game.BoardView;
 import View.music.MusicPlayerView;
 import View.menu.MainMenuView;
+import View.sound.SoundPlayer;
 import javafx.animation.PauseTransition;
 import javafx.event.Event;
 import javafx.geometry.Bounds;
@@ -141,7 +143,8 @@ class AppMusicIntegrationTest {
         var bank = new BankController(folder.resolve("questions.enc"));
         fx(() -> {
             gameController.stop();
-            var menu = new MainMenuController(layout::showScreen, bank, theme);
+            var menu = new MainMenuController(layout::showScreen, bank, theme,
+                    new SoundController(SoundPlayer.SILENT, folder.resolve("sounds.properties")));
             menu.show();
             Parent menuRoot = layout.currentScreen();
             button(menuRoot, "Start New Game").fire();
@@ -402,7 +405,8 @@ class AppMusicIntegrationTest {
             music.addTracks(List.of(song));
             music.setVolume(0.37);
             List<Object> before = snapshotGame();
-            var menu = new MainMenuController(layout::showScreen, bank, theme);
+            var menu = new MainMenuController(layout::showScreen, bank, theme,
+                    new SoundController(SoundPlayer.SILENT, folder.resolve("sounds.properties")));
             menu.show();
             button(layout.currentScreen(), "Appearance").fire();
             layout.applyCss();
