@@ -44,9 +44,9 @@ The game makes the sounds itself. To replace one with a recording, add a WAV fil
 `View/sound/SoundEffect.java`, such as `src/main/resources/sounds/dice_roll.wav`, and build the game.
 
 ## Master Sloth
-The old master sleeps beside the board. He kicks captured pieces home and bows to the winner, and when you click him he
-shares a fact from the course. The facts are lines of `src/main/resources/sloth/facts.txt`. A narrow window has no
-room for him beside the board, but he still comes to kick.
+The old master sleeps beside the board. He kicks captured pieces home, holds the gift at a surprise and bows to the
+winner, and when you click him he shares a fact from the course. The facts are lines of
+`src/main/resources/sloth/facts.txt`. A narrow window has no room for him beside the board, but he still comes to kick.
 
 ## Question bank
 Medium and Hard games ask questions from an encrypted file, `Ludo Sloth/questions.enc`, in the same folder.

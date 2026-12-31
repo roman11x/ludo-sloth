@@ -23,6 +23,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -68,6 +69,7 @@ public class SurpriseView {
     private final VBox body = new VBox(10);
     private final Label status = new Label();
     private final Button continueButton = new MaterialButton("Continue", "ludo-button-primary", "ludo-button-compact");
+    private final SlothGift gift = new SlothGift();
     private final Map<Integer, Button> numberedOptions = new HashMap<>(); // number key -> choice
     private final Set<KeyCode> heldKeys = new HashSet<>();
     private Stage stage;
@@ -105,10 +107,12 @@ public class SurpriseView {
         continueButton.setDefaultButton(true);
         continueButton.managedProperty().bind(continueButton.visibleProperty());
         continueButton.setOnAction(event -> finish());
-        HBox continueRow = new HBox(continueButton);
-        continueRow.setAlignment(Pos.CENTER_RIGHT);
+        BorderPane bottomRow = new BorderPane();
+        bottomRow.setLeft(gift);
+        bottomRow.setRight(continueButton);
+        BorderPane.setAlignment(continueButton, Pos.BOTTOM_RIGHT);
 
-        content.getChildren().addAll(scroll, status, continueRow);
+        content.getChildren().addAll(scroll, status, bottomRow);
         content.getStyleClass().add("surprise-dialog");
         content.setMinWidth(WIDTH);
         content.setPrefWidth(WIDTH);
@@ -335,6 +339,7 @@ public class SurpriseView {
             // Nothing that acts is focused at first, so a stray Space or Enter does nothing
             content.requestFocus();
         });
+        gift.open();
         stage.show();
     }
 

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -24,7 +25,10 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 
 /** Watches Master Sloth on a real game screen (opt in with {@code -Dsloth.fx.tests=true}). */
 @Timeout(30)
@@ -48,10 +52,16 @@ class SlothUiTest {
             view.showBoard(GRID, List.of(new BoardSquare(0, 0, "castle", "Red", null, null),
                     new BoardSquare(6, 10, "path", null, null, null), new BoardSquare(6, 11, "path", null, null, null)));
             view.showPiece("Red", 1, 6, 10);
+            // The board keeps this size even if the desktop gives the window another one
+            Region screen = (Region) view.getRoot();
+            screen.setManaged(false);
+            screen.resize(1200, 700);
             stage = new Stage();
-            stage.setScene(new Scene(view.getRoot(), 1024, 700));
+            stage.setScene(new Scene(new Pane(screen), 1200, 700));
             stage.getScene().getStylesheets().add(BoardView.class.getResource("/View/ludo.css").toExternalForm());
             stage.show();
+            screen.applyCss();
+            screen.layout();
         });
     }
 
@@ -132,6 +142,30 @@ class SlothUiTest {
             view.animatePiece("Red", 1, List.of(new GridStep(6, 11)), null);
             assertFalse(kicker().isVisible());
         });
+    }
+
+    @Test
+    void opensAGiftInTheSurpriseWindow() throws Exception {
+        CompletableFuture<Void> opened = new CompletableFuture<>();
+        SurpriseView[] surprise = new SurpriseView[1];
+        fx(() -> {
+            surprise[0] = new SurpriseView();
+            surprise[0].showLoseNextTurn(view.getRoot(), "Maya", null);
+            ImageView gift = (ImageView) Window.getWindows().stream()
+                    .map(window -> window.getScene().lookup(".sloth-gift"))
+                    .filter(Objects::nonNull).findFirst().orElseThrow();
+            assertTrue(gift.getImage().getUrl().endsWith("gift_closed.png"));
+            gift.imageProperty().addListener((obs, old, image) -> {
+                if (image.getUrl().endsWith("gift_open.png")) {
+                    opened.complete(null);
+                }
+            });
+        });
+        try {
+            opened.get(5, TimeUnit.SECONDS);
+        } finally {
+            fx(surprise[0]::close);
+        }
     }
 
     @Test

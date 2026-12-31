@@ -105,8 +105,10 @@ class BoardLayoutPaneTest {
 
     @ParameterizedTest
     @CsvSource({
-            // The window the application opens with, a laptop at 125 %, and Full HD, less the music bar
-            "1024, 580",
+            // The window the application opens with on a Full HD screen and on a smaller one, then a
+            // full-screen laptop at 125 % and Full HD, all less the music bar
+            "1200, 707",
+            "1200, 580",
             "1536, 660",
             "1920, 866"})
     void masterSlothKeepsHisPlaceAndSizeWhateverTheTurnShows(double width, double height) {
