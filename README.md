@@ -18,7 +18,7 @@
 ![Fedora](https://img.shields.io/badge/Fedora-x64-51A2DA?logo=fedora&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black)
 
-[Download](#download-and-start) · [How to play](#how-to-play) · [Features](#features) · [Build from source](#build-from-source)
+[Download](#download-and-start) · [How to play](#how-to-play) · [Features](#features) · [Build from source](#build-from-source) · [Development](#development-and-quality-assurance)
 
 <img src="docs/images/hard-game.png" alt="A Hard game, with Master Sloth sharing a fact from the course" width="760">
 
@@ -35,7 +35,7 @@ at the University of Haifa, 2026–27.
 
 | System | How |
 |---|---|
-| Windows | Double-click the JAR. Its folder path must have English letters only, or the game won't start |
+| Windows | Double-click the JAR. Avoid Hebrew and other non-English letters in its folder path, or the game may not start |
 | macOS (Apple Silicon) | Double-click the JAR. The first time, macOS blocks it: open System Settings → Privacy & Security and click "Open Anyway" |
 | Linux | Run `java -jar ludo-1.0.0.jar` in the JAR's folder |
 
@@ -51,7 +51,7 @@ Bring all four of your pieces from the Castle to the Finish before the others do
 | Medium | 17 × 17, with an outer path | Standard and Boost | Questions and surprises |
 | Hard | 19 × 19, with three paths | Standard and UltraBoost | Questions and surprises |
 
-- **Leave the Castle** by rolling a 6.
+- **Leave the Castle** by rolling a 6 on the standard die. The other dice don't count for this.
 - **Capture** an opponent's piece by landing on it. Pieces on squares with a star are safe.
 - **Answer a question** correctly to move forward. A wrong answer moves you back.
 
@@ -66,6 +66,8 @@ Bring all four of your pieces from the Castle to the Finish before the others do
 - **Master Sloth** sleeps beside the board. He kicks captured pieces home, holds the gift at a surprise and bows to the
   winner. Click him for a fact from the course.
 - **Themes:** three palettes, colours taken from your wallpaper, and a dark theme.
+- **Enlarged pieces:** when the pieces on a shared square are too small to read, point at them, or reach one with `Tab`,
+  to see them enlarged.
 - **Sound effects** in four groups that you can turn off separately.
 - **Music player** for your own MP3 files.
 - **Question administration:** add, edit and delete questions behind a password.
@@ -83,7 +85,7 @@ You need a JDK, version 21 or newer. The Maven Wrapper downloads Maven for you. 
 
 ```sh
 ./mvnw javafx:run    # runs the game without building a JAR
-./mvnw test          # runs the unit tests
+./mvnw test          # runs the default test suite
 ./mvnw package       # builds target/ludo-1.0.0.jar
 ```
 
@@ -95,7 +97,19 @@ The code follows MVC, and each package is divided by feature:
 | `View` | The screens, the stylesheet and the sounds |
 | `Controller` | Connects the two |
 
-Every change reaches `main` through a pull request with passing tests and a teammate's approval.
+## Development and quality assurance
+
+- **Branches and reviews:** we work on separate branches. A change reaches `main` through a
+  [pull request](https://github.com/roman11x/ludo-sloth/pulls?q=is%3Apr+is%3Amerged), and branch protection requires
+  passing tests and a teammate's approval.
+- **Automatic tests:** a [GitHub Actions workflow](.github/workflows/tests.yml) runs our [JUnit tests](src/test) on every
+  pull request to `main` and again after merging. The
+  [run history](https://github.com/roman11x/ludo-sloth/actions/workflows/tests.yml) is public.
+- **Same build everywhere:** the Maven Wrapper gives every computer and GitHub the same version of Maven.
+- **Window and audio tests** run separately, because they need a display. The command is at the end of
+  [Good to know](#good-to-know).
+- **Regression checks:** before splitting up the main game class, we recorded complete games with fixed seeds. Afterwards
+  we replayed them and [every move matched](https://github.com/roman11x/ludo-sloth/pull/74).
 
 ## Good to know
 
