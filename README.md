@@ -3,7 +3,7 @@
 Educational Ludo game, Software Engineering course project (University of Haifa).
 Built with Java 21 and JavaFX.
 
-Version 0.3.0 (Iteration 3) has the Easy, Medium and Hard difficulties. Medium adds an outer path, the Boost die,
+Version 1.0.0 (final version) has the Easy, Medium and Hard difficulties. Medium adds an outer path, the Boost die,
 question squares and surprise squares. Hard adds the largest board, with three paths and the UltraBoost die.
 An administrator can manage the questions from the main menu.
 
@@ -13,16 +13,16 @@ An administrator can manage the questions from the main menu.
 - Macs: Apple Silicon only (Intel Macs are not supported in this version)
 
 ## Download
-Get `ludo-0.3.0.jar` from the [Releases](../../releases) page.
+Get `ludo-1.0.0.jar` from the [Releases](../../releases) page.
 
 ## How to start
 | System | How |
 |---|---|
 | Windows | Double-click the JAR |
 | macOS | Double-click the JAR. The first time, macOS blocks it: open System Settings → Privacy & Security and click "Open Anyway" |
-| Linux | Run `java -jar ludo-0.3.0.jar` in the JAR's folder |
+| Linux | Run `java -jar ludo-1.0.0.jar` in the JAR's folder |
 
-`java -jar ludo-0.3.0.jar` works on every system.
+`java -jar ludo-1.0.0.jar` works on every system.
 
 ## Game history
 Finished games are saved to `Ludo Sloth/history.csv` in your home folder
@@ -64,7 +64,7 @@ If the question bank file is restored (see above), the initial password is resto
 
 ## Building from source
 ```
-./mvnw package       # builds target/ludo-0.3.0.jar
+./mvnw package       # builds target/ludo-1.0.0.jar
 ./mvnw test          # runs the unit tests
 ./mvnw javafx:run    # runs the game without building a JAR
 ```
