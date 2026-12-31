@@ -8,7 +8,7 @@ import javafx.scene.layout.Region;
 /**
  * Arranges the parts of the game screen so the whole board is always visible (UI-016): the bar at
  * the top, the board, and the side panel's dice, messages and Main Menu button, with Master Sloth in the
- * space that is left under them.
+ * free space to the right of them.
  * <p>
  * There are four {@linkplain Arrangement arrangements}, chosen only from the window's size and the
  * board's grid, so the screen never rearranges itself while a turn is played. When the room runs
@@ -69,8 +69,10 @@ final class BoardLayoutPane extends Region {
     private static final double MIN_SLIM_WIDTH = 136;
     private static final double BELOW_HEIGHT = 236;
     private static final double BELOW_DICE_WIDTH = 230;
-    private static final double SLOTH_HEIGHT_RATIO = 0.75;
-    private static final double MIN_SLOTH_HEIGHT = 90;
+    // Master Sloth, whose size depends only on the window
+    private static final double SLOTH_PART_OF_BOARD = 0.4;
+    private static final double MIN_SLOTH_WIDTH = 60;
+    private static final double MAX_SLOTH_WIDTH = 250;
 
     /**
      * The space around and between the parts.
@@ -241,10 +243,11 @@ final class BoardLayoutPane extends Region {
         place(dice, sideLeft, top, plan.sideWidth(), diceHeight);
         double below = top + diceHeight + sideGap;
         stack(sideLeft, below, plan.sideWidth(), top + roomHigh - below, sideGap, false);
-        double buttonBottom = menuButton.getLayoutY() + menuButton.getHeight();
-        double slothHeight = Math.min(plan.sideWidth() * SLOTH_HEIGHT_RATIO, top + roomHigh - buttonBottom - gap);
-        sloth.setVisible(slothHeight >= MIN_SLOTH_HEIGHT);
-        place(sloth, sideLeft, top + roomHigh - slothHeight, plan.sideWidth(), slothHeight);
+
+        double slothWidth = Math.min(left - gap - padding, MAX_SLOTH_WIDTH);
+        double slothHeight = boardSize * SLOTH_PART_OF_BOARD;
+        sloth.setVisible(slothWidth >= MIN_SLOTH_WIDTH);
+        place(sloth, left + wide + gap, top + roomHigh - slothHeight, slothWidth, slothHeight);
     }
 
     /**

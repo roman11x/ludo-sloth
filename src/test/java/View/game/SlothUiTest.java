@@ -18,10 +18,12 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import View.game.BoardView.BoardSquare;
 import View.game.BoardView.GridStep;
 import javafx.application.Platform;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.image.ImageView;
 import javafx.stage.Stage;
 
 /** Watches Master Sloth on a real game screen (opt in with {@code -Dsloth.fx.tests=true}). */
@@ -59,22 +61,69 @@ class SlothUiTest {
     }
 
     @Test
-    void kicksAPieceThatIsSentToItsCastleAndGoesBackToHisPlace() throws Exception {
-        CompletableFuture<Void> finished = new CompletableFuture<>();
+    void hisFootHitsThePieceBeforeItLeaves() throws Exception {
+        CompletableFuture<Void> hit = new CompletableFuture<>();
+        CompletableFuture<Void> back = new CompletableFuture<>();
         fx(() -> {
             view.animatePiece("Red", 1, List.of(new GridStep(0, 0)), null);
             assertTrue(kicker().isVisible());
             assertFalse(figure().isVisible(), "He is in two places at once");
-            figure().visibleProperty().addListener((obs, old, back) -> finished.complete(null));
+            piece().boundsInParentProperty().addListener((obs, old, moved) -> {
+                if (!hit.isDone()) {
+                    check(hit, () -> {
+                        assertEquals(0, kicker().getTranslateX(), 1, "The piece left before the kick arrived");
+                        double cell = kicker().getParent().getLayoutBounds().getWidth() / GRID;
+                        Bounds kick = kicker().getBoundsInParent();
+                        // Mirrored, because the square is in the right half of the board
+                        assertEquals(10.5 * cell, kick.getMaxX() - SlothView.FOOT_X * kick.getWidth(), 1);
+                        assertEquals(6.5 * cell, kick.getMinY() + SlothView.FOOT_Y * kick.getHeight(), 1);
+                    });
+                }
+            });
+            figure().visibleProperty().addListener((obs, old, visible) -> back.complete(null));
         });
-        Thread.sleep(200);
-        fx(() -> {
-            // The square he was sent from: column 10, row 6
-            double cell = kicker().getParent().getLayoutBounds().getWidth() / GRID;
-            assertTrue(kicker().getBoundsInParent().contains(10.5 * cell, 6.5 * cell));
-        });
-        finished.get(5, TimeUnit.SECONDS);
+        hit.get(5, TimeUnit.SECONDS);
+        back.get(5, TimeUnit.SECONDS);
         fx(() -> assertFalse(kicker().isVisible()));
+    }
+
+    @Test
+    void theKickWaitsWithThePiece() throws Exception {
+        CompletableFuture<Void> arrived = new CompletableFuture<>();
+        CompletableFuture<Void> back = new CompletableFuture<>();
+        fx(() -> {
+            figure().visibleProperty().addListener((obs, old, visible) -> {
+                if (visible) {
+                    back.complete(null);
+                }
+            });
+            view.animatePiece("Red", 1, List.of(new GridStep(0, 0)), () -> arrived.complete(null));
+            assertTrue(view.pauseAnimation());
+        });
+        // Longer than the whole kick
+        Thread.sleep(1000);
+        fx(() -> {
+            assertTrue(kicker().isVisible());
+            assertFalse(arrived.isDone());
+            view.resumeAnimation();
+        });
+        arrived.get(5, TimeUnit.SECONDS);
+        back.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void bowsToTheWinner() throws Exception {
+        CompletableFuture<Void> bowed = new CompletableFuture<>();
+        fx(() -> {
+            ImageView picture = (ImageView) figure().getGraphic();
+            picture.imageProperty().addListener((obs, old, image) -> {
+                if (image.getUrl().endsWith("bow_5.png")) {
+                    bowed.complete(null);
+                }
+            });
+            view.showWinner("Maya", "Red");
+        });
+        bowed.get(5, TimeUnit.SECONDS);
     }
 
     @Test
@@ -86,7 +135,7 @@ class SlothUiTest {
     }
 
     @Test
-    void saysAFactWhenAsked() throws Exception {
+    void saysAFactUntilItIsClosed() throws Exception {
         fx(() -> {
             view.setFacts(() -> "Sweep the temple often.");
             Label bubble = (Label) view.getRoot().lookup(".sloth-bubble");
@@ -94,6 +143,8 @@ class SlothUiTest {
             figure().fire();
             assertTrue(bubble.isVisible());
             assertEquals("Sweep the temple often.", bubble.getText());
+            view.closeFact();
+            assertFalse(bubble.isVisible());
         });
     }
 
@@ -105,16 +156,22 @@ class SlothUiTest {
         return view.getRoot().lookup(".sloth-kick");
     }
 
+    private Node piece() {
+        return view.getRoot().lookup(".board-piece");
+    }
+
     private static void fx(Runnable action) throws Exception {
         CompletableFuture<Void> done = new CompletableFuture<>();
-        Platform.runLater(() -> {
-            try {
-                action.run();
-                done.complete(null);
-            } catch (Throwable failure) {
-                done.completeExceptionally(failure);
-            }
-        });
+        Platform.runLater(() -> check(done, action));
         done.get(10, TimeUnit.SECONDS);
+    }
+
+    private static void check(CompletableFuture<Void> done, Runnable action) {
+        try {
+            action.run();
+            done.complete(null);
+        } catch (Throwable failure) {
+            done.completeExceptionally(failure);
+        }
     }
 }

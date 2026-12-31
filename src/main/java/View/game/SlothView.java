@@ -23,13 +23,13 @@ import javafx.util.Duration;
 
 /**
  * Master Sloth, who sleeps standing beside the board. He kicks captured pieces home without waking
- * up, bows to the winner, and shares a fact when he is clicked. He never delays the game.
+ * up, bows to the winner, and shares a fact when he is clicked.
  */
 final class SlothView extends Region {
 
     /**
-     * His pictures, such as {@code sloth/one_eye.png}, all of one shape and with his feet in the same place.
-     * Those of the kick are half the size, so that they stay smooth on a small board.
+     * His pictures, such as {@code sloth/one_eye.png}, with his feet in the same place. The two of the
+     * kick are wider, and half the size so that they stay smooth on a small board.
      */
     private enum Pose {
         ASLEEP, ONE_EYE, JUMP, KICK, BOW_1, BOW_2, BOW_3, BOW_4, BOW_5;
@@ -38,11 +38,15 @@ final class SlothView extends Region {
                 "/sloth/" + name().toLowerCase(Locale.ROOT) + ".png").toExternalForm());
     }
 
+    /** From the start of a kick until his foot hits the piece. */
+    static final Duration KICK_ARRIVAL = Duration.millis(90);
+
     // The kick, as parts of the board and of the picture. His foot is the point that hits the piece
     private static final double KICK_HEIGHT = 0.3;
-    private static final double FOOT_X = 0.15;
-    private static final double FOOT_Y = 0.69;
+    static final double FOOT_X = 0.15;
+    static final double FOOT_Y = 0.69;
     private static final double RUN_UP = 0.3;
+    private static final double MIN_BUBBLE_WIDTH = 180;
 
     private final ImageView master = new ImageView();
     private final Button figure = new Button(null, master);
@@ -68,7 +72,7 @@ final class SlothView extends Region {
         bubble.getStyleClass().add("sloth-bubble");
         bubble.setWrapText(true);
         bubble.setVisible(false);
-        bubble.setOnMouseClicked(event -> stopSpeaking());
+        bubble.setOnMouseClicked(event -> closeBubble());
         getChildren().addAll(figure, bubble);
 
         kicker.getStyleClass().add("sloth-kick");
@@ -82,7 +86,7 @@ final class SlothView extends Region {
         breathing.setAutoReverse(true);
         breathing.setCycleCount(Animation.INDEFINITE);
         sleeping.setCycleCount(Animation.INDEFINITE);
-        speaking.setOnFinished(event -> stopSpeaking());
+        speaking.setOnFinished(event -> closeBubble());
         for (Pose pose : EnumSet.range(Pose.BOW_1, Pose.BOW_5)) {
             bowing.getKeyFrames().add(pose(master, pose, 130 * (pose.ordinal() - Pose.BOW_1.ordinal())));
         }
@@ -120,10 +124,13 @@ final class SlothView extends Region {
         });
     }
 
-    private void stopSpeaking() {
-        speaking.stop();
-        bubble.setVisible(false);
-        sleeping.playFromStart();
+    /** Goes back to sleep if he was saying a fact. */
+    void closeBubble() {
+        if (bubble.isVisible()) {
+            speaking.stop();
+            bubble.setVisible(false);
+            sleeping.playFromStart();
+        }
     }
 
     /** Appears on the board and kicks the piece at this point, from the side with more room. */
@@ -140,7 +147,7 @@ final class SlothView extends Region {
         kicking.getKeyFrames().setAll(
                 pose(kicker, Pose.KICK, 0, new KeyValue(kicker.translateXProperty(), away),
                         new KeyValue(kicker.opacityProperty(), 1)),
-                new KeyFrame(Duration.millis(90), new KeyValue(kicker.translateXProperty(), 0, Interpolator.EASE_OUT)),
+                new KeyFrame(KICK_ARRIVAL, new KeyValue(kicker.translateXProperty(), 0, Interpolator.EASE_OUT)),
                 pose(kicker, Pose.JUMP, 420, new KeyValue(kicker.translateXProperty(), 0),
                         new KeyValue(kicker.opacityProperty(), 1)),
                 new KeyFrame(Duration.millis(600), new KeyValue(kicker.translateXProperty(), away, Interpolator.EASE_IN),
@@ -148,6 +155,16 @@ final class SlothView extends Region {
         figure.setVisible(false);
         kicker.setVisible(true);
         kicking.play();
+    }
+
+    void pauseKick() {
+        kicking.pause();
+    }
+
+    void resumeKick() {
+        if (kicking.getStatus() == Animation.Status.PAUSED) {
+            kicking.play();
+        }
     }
 
     /** Bows to the winner. He has nothing more to say in this game. */
@@ -166,7 +183,8 @@ final class SlothView extends Region {
     @Override
     protected void layoutChildren() {
         figure.resizeRelocate(0, 0, getWidth(), getHeight());
-        double bubbleHeight = bubble.prefHeight(getWidth());
-        bubble.resizeRelocate(0, -bubbleHeight, getWidth(), bubbleHeight);
+        double bubbleWidth = Math.max(MIN_BUBBLE_WIDTH, getWidth());
+        double bubbleHeight = bubble.prefHeight(bubbleWidth);
+        bubble.resizeRelocate(getWidth() - bubbleWidth, -bubbleHeight, bubbleWidth, bubbleHeight);
     }
 }

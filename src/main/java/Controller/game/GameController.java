@@ -296,6 +296,7 @@ public class GameController implements GameListener {
             return;
         }
         boardView.setMainMenuEnabled(false);
+        boardView.closeFact();
         game.roll();
     }
 

@@ -264,6 +264,11 @@ public class BoardView {
         sloth.setFacts(facts);
     }
 
+    /** Closes the fact Master Sloth is saying, if any. */
+    public void closeFact() {
+        sloth.closeBubble();
+    }
+
     /**
      * Returns the dice area shown beside the board, so a controller can attach the roll action.
      */
@@ -395,6 +400,7 @@ public class BoardView {
      * Moves a piece along {@code path} at {@value #STEP_MILLIS} ms per square, regardless of cause
      * or direction (PER-003), then runs {@code onFinished}. A single-square path is animated as one
      * {@value #STEP_MILLIS} ms relocation step without inventing intermediate squares.
+     * A piece sent to a Castle leaves when Master Sloth's kick arrives.
      *
      * @param colour     "Red", "Green", "Yellow" or "Blue"
      * @param number     the piece number (1 to 4)
@@ -502,12 +508,13 @@ public class BoardView {
                 onFinished.run();
             }
         });
-        pieceAnimation = transition;
-        transition.play();
         if (castleAt(destination.row(), destination.column()) >= 0) {
             Point2D piece = boardHolder.sceneToLocal(pieceLayer.localToScene(xs[0], ys[0]));
             sloth.kick(piece.getX(), piece.getY(), boardHolder.getWidth());
+            transition.setDelay(SlothView.KICK_ARRIVAL);
         }
+        pieceAnimation = transition;
+        transition.play();
     }
 
     /** Pauses a running piece movement while a modal leave-game confirmation is open. */
@@ -516,6 +523,7 @@ public class BoardView {
             return false;
         }
         pieceAnimation.pause();
+        sloth.pauseKick();
         return true;
     }
 
@@ -523,6 +531,7 @@ public class BoardView {
     public void resumeAnimation() {
         if (pieceAnimation != null && pieceAnimation.getStatus() == Animation.Status.PAUSED) {
             pieceAnimation.play();
+            sloth.resumeKick();
         }
     }
 
