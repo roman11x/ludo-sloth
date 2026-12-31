@@ -7,7 +7,8 @@ import javafx.scene.layout.Region;
 
 /**
  * Arranges the parts of the game screen so the whole board is always visible (UI-016): the bar at
- * the top, the board, and the side panel's dice, messages and Main Menu button.
+ * the top, the board, and the side panel's dice, messages and Main Menu button, with Master Sloth in the
+ * free space to the right of them.
  * <p>
  * There are four {@linkplain Arrangement arrangements}, chosen only from the window's size and the
  * board's grid, so the screen never rearranges itself while a turn is played. When the room runs
@@ -68,6 +69,10 @@ final class BoardLayoutPane extends Region {
     private static final double MIN_SLIM_WIDTH = 136;
     private static final double BELOW_HEIGHT = 236;
     private static final double BELOW_DICE_WIDTH = 230;
+    // Master Sloth, whose size depends only on the window
+    private static final double SLOTH_PART_OF_BOARD = 0.4;
+    private static final double MIN_SLOTH_WIDTH = 60;
+    private static final double MAX_SLOTH_WIDTH = 250;
 
     /**
      * The space around and between the parts.
@@ -107,6 +112,7 @@ final class BoardLayoutPane extends Region {
     private final Region dice;
     private final Region messages;
     private final Region menuButton;
+    private final Region sloth;
     private final Consumer<Arrangement> onArranged;
     private int gridSize = 1;
     private Plan plan;
@@ -116,15 +122,16 @@ final class BoardLayoutPane extends Region {
      *                   their full and compact forms
      */
     BoardLayoutPane(Region bar, Region board, Region dice, Region messages, Region menuButton,
-                    Consumer<Arrangement> onArranged) {
+                    Region sloth, Consumer<Arrangement> onArranged) {
         this.bar = bar;
         this.board = board;
         this.dice = dice;
         this.messages = messages;
         this.menuButton = menuButton;
+        this.sloth = sloth;
         this.onArranged = onArranged;
         // Also the order in which Tab visits them
-        getChildren().addAll(bar, board, dice, messages, menuButton);
+        getChildren().addAll(bar, board, dice, messages, menuButton, sloth);
     }
 
     /** Sets the rows and columns of the board, which decide how small it may get. */
@@ -221,6 +228,7 @@ final class BoardLayoutPane extends Region {
             place(dice, padding, panelTop, BELOW_DICE_WIDTH, BELOW_HEIGHT);
             double messagesLeft = padding + BELOW_DICE_WIDTH + gap;
             stack(messagesLeft, panelTop, getWidth() - padding - messagesLeft, BELOW_HEIGHT, gap, true);
+            sloth.setVisible(false);
             return;
         }
 
@@ -235,6 +243,11 @@ final class BoardLayoutPane extends Region {
         place(dice, sideLeft, top, plan.sideWidth(), diceHeight);
         double below = top + diceHeight + sideGap;
         stack(sideLeft, below, plan.sideWidth(), top + roomHigh - below, sideGap, false);
+
+        double slothWidth = Math.min(left - gap - padding, MAX_SLOTH_WIDTH);
+        double slothHeight = boardSize * SLOTH_PART_OF_BOARD;
+        sloth.setVisible(slothWidth >= MIN_SLOTH_WIDTH);
+        place(sloth, left + wide + gap, top + roomHigh - slothHeight, slothWidth, slothHeight);
     }
 
     /**

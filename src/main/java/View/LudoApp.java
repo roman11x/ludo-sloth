@@ -36,7 +36,7 @@ import javafx.stage.Window;
  * The JavaFX application: creates the primary window and shows the first scene.
  */
 public class LudoApp extends Application {
-    private static final double START_WIDTH = 1024;
+    private static final double START_WIDTH = 1200;
     private static final double START_HEIGHT = 700;
     private static final double MUSIC_BAR_HEIGHT = 136;
 

@@ -10,6 +10,7 @@ import Controller.game.GameController;
 import Controller.game.ResultsController;
 import Controller.sound.SoundController;
 import Model.Difficulty;
+import Model.fact.CourseFacts;
 import Model.game.Game;
 import Model.player.Player;
 import Model.player.PlayerColor;
@@ -62,6 +63,7 @@ public class SetupController {
         view.clearValidationMessages();
         BoardView board = new BoardView();
         board.addSoundButton(sounds.newButton());
+        board.setFacts(new CourseFacts()::next);
         GameController controller = new GameController(board, game, sounds);
         Runnable mainMenu = () -> {
             controller.stop();

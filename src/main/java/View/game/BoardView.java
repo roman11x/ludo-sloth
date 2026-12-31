@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 
 import View.material.MaterialButton;
 import View.material.MaterialDialog;
@@ -21,6 +22,7 @@ import javafx.beans.binding.Bindings;
 import javafx.beans.binding.DoubleBinding;
 import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
+import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.Group;
 import javafx.scene.Parent;
@@ -160,6 +162,7 @@ public class BoardView {
     private final Label message = new Label();
     private final Pane pieceLayer = new Pane();
     private final StackPane boardHolder = new StackPane();
+    private final SlothView sloth = new SlothView();
     private final CrowdedSquarePreview crowdedPreview = new CrowdedSquarePreview(boardHolder, this::piecesOn);
     // Per colour, from the squares shown: its Castle (null if the board has none) and that
     // Castle's top-left square {row, column}
@@ -229,7 +232,7 @@ public class BoardView {
         mainMenuButton.setDisable(true);
 
         root = new BoardLayoutPane(topBar, boardHolder, (Region) diceView.getRoot(), messageBox, mainMenuButton,
-                this::arranged);
+                sloth, this::arranged);
         root.getStyleClass().addAll("ludo-setup", "ludo-board-screen");
     }
 
@@ -254,6 +257,16 @@ public class BoardView {
     /** Puts the loudspeaker button at the end of the bar above the board. */
     public void addSoundButton(SoundButton button) {
         topBar.getChildren().add(button);
+    }
+
+    /** @param facts gives what Master Sloth says each time the player clicks him */
+    public void setFacts(Supplier<String> facts) {
+        sloth.setFacts(facts);
+    }
+
+    /** Closes the fact Master Sloth is saying, if any. */
+    public void closeFact() {
+        sloth.closeBubble();
     }
 
     /**
@@ -343,7 +356,7 @@ public class BoardView {
         root.setGridSize(gridSize);
         crowdedPreview.setGridSize(gridSize);
         Pane board = buildBoard(List.copyOf(byPosition.values()));
-        boardHolder.getChildren().setAll(new Group(board), crowdedPreview);
+        boardHolder.getChildren().setAll(new Group(board), sloth.kicker(), crowdedPreview);
         DoubleBinding scale = Bindings.createDoubleBinding(
                 () -> Math.max(0.05, Math.min(boardHolder.getWidth(), boardHolder.getHeight()) / boardSize),
                 boardHolder.widthProperty(), boardHolder.heightProperty());
@@ -387,6 +400,7 @@ public class BoardView {
      * Moves a piece along {@code path} at {@value #STEP_MILLIS} ms per square, regardless of cause
      * or direction (PER-003), then runs {@code onFinished}. A single-square path is animated as one
      * {@value #STEP_MILLIS} ms relocation step without inventing intermediate squares.
+     * A piece sent to a Castle leaves when Master Sloth's kick arrives.
      *
      * @param colour     "Red", "Green", "Yellow" or "Blue"
      * @param number     the piece number (1 to 4)
@@ -494,6 +508,11 @@ public class BoardView {
                 onFinished.run();
             }
         });
+        if (castleAt(destination.row(), destination.column()) >= 0) {
+            Point2D piece = boardHolder.sceneToLocal(pieceLayer.localToScene(xs[0], ys[0]));
+            sloth.kick(piece.getX(), piece.getY(), boardHolder.getWidth());
+            transition.setDelay(SlothView.KICK_ARRIVAL);
+        }
         pieceAnimation = transition;
         transition.play();
     }
@@ -504,6 +523,7 @@ public class BoardView {
             return false;
         }
         pieceAnimation.pause();
+        sloth.pauseKick();
         return true;
     }
 
@@ -511,6 +531,7 @@ public class BoardView {
     public void resumeAnimation() {
         if (pieceAnimation != null && pieceAnimation.getStatus() == Animation.Status.PAUSED) {
             pieceAnimation.play();
+            sloth.resumeKick();
         }
     }
 
@@ -561,6 +582,7 @@ public class BoardView {
         showHeadline(name + " wins!", colour, "WINNER");
         clearSelectablePieces();
         diceView.setRollEnabled(false);
+        sloth.bow();
     }
 
     /**
